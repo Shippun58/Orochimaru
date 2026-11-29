@@ -1246,8 +1246,7 @@ class TmdbWatchFragment : Fragment() {
     private fun displayList(eps: List<TmdbEpisode>): List<TmdbEpisode> =
         if (reversed) eps.reversed() else eps
 
-    private fun episodeCountText(count: Int): String =
-        resources.getQuantityString(R.plurals.episode_count, count, count)
+    private fun episodeCountText(count: Int): String = "$count ${getString(R.string.eps)}"
 
     private fun episodesOrMovie(): List<TmdbEpisode> =
         if (stremioInfoOnly || stremioExtrasOnly) emptyList()

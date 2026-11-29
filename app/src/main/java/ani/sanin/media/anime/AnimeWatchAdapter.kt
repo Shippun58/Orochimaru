@@ -40,7 +40,6 @@ import ani.sanin.parsers.DynamicAnimeParser
 import ani.sanin.parsers.NativeAnimeParser
 import ani.sanin.parsers.WatchSources
 import ani.sanin.px
-import ani.sanin.settings.FAQActivity
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.snackString
@@ -75,16 +74,6 @@ class AnimeWatchAdapter(
         val binding = holder.binding
         _binding = binding
 
-        binding.faqbutton.apply {
-            setIconResource(R.drawable.ic_extension)
-            text = "Filter sources"
-            contentDescription = "Filter sources"
-            setOnClickListener {
-                showSourceFilterDialog(fragment.requireContext(), anime = true) {
-                    fragment.onSourceFilterChanged()
-                }
-            }
-        }
 
         var changing = false
         binding.animeSourceDubbed.setOnCheckedChangeListener { _, isChecked ->
@@ -211,11 +200,9 @@ class AnimeWatchAdapter(
             true
         }
         binding.mediaSourceFaq.setOnClickListener {
-            startActivity(
-                fragment.requireContext(),
-                Intent(fragment.requireContext(), FAQActivity::class.java),
-                null
-            )
+            showSourceFilterDialog(fragment.requireContext(), anime = true) {
+                fragment.onSourceFilterChanged()
+            }
         }
 
         binding.mediaSourceTitle.isSelected = true
@@ -541,9 +528,7 @@ class AnimeWatchAdapter(
         if (binding != null) {
             if (media.anime?.episodes != null) {
                 val episodes = media.anime.episodes!!.keys.toTypedArray()
-                binding.sourceTitle.text = fragment.resources.getQuantityString(
-                    R.plurals.episode_count, episodes.size, episodes.size
-                )
+                binding.sourceTitle.text = "${episodes.size} ${fragment.getString(R.string.eps)}"
 
                 val anilistEp = (media.userProgress ?: 0).plus(1)
                 val appEp = PrefManager.getCustomVal<String?>(
@@ -652,12 +637,12 @@ class AnimeWatchAdapter(
                         currActivity()!!.getString(R.string.source_not_found)
                 }
 
-                binding.sourceNotFound.isGone = sourceFound
-                binding.sourceWarningIcon.isVisible = !sourceFound
-                binding.faqbutton.isVisible = true
-                binding.faqbutton.nextFocusDownId = if (sourceFound) R.id.ScrollTop else R.id.mediaSourceSettings
+                val failed = !sourceFound && !fragment.isEpisodesLoading()
+                binding.sourceNotFound.isGone = !failed
+                binding.sourceWarningIcon.isVisible = failed
+                if (!sourceFound && !failed) binding.sourceProgressBar.isVisible = true
 
-                if (!sourceFound && PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
+                if (failed && PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     val nextIndex = media.selected!!.sourceIndex + 1
                     if (nextIndex < watchSources.names.size) {
                         fragment.onSourceChange(nextIndex).apply {
@@ -688,7 +673,6 @@ class AnimeWatchAdapter(
                 _binding?.let { syncDownTargets(it) }
                 binding.sourceNotFound.visibility = View.GONE
                 binding.sourceWarningIcon.isVisible = false
-                binding.faqbutton.visibility = View.GONE
                 clearChips()
                 binding.sourceProgressBar.visibility = View.VISIBLE
             }

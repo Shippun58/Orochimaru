@@ -706,7 +706,7 @@ class MediaDetailsActivity : AppCompatActivity() {
             enabled(true)
             if (needsInitialClick) {
                 scope.launch {
-                    clicked()
+                    clicked(animate = false)
                 }
             }
             image.setOnClickListener {
@@ -724,15 +724,17 @@ class MediaDetailsActivity : AppCompatActivity() {
             }
         }
 
-        suspend fun clicked() {
-            if (PrefManager.getVal<Boolean>(PrefName.AnimationsEnabled) && PrefManager.getVal<Boolean>(PrefName.LikeButtonAnimations)) {
+        suspend fun clicked(animate: Boolean = true) {
+            val animations = animate && PrefManager.getVal<Boolean>(PrefName.AnimationsEnabled) &&
+                PrefManager.getVal<Boolean>(PrefName.LikeButtonAnimations)
+            if (animations) {
                 ObjectAnimator.ofFloat(image, "scaleX", 1f, 0f).setDuration(69).start()
                 ObjectAnimator.ofFloat(image, "scaleY", 1f, 0f).setDuration(100).start()
                 delay(100.milliseconds)
             }
 
             if (clicked) {
-                if (PrefManager.getVal<Boolean>(PrefName.AnimationsEnabled) && PrefManager.getVal<Boolean>(PrefName.LikeButtonAnimations)) {
+                if (animations) {
                     ObjectAnimator.ofArgb(
                         image,
                         "ColorFilter",
@@ -747,7 +749,7 @@ class MediaDetailsActivity : AppCompatActivity() {
                 }
                 image.setImageDrawable(AppCompatResources.getDrawable(context, d1))
             } else image.setImageDrawable(AppCompatResources.getDrawable(context, d2))
-            if (PrefManager.getVal<Boolean>(PrefName.AnimationsEnabled) && PrefManager.getVal<Boolean>(PrefName.LikeButtonAnimations)) {
+            if (animations) {
                 ObjectAnimator.ofFloat(image, "scaleX", 0f, 1.5f).setDuration(120).start()
                 ObjectAnimator.ofFloat(image, "scaleY", 0f, 1.5f).setDuration(100).start()
                 delay(120.milliseconds)

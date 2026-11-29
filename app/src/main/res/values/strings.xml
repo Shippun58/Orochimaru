@@ -169,10 +169,6 @@
     <string name="status_title">Status</string>
     <string name="total_eps">Total Episodes</string>
     <string name="episodes"> Episode(s)</string>
-    <plurals name="episode_count">
-        <item quantity="one">%1$d episode</item>
-        <item quantity="other">%1$d episodes</item>
-    </plurals>
     <string name="chapters"> Chapter(s)</string>
     <string name="total_divider"> | %1$s</string>
     <string name="total_chaps">Total Chapters</string>

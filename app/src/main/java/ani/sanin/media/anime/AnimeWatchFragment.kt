@@ -31,9 +31,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import android.widget.Button
 import ani.sanin.R
-import ani.sanin.connections.anilist.Anilist
-import ani.sanin.connections.mal.MAL
-import ani.sanin.media.MediaListDialogFragment
 import ani.sanin.px
 import ani.sanin.connections.LogoApi
 import ani.sanin.databinding.FragmentMediaSourceBinding
@@ -165,7 +162,6 @@ class AnimeWatchFragment : Fragment() {
                 val scrollOffset = recyclerView.computeVerticalScrollOffset().toFloat()
                 val logo = binding.mediaWatchLogo
                 val title = binding.mediaWatchTitle
-                val addToList = binding.mediaWatchAddToList
                 val maxTranslate = 200f.px.toFloat()
                 val translation = -minOf(scrollOffset, maxTranslate)
                 val alpha = 1f - (translation / -maxTranslate)
@@ -173,8 +169,6 @@ class AnimeWatchFragment : Fragment() {
                 logo.alpha = alpha
                 title.translationY = translation
                 title.alpha = alpha
-                addToList.translationY = translation
-                addToList.alpha = alpha
 
                 val position = gridLayoutManager.findFirstVisibleItemPosition()
                 if (!hideScrollTop && position > 2) {
@@ -206,34 +200,6 @@ class AnimeWatchFragment : Fragment() {
                         binding.mediaWatchTitle.text = media.userPreferredName ?: media.name
                     }
                 }
-
-                val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                fun updateAddToList() {
-                    val statuses: Array<String> = resources.getStringArray(R.array.status)
-                    val statusStrings = resources.getStringArray(R.array.status_anime)
-                    val userStatus =
-                        if (media.userStatus != null) statusStrings[statuses.indexOf(media.userStatus).coerceAtLeast(0)] else statusStrings[0]
-                    if (media.userStatus != null) {
-                        binding.mediaWatchAddToList.visibility = View.VISIBLE
-                        binding.mediaWatchAddToList.text = userStatus
-                    } else {
-                        binding.mediaWatchAddToList.setText(R.string.add_list)
-                    }
-                }
-                updateAddToList()
-                val fm = requireActivity().supportFragmentManager
-                binding.mediaWatchAddToList.setOnClickListener {
-                    if (rescueMode) {
-                        if (MAL.token != null) {
-                            if (fm.findFragmentByTag("dialog") == null)
-                                MediaListDialogFragment().show(fm, "dialog")
-                        } else snackString("Please login to MAL")
-                    } else if (Anilist.userid != null) {
-                        if (fm.findFragmentByTag("dialog") == null)
-                            MediaListDialogFragment().show(fm, "dialog")
-                    } else snackString(getString(R.string.please_login_anilist))
-                }
-                FocusEffectUtil.applyFocusListener(binding.mediaWatchAddToList)
 
                 if (!sourceMemoryApplied) {
                     sourceMemoryApplied = true
@@ -548,6 +514,8 @@ class AnimeWatchFragment : Fragment() {
             model.forceLoadEpisode(media, selected.sourceIndex)
         }
     }
+
+    fun isEpisodesLoading(): Boolean = loadEpisodesJob?.isActive == true
 
     fun loadEpisodes(i: Int, invalidate: Boolean) {
         cancelLoadEpisodesJob("loadEpisodes($i,$invalidate)")

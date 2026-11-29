@@ -232,10 +232,11 @@
                 android:layout_marginTop="4dp"
                 android:focusable="true"
                 android:focusableInTouchMode="false"
+                android:contentDescription="Filter sources"
                 android:padding="3dp"
-                app:srcCompat="@drawable/question_mark_24"
+                app:srcCompat="@drawable/ic_extension"
                 app:tint="?attr/colorOnSurface"
-                tools:ignore="ContentDescription,ImageContrastCheck" />
+                tools:ignore="ImageContrastCheck" />
         </LinearLayout>
     </LinearLayout>
 
@@ -417,21 +418,6 @@
             android:textAlignment="center"
             android:textSize="16sp"
             android:visibility="gone" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/faqbutton"
-            android:layout_width="120dp"
-            android:layout_height="50dp"
-            android:layout_marginTop="-16dp"
-            android:layout_marginBottom="16dp"
-            android:backgroundTint="?attr/colorPrimaryContainer"
-            android:fontFamily="@font/poppins_bold"
-            android:text="@string/faq"
-            android:textColor="?attr/colorOnPrimaryContainer"
-            android:visibility="gone"
-            app:cornerRadius="12dp"
-            app:icon="@drawable/ic_round_help_outline"
-            app:iconTint="?attr/colorOnPrimaryContainer" />
 
     </LinearLayout>
 
