@@ -337,6 +337,7 @@ class EpisodeAdapter(
                 }
 
                 binding.itemEpisodeTitle.text = title
+                binding.itemEpisodeNumber.text = ep.number
 
                 val ratingStr = ep.rating
                 if (ratingStr != null) {

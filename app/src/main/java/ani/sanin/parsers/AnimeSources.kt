@@ -14,6 +14,7 @@ import ani.sanin.plugins.nuvio.NuvioSources
 import ani.sanin.settings.StremioAddonManager
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
+import ani.sanin.util.SourceFilter
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -123,10 +124,16 @@ object AnimeSources : WatchSources() {
                 bridgeParsers.filter { it.language == "English" }.map { it.saveName }
             ).toSet()
         list = buildList {
-            nativeParsers.forEach { add(Lazier({ it }, it.name)) }
-            addAll(csLaziers)
-            addAll(bridgeLaziers)
-            addAll(extParsers)
+            if (SourceFilter.isAnimeAllowed(SourceFilter.INBUILT)) {
+                nativeParsers.forEach { add(Lazier({ it }, it.name)) }
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.BRIDGED)) {
+                addAll(csLaziers)
+                addAll(bridgeLaziers)
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.ANIYOMI)) {
+                addAll(extParsers)
+            }
             add(Lazier({ LocalAnimeParser() }, "Local"))
         }
         bridgeSnapshot = AnimeBridgeStore.snapshot()
@@ -141,12 +148,22 @@ object AnimeSources : WatchSources() {
                 it.name !in bridgeNames && it.name != "Local"
         }
         list = buildList {
-            nativeParsers.forEach { add(Lazier({ it }, it.name)) }
-            addAll(pluginParsers)
-            addAll(bridgeParsers)
-            addAll(extParsers)
+            if (SourceFilter.isAnimeAllowed(SourceFilter.INBUILT)) {
+                nativeParsers.forEach { add(Lazier({ it }, it.name)) }
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.BRIDGED)) {
+                addAll(pluginParsers)
+                addAll(bridgeParsers)
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.ANIYOMI)) {
+                addAll(extParsers)
+            }
             add(Lazier({ LocalAnimeParser() }, "Local"))
         }
+    }
+
+    fun applyFilter() {
+        if (isInitialized) rebuildList(lastExtensions)
     }
 
     fun refreshPluginSources() {
@@ -181,10 +198,16 @@ object AnimeSources : WatchSources() {
         }
         val sortedExt = sortPinnedAnimeSources(extParsers, pinnedAnimeSources)
         list = buildList {
-            nativeParsers.forEach { add(Lazier({ it }, it.name)) }
-            addAll(pluginParsers)
-            addAll(bridgeParsers)
-            addAll(sortedExt)
+            if (SourceFilter.isAnimeAllowed(SourceFilter.INBUILT)) {
+                nativeParsers.forEach { add(Lazier({ it }, it.name)) }
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.BRIDGED)) {
+                addAll(pluginParsers)
+                addAll(bridgeParsers)
+            }
+            if (SourceFilter.isAnimeAllowed(SourceFilter.ANIYOMI)) {
+                addAll(sortedExt)
+            }
             add(Lazier({ LocalAnimeParser() }, "Local"))
         }
     }

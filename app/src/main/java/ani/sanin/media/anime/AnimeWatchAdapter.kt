@@ -46,6 +46,7 @@ import ani.sanin.settings.saving.PrefName
 import ani.sanin.snackString
 import ani.sanin.toast
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.showSourceFilterDialog
 import ani.sanin.util.Logger
 import com.google.android.material.chip.Chip
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -74,12 +75,15 @@ class AnimeWatchAdapter(
         val binding = holder.binding
         _binding = binding
 
-        binding.faqbutton.setOnClickListener {
-            startActivity(
-                fragment.requireContext(),
-                Intent(fragment.requireContext(), FAQActivity::class.java),
-                null
-            )
+        binding.faqbutton.apply {
+            setIconResource(R.drawable.ic_extension)
+            text = "Filter sources"
+            contentDescription = "Filter sources"
+            setOnClickListener {
+                showSourceFilterDialog(fragment.requireContext(), anime = true) {
+                    fragment.onSourceFilterChanged()
+                }
+            }
         }
 
         var changing = false
@@ -537,6 +541,9 @@ class AnimeWatchAdapter(
         if (binding != null) {
             if (media.anime?.episodes != null) {
                 val episodes = media.anime.episodes!!.keys.toTypedArray()
+                binding.sourceTitle.text = fragment.resources.getQuantityString(
+                    R.plurals.episode_count, episodes.size, episodes.size
+                )
 
                 val anilistEp = (media.userProgress ?: 0).plus(1)
                 val appEp = PrefManager.getCustomVal<String?>(
@@ -646,7 +653,8 @@ class AnimeWatchAdapter(
                 }
 
                 binding.sourceNotFound.isGone = sourceFound
-                binding.faqbutton.isGone = sourceFound
+                binding.sourceWarningIcon.isVisible = !sourceFound
+                binding.faqbutton.isVisible = true
                 binding.faqbutton.nextFocusDownId = if (sourceFound) R.id.ScrollTop else R.id.mediaSourceSettings
 
                 if (!sourceFound && PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
@@ -679,6 +687,7 @@ class AnimeWatchAdapter(
                 binding.sourceContinue.visibility = View.GONE
                 _binding?.let { syncDownTargets(it) }
                 binding.sourceNotFound.visibility = View.GONE
+                binding.sourceWarningIcon.isVisible = false
                 binding.faqbutton.visibility = View.GONE
                 clearChips()
                 binding.sourceProgressBar.visibility = View.VISIBLE

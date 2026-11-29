@@ -34,6 +34,7 @@ import ani.sanin.ui.GlassPill
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.failedLabel
 import ani.sanin.util.Logger
+import ani.sanin.util.SourceFilter
 import ani.sanin.util.customAlertDialog
 import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.lifecycleScope
@@ -439,23 +440,28 @@ class TmdbServersActivity : androidx.appcompat.app.AppCompatActivity() {
             Logger.log("TMDB_SERVERS: plugin source '$pluginSourceId' not installed")
         }
         val csSources = CsRepos.installed(this)
-        csSources.forEach { source ->
-            groups.add(Group(source.id, source.name, source.iconUrl, source))
+        if (SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) {
+            csSources.forEach { source ->
+                groups.add(Group(source.id, source.name, source.iconUrl, source))
+            }
         }
-        NuvioSources.installed(this, mediaType).forEach { scraper ->
-            val syntheticSource = NuvioSources.synthetic(this, scraper)
-            groups.add(
-                Group(
-                    syntheticSource.id,
-                    syntheticSource.name,
-                    syntheticSource.iconUrl,
-                    syntheticSource,
-                    nuvioScraper = scraper,
+        if (SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) {
+            NuvioSources.installed(this, mediaType).forEach { scraper ->
+                val syntheticSource = NuvioSources.synthetic(this, scraper)
+                groups.add(
+                    Group(
+                        syntheticSource.id,
+                        syntheticSource.name,
+                        syntheticSource.iconUrl,
+                        syntheticSource,
+                        nuvioScraper = scraper,
+                    )
                 )
-            )
+            }
         }
         val stremio = StremioAddonManager.installed()
-        stremio.forEach { addon ->
+        if (SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) {
+            stremio.forEach { addon ->
             val syntheticSource = CsInstalledSource(
                 id = StremioAddonManager.sourceId(addon),
                 name = addon.manifest.name,
@@ -466,15 +472,16 @@ class TmdbServersActivity : androidx.appcompat.app.AppCompatActivity() {
                 repoUrl = "",
                 iconUrl = addon.manifest.logo,
             )
-            groups.add(
-                Group(
-                    syntheticSource.id,
-                    syntheticSource.name,
-                    syntheticSource.iconUrl,
-                    syntheticSource,
-                    addon = addon,
+                groups.add(
+                    Group(
+                        syntheticSource.id,
+                        syntheticSource.name,
+                        syntheticSource.iconUrl,
+                        syntheticSource,
+                        addon = addon,
+                    )
                 )
-            )
+            }
         }
         groups.forEachIndexed { index, group -> group.order = index }
     }

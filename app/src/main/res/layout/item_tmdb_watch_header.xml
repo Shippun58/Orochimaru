@@ -187,9 +187,10 @@
                 android:focusable="true"
                 android:focusableInTouchMode="false"
                 android:padding="3dp"
-                app:srcCompat="@drawable/question_mark_24"
+                android:contentDescription="Filter sources"
+                app:srcCompat="@drawable/ic_extension"
                 app:tint="?attr/colorOnSurface"
-                tools:ignore="ContentDescription,ImageContrastCheck" />
+                tools:ignore="ImageContrastCheck" />
         </LinearLayout>
     </LinearLayout>
 
@@ -262,12 +263,16 @@
         android:id="@+id/tmdbWatchContinueCard"
         android:layout_width="match_parent"
         android:layout_height="80dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
         android:focusable="true"
         android:visibility="gone"
         app:cardBackgroundColor="?attr/colorSurfaceVariant"
         app:cardCornerRadius="16dp"
+        app:cornerRadius="12dp"
         tools:visibility="visible">
 
         <FrameLayout
@@ -356,22 +361,12 @@
         android:orientation="horizontal">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/poppins_bold"
-            android:text="@string/episodes"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="18sp" />
-
-        <TextView
             android:id="@+id/tmdbWatchEpisodeCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:alpha="0.6"
-            android:fontFamily="@font/poppins_semi_bold"
+            android:fontFamily="@font/poppins_bold"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="13sp"
-            tools:text="24 Episodes" />
+            android:textSize="18sp"
+            tools:text="12 episodes" />
     </LinearLayout>
 </LinearLayout>

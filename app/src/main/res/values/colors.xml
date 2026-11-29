@@ -17,6 +17,10 @@
     <color name="nav_tab_disabled">#19000000</color>
     <color name="nav_tab">#40000000</color>
     <color name="transparent">#00000000</color>
+    <color name="episode_number_badge_bg">#F2FFFFFF</color>
+    <color name="episode_number_badge_text">#FF000000</color>
+    <color name="episode_number_badge_stroke">#26000000</color>
+    <color name="warning_red">#FF5252</color>
     <color name="button_icon">#A9FFFFFF</color>
     <color name="nav_status">#80FFFFFF</color>
     <color name="fav">#ad5edd</color>

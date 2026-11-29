@@ -476,6 +476,23 @@ class AnimeWatchFragment : Fragment() {
     fun multiDelete(episodeNumber: String? = null, n: Int) {
     }
 
+    fun onSourceFilterChanged() {
+        if (!::media.isInitialized || !loaded) return
+        AnimeSources.applyFilter()
+        val watchSources = model.watchSources ?: return
+        val selected = media.selected ?: return
+        val lastIndex = watchSources.list.lastIndex
+        if (selected.sourceIndex !in 0..lastIndex) {
+            selected.sourceIndex = 0
+            selected.server = null
+            model.saveSelected(media.id, selected)
+            media.selected = selected
+        }
+        if (::headerAdapter.isInitialized) headerAdapter.notifyDataSetChanged()
+        reload()
+        loadEpisodes(selected.sourceIndex, true)
+    }
+
     fun onSourceChange(i: Int): AnimeParser {
         cancelLoadEpisodesJob("onSourceChange")
         val oldIdx = media.selected?.sourceIndex ?: -1

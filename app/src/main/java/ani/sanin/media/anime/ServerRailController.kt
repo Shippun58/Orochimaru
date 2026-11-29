@@ -54,6 +54,7 @@ import ani.sanin.ui.GlassPill
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.failedLabel
 import ani.sanin.util.Logger
+import ani.sanin.util.SourceFilter
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.tabs.TabLayout
@@ -1331,10 +1332,13 @@ class ServerRailController(
         tmdbGroups.clear()
         chipByIndex.clear()
         val session = tmdbSession ?: return
-        CsRepos.installed(activity).forEach { source ->
-            tmdbGroups.add(TmdbGroup(source.id, source.name, source.iconUrl, source))
+        if (SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) {
+            CsRepos.installed(activity).forEach { source ->
+                tmdbGroups.add(TmdbGroup(source.id, source.name, source.iconUrl, source))
+            }
         }
-        StremioAddonManager.installed().forEach { addon ->
+        if (SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) {
+            StremioAddonManager.installed().forEach { addon ->
             val synthetic = CsInstalledSource(
                 id = StremioAddonManager.sourceId(addon),
                 name = addon.manifest.name,
@@ -1354,6 +1358,7 @@ class ServerRailController(
                     addon = addon,
                 )
             )
+            }
         }
         val savedId = PrefManager.getNullableCustomVal(
             "tmdb_source_${session.mediaId}", null, String::class.java,
@@ -1362,7 +1367,7 @@ class ServerRailController(
             .takeIf { it >= 0 }
             ?: tmdbGroups.indexOfFirst { it.key.equals(savedId ?: "", ignoreCase = true) }
                 .takeIf { it >= 0 }
-            ?: 0
+            ?: if (tmdbGroups.isEmpty()) -1 else 0
         val (season, epNum) = tmdbSeasonEp()
         val mode = PrefManager.getVal<Int>(PrefName.TmdbServersLoadMode)
         tmdbGroups.forEachIndexed { i, group ->

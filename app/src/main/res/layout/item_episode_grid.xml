@@ -11,9 +11,7 @@
     android:translationZ="8dp"
     app:cardBackgroundColor="?attr/colorSurfaceVariant"
     app:cardCornerRadius="32dp"
-    app:cardElevation="4dp"
-    app:strokeColor="?attr/colorPrimaryContainer"
-    app:strokeWidth="2dp">
+    app:cardElevation="4dp">
 
     <ImageView
         android:id="@+id/itemMediaImage"
@@ -116,18 +114,18 @@
         android:layout_gravity="bottom"
         android:orientation="horizontal">
 
-        <View
-            android:id="@+id/itemMediaProgress"
-            android:layout_width="0dp"
-            android:layout_height="2dp"
-            android:layout_weight="0"
-            android:background="?attr/colorPrimary" />
+            <View
+                android:id="@+id/itemMediaProgress"
+                android:layout_width="0dp"
+                android:layout_height="4dp"
+                android:layout_weight="0"
+                android:background="?attr/colorPrimary" />
 
-        <View
-            android:id="@+id/itemMediaProgressEmpty"
-            android:layout_width="0dp"
-            android:layout_height="2dp"
-            android:layout_weight="1" />
+            <View
+                android:id="@+id/itemMediaProgressEmpty"
+                android:layout_width="0dp"
+                android:layout_height="4dp"
+                android:layout_weight="1" />
 
     </LinearLayout>
 

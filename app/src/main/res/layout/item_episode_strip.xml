@@ -50,6 +50,21 @@
                         tools:srcCompat="@tools:sample/backgrounds/scenic" />
 
                     <TextView
+                        android:id="@+id/itemEpisodeNumber"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:layout_gravity="top|start"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_episode_number_badge"
+                        android:fontFamily="@font/poppins_bold"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:textColor="@color/episode_number_badge_text"
+                        android:textSize="12sp"
+                        tools:text="12" />
+
+                    <TextView
                         android:id="@+id/itemEpisodeRating"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -162,14 +177,14 @@
                 <View
                     android:id="@+id/itemMediaProgress"
                     android:layout_width="0dp"
-                    android:layout_height="2dp"
+                    android:layout_height="4dp"
                     android:layout_weight="0"
                     android:background="?attr/colorPrimary" />
 
                 <View
                     android:id="@+id/itemMediaProgressEmpty"
                     android:layout_width="0dp"
-                    android:layout_height="2dp"
+                    android:layout_height="4dp"
                     android:layout_weight="1"
                     android:background="#80000000" />
 

@@ -55,9 +55,10 @@ import ani.sanin.snackString
 import ani.sanin.toast
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
+import ani.sanin.util.SourceFilter
 import ani.sanin.util.customAlertDialog
+import ani.sanin.util.showSourceFilterDialog
 import ani.sanin.limitedAsyncMap
-import ani.sanin.settings.FAQActivity
 import ani.sanin.settings.StremioAddon
 import ani.sanin.settings.StremioAddonClient
 import ani.sanin.settings.StremioAddonManager
@@ -74,7 +75,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 
 class TmdbWatchFragment : Fragment() {
 
@@ -157,9 +157,19 @@ class TmdbWatchFragment : Fragment() {
 
     private var stremioSources: List<StremioAddon> = emptyList()
     private var selectedStremioIndex = -1
-    private val selectedStremio get() = stremioSources.getOrNull(selectedStremioIndex)
+
+    private fun visibleSources() =
+        if (SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) sources else emptyList()
+
+    private fun visibleNuvioSources() =
+        if (SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) nuvioSources else emptyList()
+
+    private fun visibleStremioSources() =
+        if (SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) stremioSources else emptyList()
+
+    private val selectedStremio get() = visibleStremioSources().getOrNull(selectedStremioIndex)
     private var selectedNuvioIndex = -1
-    private val selectedNuvio get() = nuvioSources.getOrNull(selectedNuvioIndex)
+    private val selectedNuvio get() = visibleNuvioSources().getOrNull(selectedNuvioIndex)
     private val stremioInfoOnly get() =
         selectedStremio?.let { !StremioAddonClient.supports(it, "stream", mediaType) } == true
     private val stremioExtrasOnly get() = selectedStremio?.extrasOnly == true
@@ -420,7 +430,7 @@ class TmdbWatchFragment : Fragment() {
             return
         }
         val baseId = CsRuntime.pluginIdOf(sourceId)
-        val source = sources.firstOrNull { it.id == baseId } ?: run {
+        val source = visibleSources().firstOrNull { it.id == baseId } ?: run {
             snackString("Plugin not installed anymore")
             goBack()
             return
@@ -633,12 +643,28 @@ class TmdbWatchFragment : Fragment() {
         }.start()
     }
 
+    private fun onSourceFilterChanged() {
+        if (!::headerBinding.isInitialized || !::episodeAdapter.isInitialized) return
+        if (!SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) selectedSourceIndex = -1
+        if (!SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) selectedNuvioIndex = -1
+        if (!SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) selectedStremioIndex = -1
+        resolveJob?.cancel()
+        resolveJob = null
+        isResolving = false
+        TmdbStreamResolver.invalidateLinks(mediaId)
+        setSourceStatus(getString(R.string.tmdb_watch_sources))
+        buildHeader()
+        refreshChips(headerBinding.tmdbWatchSourceChips)
+        autoSearchOnOpen()
+    }
+
     private fun buildHeader() {
         val h = headerBinding
 
         h.tmdbWatchSourceChips.removeAllViews()
         h.tmdbWatchSourceTitle.text = (when {
-            sources.isEmpty() && stremioSources.isEmpty() && nuvioSources.isEmpty() ->
+            visibleSources().isEmpty() && visibleStremioSources().isEmpty() &&
+                visibleNuvioSources().isEmpty() ->
                 getString(R.string.tmdb_watch_no_sources)
             selectedSourceIndex == -1 && selectedStremioIndex == -1 && selectedNuvioIndex == -1 ->
                 getString(R.string.tmdb_watch_auto_search)
@@ -649,6 +675,7 @@ class TmdbWatchFragment : Fragment() {
                 "stremioIdx=$selectedStremioIndex csIdx=$selectedSourceIndex nuvioIdx=$selectedNuvioIndex"
         )
         sources.forEachIndexed { index, source ->
+            if (!SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) return@forEachIndexed
             val chip = LayoutInflater.from(requireContext()).inflate(R.layout.item_tmdb_chip, h.tmdbWatchSourceChips, false) as Chip
             chip.id = View.generateViewId()
             chip.text = source.name
@@ -684,6 +711,7 @@ class TmdbWatchFragment : Fragment() {
             h.tmdbWatchSourceChips.addView(chip)
         }
         nuvioSources.forEachIndexed { index, scraper ->
+            if (!SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) return@forEachIndexed
             val chip = LayoutInflater.from(requireContext()).inflate(R.layout.item_tmdb_chip, h.tmdbWatchSourceChips, false) as Chip
             chip.id = View.generateViewId()
             chip.text = scraper.name
@@ -719,6 +747,7 @@ class TmdbWatchFragment : Fragment() {
             h.tmdbWatchSourceChips.addView(chip)
         }
         stremioSources.forEachIndexed { index, addon ->
+            if (!SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) return@forEachIndexed
             val chip = LayoutInflater.from(requireContext()).inflate(R.layout.item_tmdb_chip, h.tmdbWatchSourceChips, false) as Chip
             chip.id = View.generateViewId()
             chip.text = addon.manifest.name
@@ -843,7 +872,7 @@ class TmdbWatchFragment : Fragment() {
         FocusEffectUtil.applyFocusListener(h.tmdbWatchDownload, h.tmdbWatchDownload, true)
 
         h.tmdbWatchFaq.setOnClickListener {
-            startActivity(Intent(requireContext(), FAQActivity::class.java))
+            showSourceFilterDialog(requireContext(), anime = false) { onSourceFilterChanged() }
         }
         FocusEffectUtil.applyFocusListener(h.tmdbWatchFaq, h.tmdbWatchFaq, true)
 
@@ -911,7 +940,7 @@ class TmdbWatchFragment : Fragment() {
         h.tmdbWatchContinueCard.setOnClickListener { onContinueClick() }
         FocusEffectUtil.applyFocusListener(h.tmdbWatchContinueCard)
 
-        h.tmdbWatchEpisodeCount.text = "${episodesOrMovie().size} ${getString(R.string.episodes).trim()}"
+        h.tmdbWatchEpisodeCount.text = episodeCountText(episodesOrMovie().size)
 
         wireHeaderFocusChain(h)
 
@@ -1153,27 +1182,27 @@ class TmdbWatchFragment : Fragment() {
         val preferredId = pluginSourceId
             ?: PrefManager.getVal<String>(PrefName.ContentSource).takeIf { it != "simkl" && it != "tmdb" }
         if (preferredId != null && applyProviderId(preferredId)) return
-        if (sources.isNotEmpty()) selectedSourceIndex = 0
-        else if (nuvioSources.isNotEmpty()) selectedNuvioIndex = 0
-        else if (stremioSources.isNotEmpty()) selectedStremioIndex = 0
+        if (visibleSources().isNotEmpty()) selectedSourceIndex = 0
+        else if (visibleNuvioSources().isNotEmpty()) selectedNuvioIndex = 0
+        else if (visibleStremioSources().isNotEmpty()) selectedStremioIndex = 0
     }
 
     private fun applyProviderId(id: String): Boolean {
         val csIdx = sources.indexOfFirst { it.id == CsRuntime.pluginIdOf(id) }
-        if (csIdx >= 0) {
+        if (csIdx >= 0 && SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) {
             selectedSourceIndex = csIdx
             selectedStremioIndex = -1
             return true
         }
         val stIdx = stremioSources.indexOfFirst { StremioAddonManager.sourceId(it) == id }
-        if (stIdx >= 0) {
+        if (stIdx >= 0 && SourceFilter.isTmdbAllowed(SourceFilter.STREMIO)) {
             selectedSourceIndex = -1
             selectedNuvioIndex = -1
             selectedStremioIndex = stIdx
             return true
         }
         val nuvioIdx = nuvioSources.indexOfFirst { NuvioSources.sourceId(it) == id }
-        if (nuvioIdx >= 0) {
+        if (nuvioIdx >= 0 && SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) {
             selectedSourceIndex = -1
             selectedStremioIndex = -1
             selectedNuvioIndex = nuvioIdx
@@ -1217,6 +1246,9 @@ class TmdbWatchFragment : Fragment() {
     private fun displayList(eps: List<TmdbEpisode>): List<TmdbEpisode> =
         if (reversed) eps.reversed() else eps
 
+    private fun episodeCountText(count: Int): String =
+        resources.getQuantityString(R.plurals.episode_count, count, count)
+
     private fun episodesOrMovie(): List<TmdbEpisode> =
         if (stremioInfoOnly || stremioExtrasOnly) emptyList()
         else displayList(if (mediaType == "tv") episodes.take(EPISODE_CAP) else movieEpisodes)
@@ -1228,7 +1260,7 @@ class TmdbWatchFragment : Fragment() {
 
         if (pluginMode) {
             episodes = pluginEpisodes[selectedSeason].orEmpty()
-            headerBinding.tmdbWatchEpisodeCount.text = "${episodes.size} ${getString(R.string.episodes).trim()}"
+            headerBinding.tmdbWatchEpisodeCount.text = episodeCountText(episodes.size)
             episodeAdapter.setCumulativeOffset(cumulativeOffset)
             episodeAdapter.submitEpisodes(displayList(episodes.take(EPISODE_CAP)))
             updateContinueCard()
@@ -1237,7 +1269,7 @@ class TmdbWatchFragment : Fragment() {
         lifecycleScope.launch {
             val eps = Tmdb.episodes(mediaType, mediaId, selectedSeason)
             episodes = eps
-            headerBinding.tmdbWatchEpisodeCount.text = "${eps.size} ${getString(R.string.episodes).trim()}"
+            headerBinding.tmdbWatchEpisodeCount.text = episodeCountText(eps.size)
             episodeAdapter.setCumulativeOffset(cumulativeOffset)
             episodeAdapter.submitEpisodes(displayList(eps.take(EPISODE_CAP)))
             updateContinueCard()
@@ -1586,11 +1618,11 @@ class TmdbWatchFragment : Fragment() {
                                 stremioAddon, mediaType, mediaId, d, season, resumeEp
                             )
                         }
-                        sources.isEmpty() && nuvioSources.isEmpty() -> {
+                        visibleSources().isEmpty() && visibleNuvioSources().isEmpty() -> {
                             null to TmdbStreamResolver.StreamResult.Error(getString(R.string.tmdb_watch_no_sources))
                         }
                         pluginMode -> {
-                            val home = sources.firstOrNull {
+                            val home = visibleSources().firstOrNull {
                                 it.id == CsRuntime.pluginIdOf(pluginSourceId ?: "")
                             }
                             val load = pluginLoad
@@ -1604,13 +1636,13 @@ class TmdbWatchFragment : Fragment() {
                         }
                         else -> {
                             val csResult = TmdbStreamResolver.resolveAuto(
-                                requireContext(), sources, d, season, resumeEp
+                                requireContext(), visibleSources(), d, season, resumeEp
                             )
-                            if (csResult.second is TmdbStreamResolver.StreamResult.Success || nuvioSources.isEmpty()) {
+                            if (csResult.second is TmdbStreamResolver.StreamResult.Success || visibleNuvioSources().isEmpty()) {
                                 csResult
                             } else {
                                 var nuvioResult: Pair<CsInstalledSource?, TmdbStreamResolver.StreamResult>? = null
-                                for (scraper in nuvioSources) {
+                                for (scraper in visibleNuvioSources()) {
                                     val result = TmdbStreamResolver.resolveNuvio(
                                         requireContext(), scraper, mediaType, mediaId, season, resumeEp
                                     )
@@ -1714,12 +1746,12 @@ class TmdbWatchFragment : Fragment() {
             return TmdbStreamResolver.resolveStremio(addon, mediaType, mediaId, d, season, ep)
         }
         if (selectedSourceIndex == -1) {
-            if (sources.isEmpty() && nuvioSources.isEmpty()) {
+            if (visibleSources().isEmpty() && visibleNuvioSources().isEmpty()) {
                 return TmdbStreamResolver.StreamResult.Error(getString(R.string.tmdb_watch_no_sources))
             }
             if (pluginMode) {
 
-                val home = sources.firstOrNull {
+                val home = visibleSources().firstOrNull {
                     it.id == CsRuntime.pluginIdOf(pluginSourceId ?: "")
                 }
                 val load = pluginLoad
@@ -1729,13 +1761,13 @@ class TmdbWatchFragment : Fragment() {
                     return result
                 }
             }
-            val (source, result) = TmdbStreamResolver.resolveAuto(requireContext(), sources, d, season, ep)
-            if (result is TmdbStreamResolver.StreamResult.Success || nuvioSources.isEmpty()) {
+            val (source, result) = TmdbStreamResolver.resolveAuto(requireContext(), visibleSources(), d, season, ep)
+            if (result is TmdbStreamResolver.StreamResult.Success || visibleNuvioSources().isEmpty()) {
                 lastAutoSource = source
                 lastAutoNuvio = null
                 return result
             }
-            for (scraper in nuvioSources) {
+            for (scraper in visibleNuvioSources()) {
                 val nuvioResult = TmdbStreamResolver.resolveNuvio(
                     requireContext(), scraper, mediaType, mediaId, season, ep
                 )
@@ -1749,7 +1781,7 @@ class TmdbWatchFragment : Fragment() {
             lastAutoNuvio = null
             return result
         }
-        val source = sources.getOrNull(selectedSourceIndex)
+        val source = visibleSources().getOrNull(selectedSourceIndex)
             ?: return TmdbStreamResolver.StreamResult.Error("Source not found")
         val load = pluginLoad
         if (pluginMode && source.id == CsRuntime.pluginIdOf(pluginSourceId ?: "") && load != null) {
@@ -1764,7 +1796,7 @@ class TmdbWatchFragment : Fragment() {
         return when {
             selectedSourceIndex == -1 ->
                 lastAutoSource?.name ?: lastAutoNuvio?.name ?: getString(R.string.tmdb_watch_auto_search)
-            else -> sources.getOrNull(selectedSourceIndex)?.name ?: getString(R.string.tmdb_watch_auto_search)
+            else -> visibleSources().getOrNull(selectedSourceIndex)?.name ?: getString(R.string.tmdb_watch_auto_search)
         }
     }
 
@@ -1937,7 +1969,7 @@ class TmdbWatchFragment : Fragment() {
             PrefManager.setCustomVal("tmdb_source_$mediaId", "")
             return
         }
-        val source = sources.getOrNull(selectedSourceIndex) ?: return
+        val source = visibleSources().getOrNull(selectedSourceIndex) ?: return
         PrefManager.setCustomVal("tmdb_source_$mediaId", source.id)
         if (remember) PrefManager.setVal(PrefName.LastTmdbSource, source.id)
     }
@@ -1978,12 +2010,14 @@ class TmdbWatchFragment : Fragment() {
         h.tmdbWatchContinueImage.loadImage(
             Tmdb.imageUrl(still ?: detail.backdropPath ?: detail.posterPath, 780)
         )
-        val mm = TimeUnit.MILLISECONDS.toMinutes(pos)
-        val ss = TimeUnit.MILLISECONDS.toSeconds(pos) % 60
-        val episodeTitle = ep?.name?.takeIf { it.isNotBlank() }
-            ?: (if (mediaType == "tv") "S${s} E$e" else detail.displayTitle)
-        h.tmdbWatchContinueText.text = episodeTitle
-        h.tmdbWatchContinueDetail.text = getString(R.string.tmdb_watch_continue_detail, s, e, mm, ss)
+        val episodeTitle = ep?.name?.takeIf { it.isNotBlank() }.orEmpty()
+        h.tmdbWatchContinueText.text = getString(
+            R.string.continue_episode,
+            if (mediaType == "tv") e.toString() else "1",
+            "",
+            episodeTitle,
+        )
+        h.tmdbWatchContinueDetail.isVisible = false
         val div = (pos.toFloat() / max.toFloat()).coerceIn(0f, 1f)
         val barParams = h.tmdbWatchContinueProgress.layoutParams as LinearLayout.LayoutParams
         barParams.weight = div
