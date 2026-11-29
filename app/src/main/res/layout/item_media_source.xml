@@ -418,7 +418,7 @@
             android:textSize="16sp"
             android:visibility="gone" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
             android:layout_width="120dp"
             android:layout_height="50dp"
