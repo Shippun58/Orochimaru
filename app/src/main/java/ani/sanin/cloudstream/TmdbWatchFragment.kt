@@ -56,6 +56,7 @@ import ani.sanin.toast
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
 import ani.sanin.util.SourceFilter
+import ani.sanin.util.setEpisodeBadge
 import ani.sanin.util.customAlertDialog
 import ani.sanin.util.showSourceFilterDialog
 import ani.sanin.limitedAsyncMap
@@ -2145,6 +2146,7 @@ class TmdbWatchFragment : Fragment() {
                 }
                 is StripVH -> {
                     holder.binding.itemEpisodeTitle.text = title
+                    setEpisodeBadge(holder.binding.itemEpisodeNumber, ep.episodeNumber.toString())
                     holder.binding.itemEpisodeDate.text = date
                     holder.binding.itemEpisodeDate.isVisible = date.isNotBlank()
                     if (ep.voteAverage > 0) {

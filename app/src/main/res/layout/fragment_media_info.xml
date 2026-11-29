@@ -255,7 +255,7 @@
                                 android:layout_height="wrap_content"
                                 android:alpha="0.6"
                                 android:fontFamily="@font/poppins_bold"
-                                android:text="SHOW STATUS"
+                                android:text="AIRING STATUS"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="11sp" />
 

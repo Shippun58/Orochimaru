@@ -27,6 +27,7 @@ import ani.sanin.util.customAlertDialog
 import ani.sanin.getThemeColor
 import ani.sanin.stripDividerGradient
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.setEpisodeBadge
 import ani.sanin.util.SizeFormatter
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -337,7 +338,7 @@ class EpisodeAdapter(
                 }
 
                 binding.itemEpisodeTitle.text = title
-                binding.itemEpisodeNumber.text = ep.number
+                setEpisodeBadge(binding.itemEpisodeNumber, ep.number)
 
                 val ratingStr = ep.rating
                 if (ratingStr != null) {

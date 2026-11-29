@@ -52,11 +52,11 @@
                         tools:srcCompat="@tools:sample/backgrounds/scenic" />
 
                     <View
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
                         android:layout_gravity="top|start"
-                        android:layout_marginStart="-14dp"
-                        android:layout_marginTop="-14dp"
+                        android:layout_marginStart="-20dp"
+                        android:layout_marginTop="-20dp"
                         android:background="@drawable/bg_episode_number_badge" />
 
                     <TextView
@@ -64,14 +64,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="top|start"
-                        android:layout_marginStart="8dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginStart="3dp"
+                        android:layout_marginTop="3dp"
                         android:fontFamily="@font/poppins_bold"
                         android:includeFontPadding="false"
-                        android:minWidth="20dp"
+                        android:minWidth="30dp"
                         android:gravity="center"
                         android:textColor="@color/episode_number_badge_text"
-                        android:textSize="12sp"
+                        android:textSize="20sp"
                         tools:text="12" />
 
                     <TextView
