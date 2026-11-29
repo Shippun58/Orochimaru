@@ -1224,13 +1224,23 @@ class HomeFragment : Fragment() {
         val density = ctx.resources.displayMetrics.density
         val content = b.navBannerContent
 
-        content.gravity = if (classic) Gravity.CENTER_HORIZONTAL else 0
-        content.setPadding(
-            ((if (classic) 16 else 12) * density).toInt(),
-            0,
-            ((if (classic) 16 else 12) * density).toInt(),
-            ((if (classic) 14 else 12) * density).toInt()
-        )
+        if (classic) {
+            content.gravity = Gravity.CENTER_HORIZONTAL
+            val lp = content.layoutParams as FrameLayout.LayoutParams
+            lp.height = FrameLayout.LayoutParams.WRAP_CONTENT
+            lp.gravity = Gravity.BOTTOM
+            content.layoutParams = lp
+            val padH = (16 * density).toInt()
+            content.setPadding(padH, 0, padH, (14 * density).toInt())
+        } else {
+            content.gravity = Gravity.TOP
+            val lp = content.layoutParams as FrameLayout.LayoutParams
+            lp.height = FrameLayout.LayoutParams.MATCH_PARENT
+            lp.gravity = Gravity.TOP
+            content.layoutParams = lp
+            val pad = (12 * density).toInt()
+            content.setPadding(pad, (50 * density).toInt(), pad, (2 * density).toInt())
+        }
 
         val logoLp = b.navBannerLogo.layoutParams as LinearLayout.LayoutParams
         if (classic) {

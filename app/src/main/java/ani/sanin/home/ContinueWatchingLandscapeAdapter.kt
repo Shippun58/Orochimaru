@@ -88,30 +88,27 @@ class ContinueWatchingLandscapeAdapter(
 
         if (progress > 0) {
             holder.episodeNo.visibility = View.VISIBLE
-            holder.episodeNoText.text = "E$progress"
+            holder.episodeNoText.text = "Ep$progress"
         } else {
             holder.episodeNo.visibility = View.GONE
         }
+        val episodeTitle = media.anime?.episodes?.get(progress.toString())?.title
+        holder.episodeTitle.isVisible = !episodeTitle.isNullOrBlank()
+        holder.episodeTitle.text = episodeTitle.orEmpty()
 
         holder.episodeBroadcast.isVisible = isReleasing && progress > 0
 
         val subtitle = buildString {
             val nextAiring = media.anime?.nextAiringEpisodeTime
-            if (episodes != null) {
-                append("S1")
-            }
-            if (progress > 0) {
-                append(" · $progress")
-            }
             if (nextAiring != null && isReleasing) {
                 val timeUntilAiring = nextAiring - System.currentTimeMillis() / 1000
                 if (timeUntilAiring > 0 && timeUntilAiring < 86400) {
-                    val minutes = (timeUntilAiring / 60).toInt()
-                    append(" · ${minutes}min left")
+                    append("${(timeUntilAiring / 60).toInt()}min left")
                 }
             }
         }
         holder.subtitle.text = subtitle
+        holder.subtitle.isVisible = subtitle.isNotBlank()
 
         if (progress > 0) {
             val position = PrefManager.getCustomVal("${media.id}_$progress", 0L)
@@ -171,6 +168,7 @@ class ContinueWatchingLandscapeAdapter(
         val gradientOverlay: View = view.findViewById(R.id.cwGradientOverlay)
         val clearlogo: ImageView = view.findViewById(R.id.cwClearlogo)
         val overlayTitle: TextView = view.findViewById(R.id.cwOverlayTitle)
+        val episodeTitle: TextView = view.findViewById(R.id.cwEpisodeTitle)
         val title: TextView = view.findViewById(R.id.cwTitle)
         val subtitle: TextView = view.findViewById(R.id.cwSubtitle)
         val episodeNo: android.view.View = view.findViewById(R.id.cwEpisodeNo)

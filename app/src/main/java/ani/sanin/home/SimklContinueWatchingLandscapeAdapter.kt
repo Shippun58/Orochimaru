@@ -60,7 +60,16 @@ class SimklContinueWatchingLandscapeAdapter(
                     "returning series", "returning", "in production" -> true
                     else -> false
                 }
+                val seasonEp = item.lastWatchedSeasonEp
+                val episodeName = if (mediaType == "tv" && seasonEp != null) {
+                    runCatching { Tmdb.episodes("tv", tmdbId, seasonEp.first) }
+                        .getOrNull()
+                        ?.firstOrNull { it.episodeNumber == seasonEp.second }
+                        ?.name
+                } else null
                 withContext(Dispatchers.Main) {
+                    holder.episodeTitle.isVisible = !episodeName.isNullOrBlank()
+                    holder.episodeTitle.text = episodeName.orEmpty()
                     holder.episodeBroadcast.isVisible = isOngoing && epStr?.isNotBlank() == true
                     if (mediaType == "tv") {
                         val watched = item.totalWatched
@@ -107,6 +116,7 @@ class SimklContinueWatchingLandscapeAdapter(
             holder.overlayTitle.visibility = View.VISIBLE
             holder.title.text = item.title ?: ""
             holder.title.isVisible = true
+            holder.episodeTitle.isVisible = false
             if (mediaType == "tv") {
                 val watched = item.totalWatched
                 val total = item.totalEpisodes.takeIf { it > 0 } ?: 0
@@ -118,19 +128,28 @@ class SimklContinueWatchingLandscapeAdapter(
             }
         }
 
-        if (epStr.isNullOrBlank()) {
+        val badgeText = when {
+            item.lastWatchedSeasonEp != null -> {
+                val (season, episode) = item.lastWatchedSeasonEp!!
+                "S$season Ep$episode"
+            }
+            !epStr.isNullOrBlank() -> {
+                val number = Regex("\\d+").find(epStr)?.value?.toIntOrNull()
+                if (number != null) "Ep$number" else epStr
+            }
+            else -> ""
+        }
+        if (badgeText.isBlank()) {
             holder.episodeNo.visibility = View.GONE
         } else {
             holder.episodeNo.visibility = View.VISIBLE
-            holder.episodeNoText.text = epStr
+            holder.episodeNoText.text = badgeText
         }
 
         val subtitle = buildString {
             val type = item.mediaType ?: "tv"
             append(type.replaceFirstChar { it.uppercase() })
-            val watched = item.totalWatched
-            if (watched > 0) append(" · $watched")
-            if (item.year != null) append(" \u00B7 ${item.year}")
+            if (item.year != null) append(" · ${item.year}")
         }
         holder.subtitle.text = subtitle
 
@@ -170,6 +189,7 @@ class SimklContinueWatchingLandscapeAdapter(
         val gradientOverlay: View = view.findViewById(R.id.cwGradientOverlay)
         val clearlogo: ImageView = view.findViewById(R.id.cwClearlogo)
         val overlayTitle: TextView = view.findViewById(R.id.cwOverlayTitle)
+        val episodeTitle: TextView = view.findViewById(R.id.cwEpisodeTitle)
         val title: TextView = view.findViewById(R.id.cwTitle)
         val subtitle: TextView = view.findViewById(R.id.cwSubtitle)
         val episodeNo: android.view.View = view.findViewById(R.id.cwEpisodeNo)

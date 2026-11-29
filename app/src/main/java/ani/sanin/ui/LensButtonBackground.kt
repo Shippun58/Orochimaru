@@ -12,7 +12,7 @@ import android.view.View
 
 object LensButtonBackground {
 
-    val WATCH_TINT = 0xCC161922.toInt()
+    val WATCH_TINT = 0x2EFFFFFF.toInt()
 
     private fun isNight(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
