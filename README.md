@@ -137,6 +137,10 @@ For copyright concerns involving material directly maintained in the Sanin proje
 
 Users are responsible for ensuring that their use of Sanin and any third-party extensions complies with applicable laws and the terms of the services they use.
 
+## Privacy Policy
+
+Read the [Sanin Privacy Policy](https://github.com/Shippun58/Orochimaru/blob/main/webpage/privacy.html) for information about app data, connected accounts, third-party services, and privacy choices.
+
 ## Trakt notice
 
 **Sanin uses Trakt but is not endorsed or certified by Trakt.**
