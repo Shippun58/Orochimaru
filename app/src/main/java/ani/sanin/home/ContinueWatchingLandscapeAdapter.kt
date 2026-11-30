@@ -75,9 +75,11 @@ class ContinueWatchingLandscapeAdapter(
                     .override(140, 48)
                     .into(holder.clearlogo)
                 holder.overlayTitle.visibility = View.GONE
+                holder.title.isVisible = false
             } else {
                 holder.clearlogo.visibility = View.GONE
                 holder.overlayTitle.visibility = View.VISIBLE
+                holder.title.isVisible = true
                 holder.overlayTitle.text = media.userPreferredName ?: media.name
             }
         }
