@@ -137,4 +137,4 @@ Users are responsible for ensuring that their use of Sanin and any third-party e
 
 ## Trakt notice
 
-Trakt is an independent third-party service. **Sanin uses Trakt but is not endorsed or certified by Trakt.** Trakt support is still being evaluated and is not enabled in the current tester build.
+Sanin uses Trakt to help users keep their entertainment activity organized and synchronized across services. Trakt is an independent third-party service. **Sanin uses Trakt but is not endorsed or certified by Trakt.**
