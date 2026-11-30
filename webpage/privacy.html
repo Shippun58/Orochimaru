@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080808">
+  <meta name="description" content="Sanin privacy policy: what information the app and its connected services may process.">
+  <title>Privacy — Sanin</title>
+  <link rel="icon" href="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#080808;--panel:#101010;--line:#252525;--muted:#999;--white:#f5f5f5}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#252525 0,transparent 42%),var(--bg);color:var(--white);font-family:Manrope,system-ui,sans-serif;line-height:1.75}
+    a{color:#fff;text-decoration-color:#777;text-underline-offset:4px}a:hover{text-decoration-color:#fff}
+    .top{max-width:1040px;margin:auto;padding:26px 28px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.04em}.brand img{width:30px;height:30px;border-radius:8px}
+    .back{font-size:.82rem;color:#bbb;text-decoration:none;border:1px solid var(--line);padding:8px 13px;border-radius:999px}
+    main{max-width:820px;margin:0 auto;padding:82px 28px 110px}
+    .eyebrow{font:500 .7rem 'DM Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:#aaa}
+    h1{font-size:clamp(2.7rem,8vw,5.2rem);line-height:1.02;letter-spacing:-.07em;margin:18px 0}
+    .intro{font-size:1.05rem;color:#bdbdbd;max-width:650px}
+    .meta{display:flex;gap:10px;align-items:center;margin:28px 0 52px;color:#888;font: .72rem 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.1em}
+    .meta:before{content:"";width:28px;height:1px;background:#aaa}
+    .notice{padding:18px 20px;border:1px solid #383838;background:linear-gradient(135deg,#151515,#0c0c0c);border-radius:14px;color:#bbb;font-size:.88rem;margin-bottom:44px}
+    section{padding:26px 0;border-top:1px solid var(--line)}h2{font-size:1.22rem;letter-spacing:-.025em;margin:0 0 12px}p,li{color:#aaa;font-size:.94rem}ul{padding-left:22px}li{padding:3px 0}
+    .foot{border-top:1px solid var(--line);padding:28px;color:#777;text-align:center;font: .7rem 'DM Mono',monospace;letter-spacing:.08em}
+    @media(max-width:600px){.top{padding:20px}.top .back{font-size:.72rem}main{padding:58px 22px 80px}.meta{margin-bottom:38px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./index.html" aria-label="Sanin home"><img src="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="">SANIN</a>
+    <a class="back" href="./index.html">← Back to Sanin</a>
+  </header>
+  <main>
+    <div class="eyebrow">Transparency / Your data</div>
+    <h1>Privacy<br>is personal.</h1>
+    <p class="intro">This page explains the information Sanin may process, what connected services do, and the choices available to you when using the app.</p>
+    <div class="meta">Privacy policy · 30 November 2026</div>
+    <div class="notice"><strong>Testing-stage notice.</strong> Sanin is actively being developed. This policy is a working publication draft based on the current project documentation and must be reviewed against the exact release configuration before being treated as final. Trakt sign-in is not enabled in this tester build.</div>
+
+    <section><h2>01 — Information processed by Sanin</h2>
+      <p>Depending on the build and the features you use, Sanin may process app and device information needed to operate and improve the app. The project's existing privacy documentation describes crash diagnostics and analytics, including device model, operating-system version, app version, crash details, timestamps and broad country-level information.</p>
+      <p>The existing documentation also describes an optional crash-report anonymisation setting. Review the settings in your installed build to see which controls are available.</p>
+    </section>
+    <section><h2>02 — Connected accounts</h2>
+      <p>Sanin supports integrations with services such as AniList, MyAnimeList and Simkl. If you connect an account, the relevant provider processes authentication and account data under its own terms and privacy policy. Sanin's project documentation states that connected-service tokens are stored on the device rather than collected as account passwords by the Sanin team.</p>
+      <ul>
+        <li><a href="https://anilist.co/terms" target="_blank" rel="noopener">AniList terms and privacy information</a></li>
+        <li><a href="https://myanimelist.net/about/privacy_policy" target="_blank" rel="noopener">MyAnimeList privacy policy</a></li>
+        <li><a href="https://simkl.com/privacy/" target="_blank" rel="noopener">Simkl privacy policy</a></li>
+      </ul>
+      <p>Trakt integration is being evaluated separately and is not active in this tester build. No Trakt login or account connection is offered by this page.</p>
+    </section>
+    <section><h2>03 — Third-party extensions and sources</h2>
+      <p>Compatible extensions are separate packages made and maintained by third parties. When you install or use an extension, that extension and the websites or services it contacts may process connection data or other information under their own policies. Sanin does not control their practices. Check the source and its terms before using it.</p>
+    </section>
+    <section><h2>04 — Comments and community features</h2>
+      <p>The project's existing privacy documentation describes a comments service that may store an AniList account identifier, profile image URL, comments and votes. It states that AniList authentication tokens are used for verification but are not stored on that service. This section must be revalidated against the currently deployed service before a production release.</p>
+    </section>
+    <section><h2>05 — Sharing and retention</h2>
+      <p>Information may be processed by the third-party services you choose to connect, by infrastructure providers needed to operate app features, or where disclosure is required by law. Retention periods depend on the feature and provider. Do not submit sensitive information through comments, bug reports or community channels.</p>
+    </section>
+    <section><h2>06 — Your choices</h2>
+      <ul>
+        <li>Disconnect third-party accounts using the controls provided by Sanin or the relevant service.</li>
+        <li>Use available privacy and diagnostic settings in the app.</li>
+        <li>Review the privacy policies of connected services and installed extensions.</li>
+        <li>Request help with Sanin-related data through the project's <a href="https://github.com/Nashon-ops/Sanin/issues" target="_blank" rel="noopener">GitHub issue tracker</a>.</li>
+      </ul>
+    </section>
+    <section><h2>07 — Children</h2>
+      <p>Sanin is not designed to knowingly collect personal information from children under 13. If you believe personal information has been submitted improperly, contact the project maintainers through the issue tracker.</p>
+    </section>
+    <section><h2>08 — Changes to this policy</h2>
+      <p>This policy may change as Sanin's features and infrastructure evolve. The date above indicates the current draft revision. Check this page again when installing a new release.</p>
+    </section>
+    <section><h2>Contact</h2><p>For questions about this policy or requests concerning Sanin project data, contact the maintainers through <a href="https://github.com/Nashon-ops/Sanin/issues" target="_blank" rel="noopener">Sanin on GitHub</a>.</p></section>
+  </main>
+  <footer class="foot">SANIN · DISCOVER / WATCH / TRACK</footer>
+</body>
+</html>
