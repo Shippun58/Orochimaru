@@ -1,5 +1,6 @@
 package ani.sanin.home
 
+import android.content.res.Configuration
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.load.engine.GlideException
@@ -325,7 +326,14 @@ class TmdbBannerCarouselAdapter(
             val pad = (12 * density).toInt()
             if (compact) {
                 content.gravity = Gravity.TOP
-                content.setPadding(pad, (50 * density).toInt(), pad, (2 * density).toInt())
+                val portrait =
+                    holder.itemView.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+                content.setPadding(
+                    pad,
+                    ((if (portrait) 92 else 50) * density).toInt(),
+                    pad,
+                    (2 * density).toInt(),
+                )
             } else {
                 content.setPadding(pad, pad, pad, pad)
             }

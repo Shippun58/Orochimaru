@@ -1240,7 +1240,8 @@ class HomeFragment : Fragment() {
             lp.gravity = Gravity.TOP
             content.layoutParams = lp
             val pad = (12 * density).toInt()
-            content.setPadding(pad, (50 * density).toInt(), pad, (2 * density).toInt())
+            val portrait = ctx.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            content.setPadding(pad, ((if (portrait) 92 else 50) * density).toInt(), pad, (2 * density).toInt())
         }
 
         val logoLp = b.navBannerLogo.layoutParams as LinearLayout.LayoutParams

@@ -156,6 +156,11 @@
                         android:textSize="11sp"
                         tools:text="The Sphere" />
 
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
                     <TextView
                         android:id="@+id/cwTimeWatched"
                         android:layout_width="wrap_content"
