@@ -40,7 +40,7 @@ internal object NuvioRepository {
     suspend fun fetchManifest(manifestUrl: String): NuvioManifest = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(manifestUrl)
-            .header("User-Agent", "Orochimaru Nuvio Plugins")
+            .header("User-Agent", "Sanin Nuvio Plugins")
             .header("Cache-Control", "no-store")
             .build()
         val body = client.newCall(request).execute().use { response ->
@@ -104,7 +104,7 @@ internal object NuvioRepository {
     suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Orochimaru Nuvio Plugins")
+            .header("User-Agent", "Sanin Nuvio Plugins")
             .header("Cache-Control", "no-store")
             .build()
         client.newCall(request).execute().use { response ->
