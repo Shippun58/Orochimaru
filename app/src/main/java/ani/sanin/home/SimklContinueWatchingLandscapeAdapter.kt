@@ -98,11 +98,18 @@ class SimklContinueWatchingLandscapeAdapter(
                             .into(holder.clearlogo)
                         holder.overlayTitle.visibility = View.GONE
                         holder.title.isVisible = false
+                        holder.titleArtSlot.layoutParams.height =
+                            (48 * ctx.resources.displayMetrics.density).toInt()
+                        holder.titleArtSlot.setLayoutParams(holder.titleArtSlot.layoutParams)
                     } else {
                         holder.clearlogo.visibility = View.GONE
                         holder.overlayTitle.visibility = View.VISIBLE
-                        holder.title.text = item.title ?: ""
-                        holder.title.isVisible = true
+                        holder.title.isVisible = false
+                        holder.overlayTitle.text = item.title ?: ""
+                        holder.overlayTitle.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        holder.overlayTitle.setLayoutParams(holder.overlayTitle.layoutParams)
+                        holder.titleArtSlot.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        holder.titleArtSlot.setLayoutParams(holder.titleArtSlot.layoutParams)
                     }
                 }
             }
@@ -114,8 +121,12 @@ class SimklContinueWatchingLandscapeAdapter(
                 holder.image.setImageResource(R.drawable.ic_round_person_24)
             }
             holder.overlayTitle.visibility = View.VISIBLE
-            holder.title.text = item.title ?: ""
-            holder.title.isVisible = true
+            holder.title.isVisible = false
+            holder.overlayTitle.text = item.title ?: ""
+            holder.overlayTitle.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            holder.overlayTitle.setLayoutParams(holder.overlayTitle.layoutParams)
+            holder.titleArtSlot.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            holder.titleArtSlot.setLayoutParams(holder.titleArtSlot.layoutParams)
             holder.episodeTitle.isVisible = false
             if (mediaType == "tv") {
                 val watched = item.totalWatched
@@ -189,6 +200,7 @@ class SimklContinueWatchingLandscapeAdapter(
         val gradientOverlay: View = view.findViewById(R.id.cwGradientOverlay)
         val clearlogo: ImageView = view.findViewById(R.id.cwClearlogo)
         val overlayTitle: TextView = view.findViewById(R.id.cwOverlayTitle)
+        val titleArtSlot: View = view.findViewById(R.id.cwTitleArtSlot)
         val episodeTitle: TextView = view.findViewById(R.id.cwEpisodeTitle)
         val title: TextView = view.findViewById(R.id.cwTitle)
         val subtitle: TextView = view.findViewById(R.id.cwSubtitle)

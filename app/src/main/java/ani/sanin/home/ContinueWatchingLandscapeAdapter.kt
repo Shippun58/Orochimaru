@@ -76,10 +76,16 @@ class ContinueWatchingLandscapeAdapter(
                     .into(holder.clearlogo)
                 holder.overlayTitle.visibility = View.GONE
                 holder.title.isVisible = false
+                holder.titleArtSlot.layoutParams.height = (48 * ctx.resources.displayMetrics.density).toInt()
+                holder.titleArtSlot.setLayoutParams(holder.titleArtSlot.layoutParams)
             } else {
                 holder.clearlogo.visibility = View.GONE
                 holder.overlayTitle.visibility = View.VISIBLE
-                holder.title.isVisible = true
+                holder.title.isVisible = false
+                holder.overlayTitle.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                holder.overlayTitle.setLayoutParams(holder.overlayTitle.layoutParams)
+                holder.titleArtSlot.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                holder.titleArtSlot.setLayoutParams(holder.titleArtSlot.layoutParams)
                 holder.overlayTitle.text = media.userPreferredName ?: media.name
             }
         }
@@ -170,6 +176,7 @@ class ContinueWatchingLandscapeAdapter(
         val gradientOverlay: View = view.findViewById(R.id.cwGradientOverlay)
         val clearlogo: ImageView = view.findViewById(R.id.cwClearlogo)
         val overlayTitle: TextView = view.findViewById(R.id.cwOverlayTitle)
+        val titleArtSlot: View = view.findViewById(R.id.cwTitleArtSlot)
         val episodeTitle: TextView = view.findViewById(R.id.cwEpisodeTitle)
         val title: TextView = view.findViewById(R.id.cwTitle)
         val subtitle: TextView = view.findViewById(R.id.cwSubtitle)

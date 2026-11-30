@@ -124,7 +124,6 @@
                         android:id="@+id/cwOverlayTitle"
                         android:layout_width="140dp"
                         android:layout_height="48dp"
-                        android:ellipsize="end"
                         android:fontFamily="@font/poppins_semi_bold"
                         android:gravity="center_vertical"
                         android:maxLines="2"
@@ -149,9 +148,8 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:alpha="0.65"
-                        android:ellipsize="end"
                         android:fontFamily="@font/poppins"
-                        android:maxLines="1"
+                        android:maxLines="2"
                         android:textColor="#FFFFFF"
                         android:textSize="11sp"
                         tools:text="The Sphere" />
