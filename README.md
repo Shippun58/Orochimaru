@@ -134,3 +134,7 @@ Trailers, clips, posters, backdrops, and metadata may be provided by TMDB or oth
 For copyright concerns involving material directly maintained in the Sanin project, please report the matter through this GitHub repository. For material supplied by an external extension, website, or hosting provider, contact the relevant extension developer, website operator, or host.
 
 Users are responsible for ensuring that their use of Sanin and any third-party extensions complies with applicable laws and the terms of the services they use.
+
+## Trakt notice
+
+Trakt is an independent third-party service. **Sanin uses Trakt but is not endorsed or certified by Trakt.** Trakt support is still being evaluated and is not enabled in the current tester build.
