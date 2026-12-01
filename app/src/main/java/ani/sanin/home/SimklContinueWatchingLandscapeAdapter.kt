@@ -91,10 +91,9 @@ class SimklContinueWatchingLandscapeAdapter(
                     if (!logoUrl.isNullOrBlank()) {
                         holder.clearlogo.visibility = View.VISIBLE
 
-                        val logoW = (holder.image.layoutParams.width * 0.7f).toInt().coerceIn(80, 200)
                         com.bumptech.glide.Glide.with(holder.clearlogo.context)
                             .load(logoUrl)
-                            .override(logoW, (logoW * 0.4f).toInt())
+                            .override(140, 48)
                             .into(holder.clearlogo)
                         holder.overlayTitle.visibility = View.GONE
                         holder.title.isVisible = false
@@ -146,12 +145,7 @@ class SimklContinueWatchingLandscapeAdapter(
             holder.episodeNoText.text = badgeText
         }
 
-        val subtitle = buildString {
-            val type = item.mediaType ?: "tv"
-            append(type.replaceFirstChar { it.uppercase() })
-            if (item.year != null) append(" · ${item.year}")
-        }
-        holder.subtitle.text = subtitle
+        holder.subtitle.isVisible = false
 
         setGradient(holder.gradientOverlay)
 
