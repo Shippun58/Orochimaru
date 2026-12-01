@@ -164,6 +164,7 @@ enum class PrefName(val data: Pref) {
 
     CommentSortOrder(Pref(Location.UI, String::class, "newest")),
     CommentSources(Pref(Location.UI, Set::class, setOf<String>())),
+    PortraitCommentZoom(Pref(Location.UI, Boolean::class, false)),
     FollowerLayout(Pref(Location.UI, Int::class, 0)),
     ShowNotificationRedDot(Pref(Location.UI, Boolean::class, true)),
 

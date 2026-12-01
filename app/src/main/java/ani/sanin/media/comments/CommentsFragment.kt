@@ -14,6 +14,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +24,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
 import com.google.android.material.chip.Chip
 import ani.sanin.buildMarkwon
+import ani.sanin.getThemeColor
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.comments.Comment
 import ani.sanin.connections.mal.MAL
@@ -273,7 +276,7 @@ class CommentsFragment : Fragment() {
 
     private fun submitComments(list: List<Comment>) {
         if (isPortrait) {
-            portraitAdapter.submitList(list.filter { it.parentCommentId == null })
+            portraitAdapter.submitTopLevel(list.filter { it.parentCommentId == null })
         } else {
             carouselAdapter.submitList(list)
         }
@@ -418,18 +421,18 @@ class CommentsFragment : Fragment() {
                     val text = customView.dialogEditText.text.toString()
                     tag = text.toIntOrNull()
                     if (tag == null) {
-                        binding.commentLabel.setBackgroundResource(R.drawable.ic_label_off_24)
+                        binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                     } else {
-                        binding.commentLabel.setBackgroundResource(R.drawable.ic_label_24)
+                        binding.commentLabel.setImageResource(R.drawable.ic_label_24)
                     }
                 }
                 setNeutralButton("Clear") {
                     tag = null
-                    binding.commentLabel.setBackgroundResource(R.drawable.ic_label_off_24)
+                    binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                 }
                 setNegButton("Cancel") {
                     tag = null
-                    binding.commentLabel.setBackgroundResource(R.drawable.ic_label_off_24)
+                    binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                 }
                 show()
             }
@@ -455,6 +458,29 @@ class CommentsFragment : Fragment() {
                 )
                 setNegButton("I Understand") {}
                 show()
+            }
+        }
+
+        fun updateZoomToggle() {
+            val enabled = PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)
+            binding.commentZoomToggle?.imageTintList = android.content.res.ColorStateList.valueOf(
+                if (enabled) requireContext().getThemeColor(com.google.android.material.R.attr.colorPrimary)
+                else 0xFF888888.toInt()
+            )
+        }
+        updateZoomToggle()
+        binding.commentZoomToggle?.setOnClickListener {
+            val enabled = !PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)
+            PrefManager.setVal(PrefName.PortraitCommentZoom, enabled)
+            updateZoomToggle()
+            snackString(if (enabled) "Full comment view on" else "Full comment view off")
+        }
+
+        if (isPortrait) {
+            ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+                val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+                binding.commentMessageContainer.translationY = -keyboard.toFloat()
+                insets
             }
         }
 
@@ -831,6 +857,19 @@ class CommentsFragment : Fragment() {
         }
     }
 
+    suspend fun fetchReplies(commentId: Int): List<Comment> = withContext(Dispatchers.IO) {
+        CommentsAPI.getRepliesFromId(commentId)?.comments.orEmpty()
+    }
+
+    fun startEdit(comment: Comment) {
+        commentWithInteraction = comment
+        interactionState = InteractionState.EDIT
+        binding.commentReplyToContainer.visibility = View.GONE
+        binding.commentInput.setText(comment.content)
+        binding.commentInput.requestFocus()
+        TvKeyboardUtil.showKeyboardDelayed(binding.commentInput)
+    }
+
     fun reportComment(comment: Comment) {
         if (comment.isAnikoto) {
             snackString("Reporting Anikoto comments coming soon")
@@ -953,7 +992,7 @@ class CommentsFragment : Fragment() {
             )
             displayedComments.add(0, newComment)
             submitComments(displayedComments)
-            if (isPortrait) portraitAdapter.notifyItemInserted(0) else carouselAdapter.notifyItemInserted(0)
+            if (!isPortrait) carouselAdapter.notifyItemInserted(0)
             snackString("Comment posted")
         } else {
             Logger.log(Log.ERROR, "Comments: FAILED to post comment media=$mediaId parent=$parentId")

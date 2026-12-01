@@ -115,10 +115,22 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginStart="8dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/open_rules"
             app:srcCompat="@drawable/ic_round_info_24"
             app:tint="#FF888888" />
+
+        <ImageButton
+            android:id="@+id/commentZoomToggle"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Full comment view"
+            android:padding="2dp"
+            app:srcCompat="@drawable/ic_round_fullscreen_24"
+            app:tint="#FF888888"
+            tools:ignore="ContentDescription" />
     </LinearLayout>
 
     <FrameLayout
@@ -294,8 +306,10 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
-                android:background="@drawable/ic_label_off_24"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:visibility="gone"
+                app:srcCompat="@drawable/ic_label_off_24"
+                app:tint="?attr/colorOnSurface"
                 tools:ignore="ContentDescription"
                 tools:visibility="visible" />
 
@@ -306,8 +320,9 @@
                 android:layout_marginStart="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:focusable="true"
-                android:src="@drawable/ic_round_send_24"
+                android:scaleType="fitCenter"
                 android:visibility="gone"
+                app:srcCompat="@drawable/ic_paper_plane"
                 app:tint="?attr/colorPrimary"
                 tools:ignore="ContentDescription"
                 tools:visibility="visible" />

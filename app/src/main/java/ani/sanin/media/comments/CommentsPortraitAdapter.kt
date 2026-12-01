@@ -4,14 +4,19 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
+import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.comments.Comment
 import ani.sanin.databinding.ItemCommentPortraitBinding
 import ani.sanin.loadImage
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
 import ani.sanin.util.FocusEffectUtil
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -19,7 +24,56 @@ import java.util.TimeZone
 class CommentsPortraitAdapter(
     private val fragment: CommentsFragment,
     private val markwon: io.noties.markwon.Markwon,
-) : ListAdapter<Comment, CommentsPortraitAdapter.ViewHolder>(DiffCallback()) {
+) : ListAdapter<CommentsPortraitAdapter.FlatComment, CommentsPortraitAdapter.ViewHolder>(DiffCallback()) {
+
+    data class FlatComment(val comment: Comment, val depth: Int)
+
+    private val topLevel = mutableListOf<Comment>()
+    private val replies = mutableMapOf<Int, List<Comment>>()
+    private val expanded = mutableSetOf<Int>()
+    private val loading = mutableSetOf<Int>()
+
+    fun submitTopLevel(list: List<Comment>) {
+        topLevel.clear()
+        topLevel.addAll(list)
+        rebuild()
+    }
+
+    private fun rebuild() {
+        val flat = mutableListOf<FlatComment>()
+        fun addNode(comment: Comment, depth: Int) {
+            flat += FlatComment(comment, depth)
+            if (comment.commentId !in expanded) return
+            val children = replies[comment.commentId].orEmpty()
+            if (children.isEmpty()) return
+            val nextDepth = (depth + 1).coerceAtMost(3)
+            children.forEach { addNode(it, nextDepth) }
+        }
+        topLevel.forEach { addNode(it, 0) }
+        submitList(flat.toList())
+    }
+
+    private fun toggleReplies(comment: Comment) {
+        val id = comment.commentId
+        val count = comment.replyCount ?: 0
+        if (count <= 0) return
+        if (id in expanded) {
+            expanded.remove(id)
+            rebuild()
+            return
+        }
+        expanded.add(id)
+        if (id !in replies && id !in loading) {
+            loading.add(id)
+            fragment.viewLifecycleOwner.lifecycleScope.launch {
+                val result = fragment.fetchReplies(id)
+                replies[id] = result
+                loading.remove(id)
+                rebuild()
+            }
+        }
+        rebuild()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemCommentPortraitBinding.inflate(
@@ -29,29 +83,47 @@ class CommentsPortraitAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val comment = getItem(position)
+        val item = getItem(position)
+        val comment = item.comment
         val b = holder.binding
         val primary = FocusEffectUtil.getPrimaryColor(b.root.context)
+        val density = b.root.resources.displayMetrics.density
+
+        (b.pcIndicator.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart =
+            (item.depth * 12 * density).toInt()
 
         if (comment.profilePictureUrl != null) {
             b.pcAvatar.loadImage(comment.profilePictureUrl)
         } else {
             b.pcAvatar.setImageResource(R.drawable.ic_round_add_circle_24)
         }
-        b.pcName.text = comment.username
+        b.pcName.text = if (item.depth > 0) "↳ ${comment.username}" else comment.username
         b.pcTimestamp.text = formatTimestamp(comment.timestamp)
 
         val parsed = parseGifCommentContent(comment.content)
         markwon.setMarkdown(b.pcText, parsed.text)
         b.pcText.maxLines = 8
+        b.pcReadMore.isVisible = false
+        b.pcText.post {
+            val layout = b.pcText.layout
+            b.pcReadMore.isVisible = layout != null && layout.lineCount > 8 &&
+                layout.getEllipsisCount(7) > 0
+        }
+        var expandedText = false
+        b.pcReadMore.setOnClickListener {
+            expandedText = !expandedText
+            b.pcText.maxLines = if (expandedText) Integer.MAX_VALUE else 8
+            b.pcReadMore.text = if (expandedText) "Show less" else "Read more"
+        }
+
         if (parsed.gifUrl != null) {
             val gifView = if (parsed.gifAbove) b.pcGifAbove else b.pcGifBelow
-            b.pcGifAbove.visibility = if (parsed.gifAbove) View.VISIBLE else View.GONE
-            b.pcGifBelow.visibility = if (parsed.gifAbove) View.GONE else View.VISIBLE
+            b.pcGifAbove.isVisible = parsed.gifAbove
+            b.pcGifBelow.isVisible = !parsed.gifAbove
             gifView.loadImage(parsed.gifUrl)
         } else {
-            b.pcGifAbove.visibility = View.GONE
-            b.pcGifBelow.visibility = View.GONE
+            b.pcGifAbove.isVisible = false
+            b.pcGifBelow.isVisible = false
         }
 
         when {
@@ -81,11 +153,19 @@ class CommentsPortraitAdapter(
         val replyCount = comment.replyCount ?: 0
         b.pcReplies.isVisible = replyCount > 0
         if (replyCount > 0) {
-            b.pcReplies.text = if (replyCount == 1) "1 reply" else "$replyCount replies"
-            b.pcReplies.setOnClickListener { fragment.openCommentDetail(comment) }
+            b.pcReplies.text = if (comment.commentId in expanded) {
+                "Hide replies"
+            } else if (replyCount == 1) {
+                "View 1 reply"
+            } else {
+                "View $replyCount replies"
+            }
+            b.pcReplies.setOnClickListener { toggleReplies(comment) }
         }
 
+        b.pcEdit.isVisible = comment.userId == Anilist.userid?.toString()
         b.pcReply.setOnClickListener { fragment.startReply(comment) }
+        b.pcEdit.setOnClickListener { fragment.startEdit(comment) }
         b.pcUp.setOnClickListener {
             fragment.voteComment(comment, if (comment.userVoteType == 1) 0 else 1, position)
         }
@@ -93,7 +173,13 @@ class CommentsPortraitAdapter(
             fragment.voteComment(comment, if (comment.userVoteType == -1) 0 else -1, position)
         }
         b.pcReport.setOnClickListener { fragment.reportComment(comment) }
-        b.root.setOnClickListener { fragment.openCommentDetail(comment) }
+        b.root.setOnClickListener {
+            if (PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
+                fragment.openCommentDetail(comment)
+            } else {
+                toggleReplies(comment)
+            }
+        }
     }
 
     private fun formatTimestamp(timestamp: String): String {
@@ -116,9 +202,11 @@ class CommentsPortraitAdapter(
         }
     }
 
-    class DiffCallback : DiffUtil.ItemCallback<Comment>() {
-        override fun areItemsTheSame(a: Comment, b: Comment) = a.commentId == b.commentId
-        override fun areContentsTheSame(a: Comment, b: Comment) = a == b
+    class DiffCallback : DiffUtil.ItemCallback<FlatComment>() {
+        override fun areItemsTheSame(a: FlatComment, b: FlatComment) =
+            a.comment.commentId == b.comment.commentId && a.depth == b.depth
+
+        override fun areContentsTheSame(a: FlatComment, b: FlatComment) = a == b
     }
 
     class ViewHolder(val binding: ItemCommentPortraitBinding) : RecyclerView.ViewHolder(binding.root)
