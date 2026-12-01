@@ -37,8 +37,10 @@
         android:id="@+id/commentsLogoart"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:adjustViewBounds="true"
-        android:maxHeight="140dp"
+        android:maxWidth="160dp"
+        android:maxHeight="72dp"
         android:scaleType="fitCenter"
         android:visibility="visible"
         tools:ignore="ContentDescription" />
@@ -192,9 +194,12 @@
             android:id="@+id/commentReplyToContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_count_badge"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
             android:visibility="gone">
 
             <TextView
@@ -205,7 +210,7 @@
                 android:fontFamily="@font/poppins"
                 android:singleLine="true"
                 android:text="Replying to user"
-                android:textColor="#FFBB86FC"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="12sp"
                 tools:ignore="HardcodedText" />
 
@@ -215,7 +220,7 @@
                 android:layout_height="24dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_round_close_24"
-                app:tint="#FF888888"
+                app:tint="?attr/colorOnSurface"
                 tools:ignore="ContentDescription" />
         </LinearLayout>
 
@@ -223,16 +228,16 @@
             android:id="@+id/commentInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_pill_input"
+            android:background="@drawable/bg_comment_input"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp">
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/commentUserAvatar"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
                 android:scaleType="centerCrop"
                 app:shapeAppearanceOverlay="@style/CircularImageView"
                 app:srcCompat="@drawable/ic_round_add_circle_24"
@@ -242,7 +247,7 @@
                 android:id="@+id/commentInput"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:background="@null"
                 android:fontFamily="@font/poppins"
@@ -250,9 +255,10 @@
                 android:inputType="textMultiLine"
                 android:maxLength="300"
                 android:maxLines="2"
-                android:textColor="#FFFFFFFF"
-                android:textColorHint="#FF666666"
-                android:textSize="12sp"
+                android:minHeight="24dp"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="#AAFFFFFF"
+                android:textSize="13sp"
                 tools:ignore="HardcodedText" />
 
             <ImageButton
@@ -263,9 +269,9 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:focusable="true"
                 android:padding="2dp"
-                android:src="@drawable/ic_round_gif_24"
-                android:visibility="gone"
-                app:tint="#FF888888"
+                    android:src="@drawable/ic_round_gif_24"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurface"
                 tools:ignore="ContentDescription"
                 tools:visibility="visible" />
 
@@ -277,9 +283,9 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:focusable="true"
                 android:padding="2dp"
-                android:src="@drawable/ic_round_remove_red_eye_24"
-                android:visibility="gone"
-                app:tint="#FF888888"
+                    android:src="@drawable/ic_round_remove_red_eye_24"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurface"
                 tools:ignore="ContentDescription"
                 tools:visibility="visible" />
 
@@ -302,7 +308,7 @@
                 android:focusable="true"
                 android:src="@drawable/ic_round_send_24"
                 android:visibility="gone"
-                app:tint="#FFBB86FC"
+                app:tint="?attr/colorPrimary"
                 tools:ignore="ContentDescription"
                 tools:visibility="visible" />
         </LinearLayout>

@@ -7,12 +7,10 @@ import android.content.Context.INPUT_METHOD_SERVICE
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
@@ -219,34 +217,25 @@ class CommentsFragment : Fragment() {
             return
         }
 
-        val left = binding.commentsListPane!!
-        val right = binding.commentsInfoPane!!
-        right.visibility = View.GONE
-        binding.commentsDivider.visibility = View.GONE
-        left.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-
-        val input = binding.commentMessageContainer
-        (input.parent as? ViewGroup)?.removeView(input)
-        left.addView(
-            input,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ),
-        )
         val density = resources.displayMetrics.density
-        val chipBar = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), 0)
+        binding.commentsLogoart?.apply {
+            maxWidth = (140 * density).toInt()
+            maxHeight = (72 * density).toInt()
         }
-        fun portraitChip(text: String, iconRes: Int): Chip = Chip(activity).apply {
-            this.text = text
+        binding.commentsLogo?.apply {
+            maxWidth = (140 * density).toInt()
+            maxHeight = (56 * density).toInt()
+        }
+
+        portraitSourceChip = Chip(activity).apply {
+            text = CommentSourceFilter.label()
             isCheckable = false
             isClickable = true
             isFocusable = true
-            chipIcon = androidx.core.content.ContextCompat.getDrawable(activity, iconRes)
+            chipIcon = androidx.core.content.ContextCompat.getDrawable(
+                activity,
+                R.drawable.ic_round_filter_list_24,
+            )
             chipIconSize = 16f * density
             chipStartPadding = 10f * density
             chipEndPadding = 10f * density
@@ -254,25 +243,15 @@ class CommentsFragment : Fragment() {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = (8 * density).toInt() }
+            ).apply { marginStart = (8 * density).toInt() }
+            setOnClickListener { showSourceFilterMenu(it) }
         }
-        val sortChip = portraitChip("Sort", R.drawable.ic_round_sort_24)
-        sortChip.setOnClickListener { showSortMenu(it) }
-        portraitSourceChip = portraitChip(CommentSourceFilter.label(), R.drawable.ic_round_filter_list_24)
-        portraitSourceChip.setOnClickListener { showSourceFilterMenu(it) }
-        chipBar.addView(sortChip)
-        chipBar.addView(portraitSourceChip)
-        left.addView(
-            chipBar,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP,
-            ),
-        )
-        val bottomPad = (96 * density).toInt()
-        val topPad = (48 * density).toInt()
-        binding.commentsList.setPadding(0, topPad, 0, bottomPad)
+        val controlsRow = binding.commentSort.parent as LinearLayout
+        val sortIndex = (0 until controlsRow.childCount).firstOrNull {
+            controlsRow.getChildAt(it) === binding.commentSort
+        } ?: controlsRow.childCount - 1
+        controlsRow.addView(portraitSourceChip, (sortIndex + 1).coerceAtMost(controlsRow.childCount))
+
         binding.commentsList.clipToPadding = false
         binding.commentsList.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 
