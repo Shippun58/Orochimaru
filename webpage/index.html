@@ -4,14 +4,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sanin — Anime app built for TV, works on phone</title>
+  <title>Sanin — discover, watch, and track</title>
   <meta name="description"
-    content="Sanin is a free, open-source anime app rebuilt for Android TV / Fire TV with full D-pad navigation. Stream via aniyomi extensions, sync AniList and MyAnimeList, and watch on the big screen." />
+    content="Sanin is a free, open-source anime, movie, and TV app built for Android TV and Fire TV. Use Aniyomi, CloudStream, Nuvio, and Stremio sources with a TV-first player." />
   <meta name="robots" content="index, follow" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Sanin - Anime app built for TV" />
+  <meta property="og:title" content="Sanin — discover, watch, and track" />
   <meta property="og:description"
-    content="Free, open-source anime app optimized for Android TV and Fire TV. Stream via extensions, sync AniList and MyAnimeList." />
+    content="A monochrome, TV-first anime and media app for Android TV, Fire TV, phones, and tablets." />
   <meta property="og:url" content="https://github.com/Nashon-ops/Sanin" />
   <meta property="og:image"
     content="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/github_assets/preview.gif" />
@@ -19,7 +19,8 @@
     href="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap"
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 
@@ -27,57 +28,75 @@
   [
     {
       "icon": "remote",
-      "title": "Full D-Pad Integration",
-      "description": "Navigate everything with your remote. Every screen, dialog, and list is fully responsive to the directional pad with visible focus borders on every element.",
-      "tag": "TV-native"
+      "title": "TV-first navigation",
+      "description": "Full D-pad and remote control across the entire interface, with clear focus states and layouts designed for the couch.",
+      "tag": "Android TV"
     },
     {
       "icon": "play",
-      "title": "ExoPlayer with gestures",
-      "description": "Swipe to seek, adjust brightness and volume, double-tap sides to skip. Full subtitle control — font, color, outline, position, size, and alpha.",
-      "tag": "Player"
+      "title": "Media3 player",
+      "description": "Gestures for seek, brightness, and volume, plus resize modes, playback speed, episode navigation, and Picture-in-Picture.",
+      "tag": "Playback"
     },
     {
       "icon": "sync",
-      "title": "AniList & MyAnimeList Sync",
-      "description": "OAuth with auto-update episode progress. MAL Rescue Mode caches updates when AniList is down.",
+      "title": "Four tracking clients",
+      "description": "AniList, MyAnimeList, Simkl, and Trakt are treated equally: connect only what you use and sync progress on your terms.",
       "tag": "Tracking"
     },
     {
       "icon": "skip",
-      "title": "Skip buttons",
-      "description": "OP/ED, auto-skip fillers and recaps. Subtitle sync — tap a cue to calculate the offset, applied instantly.",
-      "tag": "Player"
+      "title": "Skip and subtitle tools",
+      "description": "Skip intro, recap, and filler where available. Tap a subtitle cue to calculate sync offset instantly.",
+      "tag": "Playback"
     },
     {
       "icon": "plugin",
-      "title": "Aniyomi-compatible extensions",
-      "description": "Add repositories from GitHub, install 100+ community-maintained sources, with language filter and NSFW toggle.",
-      "tag": "Streaming"
+      "title": "Four source systems",
+      "description": "Aniyomi extensions, CloudStream plugins, Nuvio scrapers, and Stremio add-ons are all supported through one Sanin interface.",
+      "tag": "Sources"
     },
     {
       "icon": "palette",
-      "title": "Deep customization",
-      "description": "9 accent colors, light / dark / OLED themes, glass blur effects, and a master animation switch with per-category toggles.",
-      "tag": "Quality of Life"
+      "title": "Monochrome by design",
+      "description": "A clean black-and-white visual language with focus glows, animation controls, and layouts for TV and touch.",
+      "tag": "Interface"
     },
     {
       "icon": "subtitles",
-      "title": "Online & local subtitles",
-      "description": "Load subtitles from streams or pick local .srt / .ass files. Full control over font, color, outline, position, and alpha.",
-      "tag": "Player"
+      "title": "Online and local subtitles",
+      "description": "Load subtitles from sources or local .srt and .ass files, with full control over size, color, outline, and position.",
+      "tag": "Playback"
     },
     {
       "icon": "focus",
-      "title": "Smooth focus animations",
-      "description": "Every focusable element has fluid glow transitions and scale micro-animations tuned for D-pad navigation on TV.",
-      "tag": "TV-native"
+      "title": "Motion where it matters",
+      "description": "Navigation pill transitions, spinner animation, and focus micro-animations can be enabled or disabled together or per category.",
+      "tag": "Interface"
     },
     {
       "icon": "cache",
-      "title": "Smart trim",
-      "description": "Auto-clears cached episodes, thumbnails, and metadata based on your chosen time window — keeps storage tidy without manual work.",
-      "tag": "Quality of Life"
+      "title": "Smart housekeeping",
+      "description": "Automatic cache trimming, backup and restore, app logs, and storage controls keep the app predictable over time.",
+      "tag": "Utilities"
+    },
+    {
+      "icon": "play",
+      "title": "Movies and TV",
+      "description": "TMDB-powered discovery for films and series, including collections, related titles, trailers, and watch progress.",
+      "tag": "Catalogue"
+    },
+    {
+      "icon": "remote",
+      "title": "Phone and tablet support",
+      "description": "The same app adapts from a 10-foot TV interface to touch controls on phones and tablets without losing features.",
+      "tag": "Everywhere"
+    },
+    {
+      "icon": "cache",
+      "title": "Deep links and profiles",
+      "description": "Open anime, catalogue, and profile views directly, then jump into statistics and franchise browsing.",
+      "tag": "Utilities"
     }
   ]
   </script>
@@ -94,11 +113,13 @@
 
     <ul class="nav-links">
       <li><a data-section="features">Features</a></li>
+      <li><a data-section="providers">Providers</a></li>
+      <li><a data-section="guides">Guides</a></li>
       <li><a data-section="install">Install</a></li>
-      <li><a data-section="extensions">Extensions</a></li>
       <li><a data-section="community">Community</a></li>
       <li class="nav-cta-wrap">
-        <a class="nav-cta" href="https://github.com/Nashon-ops/Sanin/releases/latest" target="_blank" rel="noopener">Download</a>
+        <a class="nav-cta" href="https://github.com/Nashon-ops/Sanin/releases/latest" target="_blank"
+          rel="noopener">Download</a>
       </li>
     </ul>
 
@@ -123,8 +144,9 @@
 
     <ul class="mobile-menu-links">
       <li><a data-section="features" class="mobile-link">Features</a></li>
+      <li><a data-section="providers" class="mobile-link">Providers</a></li>
+      <li><a data-section="guides" class="mobile-link">Guides</a></li>
       <li><a data-section="install" class="mobile-link">Install</a></li>
-      <li><a data-section="extensions" class="mobile-link">Extensions</a></li>
       <li><a data-section="community" class="mobile-link">Community</a></li>
       <li><a href="https://github.com/Nashon-ops/Sanin/releases/latest" target="_blank" rel="noopener"
           class="mobile-cta"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -143,20 +165,17 @@
       <div class="hero-inner">
         <div class="hero-badge">
           <div class="badge-dot"></div>
-          Open Source &nbsp;&#xB7;&nbsp; Android TV
+          Open source &nbsp;&#xB7;&nbsp; Android TV &nbsp;&#xB7;&nbsp; Monochrome
         </div>
-        <h1>The bigger the view,<br><span class="accent">the better the experience.</span></h1>
+        <h1>Discover.<br><span class="accent">Watch. Track.</span></h1>
         <p class="hero-sub">
-          Sanin is a fork of Dantotsu, rebuilt from the ground up for Android TV and Fire TV with full D-pad navigation —
-          while remaining fully functional on phones and tablets.
+          Sanin is a free, open-source media app built for Android TV and Fire TV, with full D-pad navigation and a
+          layout that still feels at home on phones and tablets.
         </p>
         <div class="hero-stats">
-          <div class="stat-chip">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-            Stream via aniyomi extensions
-          </div>
+          <div class="stat-chip">TV-first</div>
+          <div class="stat-chip">Four source systems</div>
+          <div class="stat-chip">Four tracking clients</div>
         </div>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://github.com/Nashon-ops/Sanin/releases/latest" target="_blank"
@@ -173,7 +192,7 @@
               <path
                 d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
             </svg>
-            View Source
+            View source
           </a>
         </div>
         <div class="hero-meta">
@@ -185,8 +204,7 @@
         <div class="hero-screenshot-glow" aria-hidden="true"></div>
         <div class="hero-screenshot-frame">
           <img data-src="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/github_assets/preview.gif"
-            alt="Sanin app preview on Android TV"
-            style="width: 100%; height: 100%; object-fit: cover; display: block;">
+            alt="Sanin app preview on Android TV">
         </div>
       </div>
     </section>
@@ -196,14 +214,83 @@
         <div class="features-head">
           <div>
             <span class="section-label">Built for the couch</span>
-            <h2 class="section-title">Every feature designed for your TV</h2>
+            <h2 class="section-title">Every feature has a purpose</h2>
           </div>
           <p class="section-body">
-            Sanin is purpose-built for Android TV. Every interaction, from navigation to syncing, is optimized for the
-            remote — and it works great on phones too.
+            Discovery, playback, tracking, and source systems are designed together so the same app works from a TV
+            remote or a phone screen.
           </p>
         </div>
         <div class="features-grid" id="features-grid"></div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <section id="providers" class="section">
+      <div class="providers-inner">
+        <span class="section-label">One app, four ecosystems</span>
+        <h2 class="section-title">All providers, side by side</h2>
+        <p class="section-body providers-lede">
+          Sanin supports four independent source systems. Each one stays separate, but they share the same catalogue,
+          player, focus handling, and tracking controls.
+        </p>
+        <div class="provider-grid">
+          <article class="provider-card">
+            <span class="provider-num">01</span>
+            <h3>Aniyomi</h3>
+            <p>Tachiyomi-compatible anime extensions, repository installs, language filters, and source preferences.</p>
+          </article>
+          <article class="provider-card">
+            <span class="provider-num">02</span>
+            <h3>CloudStream</h3>
+            <p>CloudStream plugins and repositories, with bridged catalogue and playback support inside Sanin.</p>
+          </article>
+          <article class="provider-card">
+            <span class="provider-num">03</span>
+            <h3>Nuvio</h3>
+            <p>JavaScript scraper repositories running through a contained QuickJS runtime with per-scraper settings.</p>
+          </article>
+          <article class="provider-card">
+            <span class="provider-num">04</span>
+            <h3>Stremio</h3>
+            <p>Stremio add-ons, catalogues, and subtitle sources, managed from Sanin's provider controls.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <section id="guides" class="section">
+      <div class="guides-inner">
+        <span class="section-label">Start here</span>
+        <h2 class="section-title">Guides</h2>
+        <p class="section-body guides-lede">Short, practical references for installing, adding sources, and building Sanin.</p>
+        <div class="guide-grid">
+          <a class="guide-card" href="https://github.com/Nashon-ops/Sanin#quick-start" target="_blank" rel="noopener">
+            <span>01</span>
+            <strong>Quick start</strong>
+            <small>Download, install, and connect your accounts.</small>
+          </a>
+          <a class="guide-card" href="https://github.com/Nashon-ops/Sanin#how-extension-playback-works" target="_blank"
+            rel="noopener">
+            <span>02</span>
+            <strong>Extension playback</strong>
+            <small>How a source resolves into the Media3 player.</small>
+          </a>
+          <a class="guide-card" href="https://github.com/Nashon-ops/Sanin#building-from-source" target="_blank"
+            rel="noopener">
+            <span>03</span>
+            <strong>Build from source</strong>
+            <small>Clone the repository and use the configured Gradle tasks.</small>
+          </a>
+          <a class="guide-card" href="./privacy.html">
+            <span>04</span>
+            <strong>Privacy policy</strong>
+            <small>What Sanin and connected services process.</small>
+          </a>
+        </div>
       </div>
     </section>
 
@@ -214,30 +301,36 @@
         <span class="section-label">Get started in minutes</span>
         <h2 class="section-title">Install Sanin</h2>
         <p class="section-body install-lede">
-          From APK to your first episode — here's everything you need to know.
+          From APK to your first episode — here's the quick path on TV, phone, or tablet.
         </p>
 
         <div class="steps-grid">
           <div class="step-card">
             <div class="step-num">01</div>
             <h3>Download the APK</h3>
-            <p>Grab <b>app-google-arm64-v8a-release.apk</b> from the latest release. On your TV, open the browser, go to
-              the releases page, and download it — or send it from your phone with <b>LocalSend</b> or <b>ADB</b>.</p>
+            <p>Grab the right phone or TV build from the latest release. On a TV, open the browser and sign in with
+              GitHub, or send the file with <b>LocalSend</b> or <b>ADB</b>.</p>
             <a class="step-link" href="https://github.com/Nashon-ops/Sanin/releases/latest" target="_blank"
               rel="noopener">Releases &rarr;</a>
           </div>
           <div class="step-card">
             <div class="step-num">02</div>
-            <h3>Install &amp; open</h3>
-            <p>Open the downloaded file — the system package installer handles the rest. If it says <b>"Install
-                blocked"</b>, allow <b>unknown apps</b> for your browser in TV Settings &rarr; Security.</p>
+            <h3>Install and open</h3>
+            <p>Open the downloaded file and let the package installer handle it. If installation is blocked, allow
+              <b>unknown apps</b> for your browser in TV Settings &rarr; Security.</p>
             <p class="step-note">Android 5.0+ (API 21) &middot; no Samsung TVs (Tizen)</p>
           </div>
           <div class="step-card">
             <div class="step-num">03</div>
-            <h3>Sign in to track</h3>
-            <p>Connect your <b>AniList</b> or <b>MyAnimeList</b> account to sync your watchlist, track progress, and get
-              recommendations. Works fully offline without an account too.</p>
+            <h3>Connect and add sources</h3>
+            <p>Connect AniList, MyAnimeList, Simkl, or Trakt as you need. Then add an Aniyomi, CloudStream, Nuvio, or
+              Stremio source to start watching.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">04</div>
+            <h3>Pick a title</h3>
+            <p>Browse or search, open a title, choose an available source or add-on, and playback starts with full
+              gesture and D-pad controls.</p>
           </div>
         </div>
       </div>
@@ -245,60 +338,34 @@
 
     <hr class="section-divider" />
 
-    <section id="extensions" class="section">
-      <div class="extensions-inner">
-        <div class="extensions-split">
-          <div class="extensions-copy">
-            <span class="section-label">Add sources</span>
-            <h2 class="section-title">Install extensions</h2>
-            <p class="section-body">
-              Sanin uses a Tachiyomi-compatible extension system. Extensions are separate APK packages that add
-              streaming sources. Start with the recommended repo — or add any other from the community.
-            </p>
-            <div class="lbl">Tap Install to add the repo directly, or copy the URL</div>
-            <div class="repo">
-              <code>yuzono/anime-repo &middot; index.min.json</code>
-              <div class="repo-actions">
-                <a class="repo-install" href="aniyomi://add-repo?url=https%3A%2F%2Fraw.githubusercontent.com%2Fyuzono%2Fanime-repo%2Frepo%2Findex.min.json">Install</a>
-                <button data-copy="https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json">Copy</button>
-              </div>
-            </div>
-            <div class="repo">
-              <code>Confused-Creature-180/aniyomi-extensions &middot; index.min.json</code>
-              <div class="repo-actions">
-                <a class="repo-install" href="aniyomi://add-repo?url=https%3A%2F%2Fraw.githubusercontent.com%2FConfused-Creature-180%2Faniyomi-extensions%2Frepo%2Findex.min.json">Install</a>
-                <button data-copy="https://raw.githubusercontent.com/Confused-Creature-180/aniyomi-extensions/repo/index.min.json">Copy</button>
-              </div>
-            </div>
-            <p class="foot-note">Android only &middot; Install opens Sanin to add the repo</p>
-          </div>
-
-          <div class="extensions-steps">
-            <div class="ext-step">
-              <span class="ext-step-k">Step 1</span>
-              <p>Tap <b>Install</b> above — Sanin opens and adds the repo automatically. Or copy the URL and paste it in <b>Settings &rarr; Extensions &rarr; +</b>.</p>
-            </div>
-            <div class="ext-step">
-              <span class="ext-step-k">Step 2</span>
-              <p>Available extensions appear in the <b>Available</b> tab. Tap <b>Install</b> on any source you want.</p>
-            </div>
-            <div class="ext-step">
-              <span class="ext-step-k">Step 3</span>
-              <p>Search or browse for an anime, tap an episode, pick a source — playback starts instantly with full
-                gesture and D-pad controls.</p>
-            </div>
-          </div>
+    <section id="motion" class="section">
+      <div class="motion-showcase">
+        <div class="motion-copy">
+          <span class="section-label">Detail work</span>
+          <h2 class="section-title">The real spinner</h2>
+          <p class="section-body">
+            The same three-tail loading animation used inside Sanin, recreated as a lightweight vector animation. It
+            follows the app's timing and opacity falloff instead of a decorative splash ring.
+          </p>
         </div>
-      </div>
-    </section>
-
-    <hr class="section-divider" />
-
-    <section id="splash" class="section">
-      <div class="splash-showcase">
-        <div class="splash-ring">
-          <img src="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/app/src/main/res/drawable-nodpi/splash_logo.png"
-            alt="Sanin splash screen">
+        <div class="curse-spinner" aria-label="Sanin loading animation" role="img">
+          <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <circle class="spinner-track" cx="50" cy="50" r="38" />
+            <g class="spinner-rotor">
+              <g class="tail tail-1">
+                <circle cx="50" cy="12" r="9" />
+                <path d="M57.65 16.5 C68 14.7 63.5 46.2 53.6 61.4 C50 70.9 49.1 72.8 49.1 72.8 C44.6 53.8 43.7 22.8 45.5 18.3 Z" />
+              </g>
+              <g class="tail tail-2" transform="rotate(120 50 50)">
+                <circle cx="50" cy="12" r="9" />
+                <path d="M57.65 16.5 C68 14.7 63.5 46.2 53.6 61.4 C50 70.9 49.1 72.8 49.1 72.8 C44.6 53.8 43.7 22.8 45.5 18.3 Z" />
+              </g>
+              <g class="tail tail-3" transform="rotate(240 50 50)">
+                <circle cx="50" cy="12" r="9" />
+                <path d="M57.65 16.5 C68 14.7 63.5 46.2 53.6 61.4 C50 70.9 49.1 72.8 49.1 72.8 C44.6 53.8 43.7 22.8 45.5 18.3 Z" />
+              </g>
+            </g>
+          </svg>
         </div>
       </div>
     </section>
@@ -338,8 +405,8 @@
         <p class="section-body">Get help, share feedback, and stay updated with the Sanin community.</p>
         <div class="community-grid">
           <a class="community-card" href="https://discord.gg/QCc5xbgbsA" target="_blank" rel="noopener">
-            <div class="community-icon discord">
-              <svg width="21" height="21" viewBox="-1 -3 34 38" preserveAspectRatio="xMidYMid meet" fill="#5865F2">
+            <div class="community-icon">
+              <svg width="21" height="21" viewBox="-1 -3 34 38" fill="currentColor">
                 <path
                   d="M23.278 6.615C21.58 5.827 19.78 5.25 17.9 4.9c-.216.39-.472.915-.647 1.32-2.105-.316-4.2-.316-6.267 0-.175-.405-.44-.93-.656-1.32a14.68 14.68 0 0 0-3.386 1.716C4.13 10.22 3.467 13.7 3.797 17.13c1.422 1.04 2.8 1.672 4.154 2.09.334-.454.633-.938.889-1.444a9.5 9.5 0 0 1-1.4-.67c.118-.086.233-.176.344-.27 2.705 1.245 5.645 1.245 8.307 0 .113.094.228.184.344.27-.444.26-.915.487-1.403.672.256.506.554.99.889 1.443 1.355-.418 2.742-1.05 4.165-2.09.385-3.983-.66-7.434-2.787-10.514M10.16 15.02c-.81 0-1.475-.742-1.475-1.654 0-.912.656-1.654 1.475-1.654s1.484.742 1.475 1.654c0 .912-.656 1.654-1.475 1.654m4.636 0c-.81 0-1.476-.742-1.476-1.654 0-.912.657-1.654 1.476-1.654s1.484.742 1.475 1.654c0 .912-.656 1.654-1.475 1.654" />
               </svg>
@@ -350,8 +417,8 @@
             </div>
           </a>
           <a class="community-card" href="https://t.me/anisanin" target="_blank" rel="noopener">
-            <div class="community-icon telegram">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="#26A5E4">
+            <div class="community-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
                 <path
                   d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
               </svg>
@@ -362,7 +429,7 @@
             </div>
           </a>
           <a class="community-card" href="https://github.com/Nashon-ops/Sanin" target="_blank" rel="noopener">
-            <div class="community-icon github">
+            <div class="community-icon">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor">
                 <path
                   d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />

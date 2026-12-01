@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#080808">
-  <meta name="description" content="Sanin privacy policy: what information the app and its connected services may process.">
+  <meta name="description" content="Sanin privacy policy: what the app processes, what connected services receive, and the choices available to you.">
   <title>Privacy — Sanin</title>
   <link rel="icon" href="https://raw.githubusercontent.com/Nashon-ops/Sanin/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,48 +38,62 @@
   <main>
     <div class="eyebrow">Transparency / Your data</div>
     <h1>Privacy<br>is personal.</h1>
-    <p class="intro">This page explains the information Sanin may process, what connected services do, and the choices available to you when using the app.</p>
+    <p class="intro">This policy explains what Sanin processes, what connected services receive when you enable them, and the choices you have.</p>
     <div class="meta">Privacy policy · 30 November 2026</div>
-    <div class="notice">This policy explains how Sanin and the third-party services you choose to connect may process information. Practices can vary by feature, device and service; review the linked provider policies for details about their own data handling.</div>
+    <div class="notice">Sanin is free and open source. Some features are optional and only run when you enable them. Connected services handle their own data under their own terms.</div>
 
     <section><h2>01 — Information processed by Sanin</h2>
-      <p>Depending on the build and the features you use, Sanin may process app and device information needed to operate and improve the app. The project's existing privacy documentation describes crash diagnostics and analytics, including device model, operating-system version, app version, crash details, timestamps and broad country-level information.</p>
-      <p>The existing documentation also describes an optional crash-report anonymisation setting. Review the settings in your installed build to see which controls are available.</p>
+      <p>Sanin processes technical information needed to run the app and diagnose failures. Depending on your build and settings, this may include device model, operating-system version, app version, crash details and timestamps, and broad country-level location.</p>
+      <p>Crash reports may include your AniList username when crash reporting is enabled. You can turn on crash-report anonymisation in app settings to remove it. Analytics are aggregated and are not used to identify you.</p>
     </section>
-    <section><h2>02 — Connected accounts</h2>
-      <p>Sanin supports integrations with services such as AniList, MyAnimeList and Simkl. If you connect an account, the relevant provider processes authentication and account data under its own terms and privacy policy. Sanin's project documentation states that connected-service tokens are stored on the device rather than collected as account passwords by the Sanin team.</p>
+
+    <section><h2>02 — Connected tracking services</h2>
+      <p>Sanin can connect to AniList, MyAnimeList, Simkl, and Trakt. These services are optional and serve the same purpose: they hold your lists and progress on their own systems, and Sanin uses them to read and update the activity you choose to sync.</p>
       <ul>
         <li><a href="https://anilist.co/terms" target="_blank" rel="noopener">AniList terms and privacy information</a></li>
         <li><a href="https://myanimelist.net/about/privacy_policy" target="_blank" rel="noopener">MyAnimeList privacy policy</a></li>
         <li><a href="https://simkl.com/privacy/" target="_blank" rel="noopener">Simkl privacy policy</a></li>
+        <li><a href="https://trakt.tv/privacy" target="_blank" rel="noopener">Trakt privacy policy</a></li>
       </ul>
-      <p>Sanin can use Trakt to help users manage and synchronize their own entertainment activity. If you connect a Trakt account, the information accessed or updated is governed by the permissions you grant and Trakt's API policies. Sanin uses account access only to provide the tracking features you choose. You can revoke Sanin's access through your Trakt account settings.</p>
-      <p><strong>Sanin uses Trakt but is not endorsed or certified by Trakt.</strong> Trakt is an independent third-party service. Review the <a href="https://trakt.tv/privacy" target="_blank" rel="noopener">Trakt Privacy Policy</a> for information about its own data practices.</p>
+      <p>Authentication tokens are stored on your device. Sanin does not collect your passwords. You can disconnect an account in the app or revoke Sanin's access in the provider's account settings.</p>
     </section>
-    <section><h2>03 — Third-party extensions and sources</h2>
-      <p>Compatible extensions are separate packages made and maintained by third parties. When you install or use an extension, that extension and the websites or services it contacts may process connection data or other information under their own policies. Sanin does not control their practices. Check the source and its terms before using it.</p>
+
+    <section><h2>03 — Discord presence</h2>
+      <p>When Discord Rich Presence is enabled, Sanin shares the title and current episode with Discord while playback is active. Disable it in settings to stop sharing.</p>
     </section>
+
     <section><h2>04 — Comments and community features</h2>
-      <p>The project's existing privacy documentation describes a comments service that may store an AniList account identifier, profile image URL, comments and votes. It states that AniList authentication tokens are used for verification but are not stored on that service. This section must be revalidated against the currently deployed service before a production release.</p>
+      <p>Where the comments feature is enabled, the service uses your AniList token only to verify your account for the request. It stores your AniList ID, profile image URL, comments, and votes. It does not store your AniList token, watch history, or browsing history.</p>
     </section>
-    <section><h2>05 — Sharing and retention</h2>
-      <p>Information may be processed by the third-party services you choose to connect, by infrastructure providers needed to operate app features, or where disclosure is required by law. Retention periods depend on the feature and provider. Do not submit sensitive information through comments, bug reports or community channels.</p>
+
+    <section><h2>05 — Extensions and external sources</h2>
+      <p>Compatible extensions are separate third-party packages. When you install or use one, that extension and the sites it contacts may process connection data under their own policies. Sanin does not control those services. Catalogue metadata may be provided by TMDB and other third-party services.</p>
     </section>
-    <section><h2>06 — Your choices</h2>
+
+    <section><h2>06 — Sharing and retention</h2>
+      <p>Sanin does not sell personal information. Data is shared only with the services you connect, the infrastructure needed to run enabled features, or where disclosure is required by law. Retention depends on the feature and the relevant provider.</p>
+    </section>
+
+    <section><h2>07 — Your choices</h2>
       <ul>
-        <li>Disconnect third-party accounts using the controls provided by Sanin or the relevant service.</li>
-        <li>Use available privacy and diagnostic settings in the app.</li>
+        <li>Connect or disconnect accounts in Sanin at any time.</li>
+        <li>Revoke Sanin's access directly in AniList, MyAnimeList, Simkl, or Trakt account settings.</li>
+        <li>Use the crash-report anonymisation and interface settings available in your build.</li>
         <li>Review the privacy policies of connected services and installed extensions.</li>
-        <li>Request help with Sanin-related data through the project's <a href="https://github.com/Nashon-ops/Sanin/issues" target="_blank" rel="noopener">GitHub issue tracker</a>.</li>
+        <li>Request access to or deletion of comment data through the project's <a href="https://github.com/Nashon-ops/Sanin/issues" target="_blank" rel="noopener">GitHub issue tracker</a>.</li>
       </ul>
     </section>
-    <section><h2>07 — Children</h2>
-      <p>Sanin is not designed to knowingly collect personal information from children under 13. If you believe personal information has been submitted improperly, contact the project maintainers through the issue tracker.</p>
+
+    <section><h2>08 — Children</h2>
+      <p>Sanin is not directed at children under 13. We do not knowingly collect personal information from children under 13.</p>
     </section>
-    <section><h2>08 — Changes to this policy</h2>
-      <p>This policy may change as Sanin's features and infrastructure evolve. The date above indicates the current draft revision. Check this page again when installing a new release.</p>
+
+    <section><h2>09 — Changes to this policy</h2>
+      <p>This policy may change as Sanin's features and infrastructure evolve. The date above shows the current revision. Check this page when installing a new release.</p>
     </section>
+
     <section><h2>Contact</h2><p>For questions about this policy or requests concerning Sanin project data, contact the maintainers through <a href="https://github.com/Nashon-ops/Sanin/issues" target="_blank" rel="noopener">Sanin on GitHub</a>.</p></section>
+    <p class="notice">Third-party names belong to their respective owners. Sanin uses Trakt but is not endorsed or certified by Trakt.</p>
   </main>
   <footer class="foot">SANIN · DISCOVER / WATCH / TRACK</footer>
 </body>
