@@ -219,8 +219,8 @@ class CommentsFragment : Fragment() {
             return
         }
 
-        val left = binding.commentsListPane
-        val right = binding.commentsInfoPane
+        val left = binding.commentsListPane!!
+        val right = binding.commentsInfoPane!!
         right.visibility = View.GONE
         binding.commentsDivider.visibility = View.GONE
         left.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
