@@ -4,19 +4,25 @@ import ani.sanin.settings.AnimUtils
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context.INPUT_METHOD_SERVICE
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
+import com.google.android.material.chip.Chip
 import ani.sanin.buildMarkwon
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.comments.Comment
@@ -72,7 +78,11 @@ class CommentsFragment : Fragment() {
     private var saninRevealed = false
     private var revealInProgress = false
     private lateinit var carouselAdapter: CommentsCarouselAdapter
+    private lateinit var portraitAdapter: CommentsPortraitAdapter
+    private lateinit var portraitSourceChip: Chip
     private lateinit var markwon: io.noties.markwon.Markwon
+    private val isPortrait: Boolean
+        get() = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     enum class InteractionState { NONE, EDIT, REPLY }
 
@@ -97,7 +107,7 @@ class CommentsFragment : Fragment() {
         }
         this.mediaId = mediaId
         markwon = buildMarkwon(activity, fragment = this)
-        setupCarousel()
+        setupCommentsView()
 
         binding.commentUserAvatar.loadImage(Anilist.avatar)
         val markwonEditor = io.noties.markwon.editor.MarkwonEditor.create(markwon)
@@ -198,6 +208,116 @@ class CommentsFragment : Fragment() {
             PrefManager.setCustomVal("${mediaId}_progressDialog", true)
             snackString(getString(R.string.auto_update_reset))
             true
+        }
+    }
+
+    private fun setupCommentsView() {
+        carouselAdapter = CommentsCarouselAdapter(this, markwon)
+        portraitAdapter = CommentsPortraitAdapter(this, markwon)
+        if (!isPortrait) {
+            setupCarousel()
+            return
+        }
+
+        val left = binding.root.getChildAt(0) as FrameLayout
+        val right = binding.root.getChildAt(1) as FrameLayout
+        right.visibility = View.GONE
+        binding.commentsDivider.visibility = View.GONE
+        left.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+
+        val input = binding.commentMessageContainer
+        (input.parent as? ViewGroup)?.removeView(input)
+        left.addView(
+            input,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ),
+        )
+        val density = resources.displayMetrics.density
+        val chipBar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), 0)
+        }
+        fun portraitChip(text: String, iconRes: Int): Chip = Chip(activity).apply {
+            this.text = text
+            isCheckable = false
+            isClickable = true
+            isFocusable = true
+            chipIcon = androidx.core.content.ContextCompat.getDrawable(activity, iconRes)
+            chipIconSize = 16f * density
+            chipStartPadding = 10f * density
+            chipEndPadding = 10f * density
+            textSize = 12f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = (8 * density).toInt() }
+        }
+        val sortChip = portraitChip("Sort", R.drawable.ic_round_sort_24)
+        sortChip.setOnClickListener { showSortMenu(it) }
+        portraitSourceChip = portraitChip(CommentSourceFilter.label(), R.drawable.ic_round_filter_list_24)
+        portraitSourceChip.setOnClickListener { showSourceFilterMenu(it) }
+        chipBar.addView(sortChip)
+        chipBar.addView(portraitSourceChip)
+        left.addView(
+            chipBar,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            ),
+        )
+        val bottomPad = (96 * density).toInt()
+        val topPad = (48 * density).toInt()
+        binding.commentsList.setPadding(0, topPad, 0, bottomPad)
+        binding.commentsList.clipToPadding = false
+        binding.commentsList.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+
+        val lm = LinearLayoutManager(activity)
+        binding.commentsList.layoutManager = lm
+        binding.commentsList.adapter = portraitAdapter
+        binding.commentsList.itemAnimator = null
+        binding.commentsList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                if (lm.findLastVisibleItemPosition() >= portraitAdapter.itemCount - 3) {
+                    revealNextBatch()
+                }
+            }
+        })
+    }
+
+    private fun activeCommentCount(): Int =
+        if (isPortrait) portraitAdapter.itemCount else carouselAdapter.itemCount
+
+    private fun submitComments(list: List<Comment>) {
+        if (isPortrait) {
+            portraitAdapter.submitList(list.filter { it.parentCommentId == null })
+        } else {
+            carouselAdapter.submitList(list)
+        }
+    }
+
+    private fun refreshComment(position: Int) {
+        if (isPortrait) portraitAdapter.notifyItemChanged(position)
+        else carouselAdapter.notifyItemChanged(position)
+    }
+
+    private fun indexOfComment(commentId: Int): Int {
+        val list = if (isPortrait) portraitAdapter.currentList else carouselAdapter.currentList
+        return list.indexOfFirst { it.commentId == commentId }
+    }
+
+    private fun requestCommentFocus() {
+        if (!isPortrait) {
+            carouselAdapter.requestFocusedCard()
+            return
+        }
+        binding.commentsList.post {
+            binding.commentsList.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+                ?: binding.commentsList.requestFocus()
         }
     }
 
@@ -336,25 +456,7 @@ class CommentsFragment : Fragment() {
             }
         }
 
-        binding.commentSort.setOnClickListener { sortView ->
-            val popup = PopupMenu(requireContext(), sortView)
-            popup.setOnMenuItemClickListener { item ->
-                val sortOrder = when (item.itemId) {
-                    R.id.comment_sort_newest -> "newest"
-                    R.id.comment_sort_oldest -> "oldest"
-                    R.id.comment_sort_highest_rated -> "highest_rated"
-                    R.id.comment_sort_lowest_rated -> "lowest_rated"
-                    else -> return@setOnMenuItemClickListener false
-                }
-                PrefManager.setVal(PrefName.CommentSortOrder, sortOrder)
-                sortComments(displayedComments)
-                carouselAdapter.submitList(displayedComments.toList())
-                binding.commentsList.scrollToPosition(0)
-                true
-            }
-            popup.inflate(R.menu.comments_sort_menu)
-            popup.show()
-        }
+        binding.commentSort.setOnClickListener { showSortMenu(it) }
 
         binding.openRules.setOnClickListener {
             activity.customAlertDialog().apply {
@@ -440,6 +542,69 @@ class CommentsFragment : Fragment() {
         }
     }
 
+    private fun showSortMenu(view: View) {
+        val popup = PopupMenu(requireContext(), view)
+        popup.setOnMenuItemClickListener { item ->
+            val sortOrder = when (item.itemId) {
+                R.id.comment_sort_newest -> "newest"
+                R.id.comment_sort_oldest -> "oldest"
+                R.id.comment_sort_highest_rated -> "highest_rated"
+                R.id.comment_sort_lowest_rated -> "lowest_rated"
+                else -> return@setOnMenuItemClickListener false
+            }
+            PrefManager.setVal(PrefName.CommentSortOrder, sortOrder)
+            sortComments(displayedComments)
+            submitComments(displayedComments)
+            binding.commentsList.scrollToPosition(0)
+            true
+        }
+        popup.inflate(R.menu.comments_sort_menu)
+        popup.show()
+    }
+
+    private fun showSourceFilterMenu(view: View) {
+        val density = resources.displayMetrics.density
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((16 * density).toInt(), (4 * density).toInt(), (16 * density).toInt(), 0)
+        }
+        var suppress = false
+        val checked = mutableMapOf<String, Boolean>()
+        CommentSourceFilter.available.forEach { (key, label) ->
+            val box = android.widget.CheckBox(activity).apply {
+                text = label
+                isChecked = key in CommentSourceFilter.enabled()
+                textSize = 14f
+                setOnCheckedChangeListener { _, value ->
+                    if (suppress) return@setOnCheckedChangeListener
+                    checked[key] = value
+                    if (checked.values.none { it }) {
+                        suppress = true
+                        this.isChecked = true
+                        suppress = false
+                        checked[key] = true
+                        snackString("At least one source must stay on")
+                    }
+                }
+            }
+            checked[key] = box.isChecked
+            container.addView(box)
+        }
+        activity.customAlertDialog().apply {
+            setTitle("Comment sources")
+            setCustomView(container)
+            setPosButton("Apply") {
+                CommentSourceFilter.save(checked.filterValues { it }.keys.toSet())
+                if (::portraitSourceChip.isInitialized) {
+                    portraitSourceChip.text = CommentSourceFilter.label()
+                }
+                lifecycleScope.launch { loadAndDisplayComments() }
+            }
+            setNegButton("Cancel")
+            show()
+        }
+    }
+
     private fun updateCurrentProgressButton() {
         val progress = userProgress ?: 0
         if (progress <= 0) {
@@ -476,16 +641,20 @@ class CommentsFragment : Fragment() {
         saninRevealed = false
         pagesLoaded = 1
 
-        val hasAnikoto = PrefManager.getVal<Int>(PrefName.AnikotoCommentsEnabled) == 1
+        val sources = CommentSourceFilter.enabled()
+        val hasAnikoto = CommentSourceFilter.ANIKOTO in sources
+        val hasSanin = CommentSourceFilter.DANTOTSU in sources
         anikotoLoadDone = !hasAnikoto
-        Logger.log("Comments: loading comments for media $mediaId (anikoto=$hasAnikoto)")
+        Logger.log("Comments: loading comments for media $mediaId sources=$sources")
 
         coroutineScope {
             val jobs = mutableListOf<Job>()
             if (hasAnikoto) {
                 jobs += launch { loadAnikotoComments() }
             }
-            jobs += launch { loadProvider("Sanin") { loadSaninComments() } }
+            if (hasSanin) {
+                jobs += launch { loadProvider("Dantotsu") { loadSaninComments() } }
+            }
             jobs.forEach { it.join() }
         }
 
@@ -504,10 +673,10 @@ class CommentsFragment : Fragment() {
 
     private fun renderComments() {
         Logger.log("Comments: rendered ${displayedComments.size} comments")
-        carouselAdapter.submitList(displayedComments.toList())
+        submitComments(displayedComments)
         binding.commentsProgressBar.visibility = View.GONE
         binding.commentsList.visibility = View.VISIBLE
-        if (displayedComments.isNotEmpty()) carouselAdapter.requestFocusedCard()
+        if (displayedComments.isNotEmpty()) requestCommentFocus()
     }
 
     private fun revealNextBatch() {
@@ -531,10 +700,10 @@ class CommentsFragment : Fragment() {
                 if (saninComments.isEmpty()) saninRevealed = true
             }
             if (added) {
-                carouselAdapter.submitList(displayedComments.toList())
+                submitComments(displayedComments)
                 binding.commentsProgressBar.visibility = View.GONE
                 binding.commentsList.visibility = View.VISIBLE
-                if (displayedComments.isNotEmpty()) carouselAdapter.requestFocusedCard()
+                if (displayedComments.isNotEmpty()) requestCommentFocus()
             }
         } finally {
             revealInProgress = false
@@ -615,7 +784,7 @@ class CommentsFragment : Fragment() {
         if (comment != null) displayedComments.add(comment)
         else Logger.log(Log.ERROR, "Comments: single comment $commentId NOT FOUND")
 
-        carouselAdapter.submitList(displayedComments.toList())
+        submitComments(displayedComments)
         binding.commentsProgressBar.visibility = View.GONE
         binding.commentsList.visibility = View.VISIBLE
     }
@@ -645,7 +814,7 @@ class CommentsFragment : Fragment() {
                     if (comment.userVoteType == 1) comment.upvotes--
                     else comment.downvotes--
                 }
-                carouselAdapter.notifyItemChanged(position)
+                refreshComment(position)
             } else {
                 snackString("Vote failed")
             }
@@ -676,19 +845,23 @@ class CommentsFragment : Fragment() {
                         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("comment", comment.content))
                         snackString("Copied")
                     }
-                    2 -> {
-                        if (comment.isAnikoto) {
-                            snackString("Reporting Anikoto comments coming soon")
-                        } else {
-                            lifecycleScope.launch {
-                                withContext(Dispatchers.IO) { CommentsAPI.reportComment(comment.commentId, comment.username, mediaName, comment.userId) }
-                                snackString("Reported")
-                            }
-                        }
-                    }
+                    2 -> reportComment(comment)
                 }
             }
             show()
+        }
+    }
+
+    fun reportComment(comment: Comment) {
+        if (comment.isAnikoto) {
+            snackString("Reporting Anikoto comments coming soon")
+            return
+        }
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                CommentsAPI.reportComment(comment.commentId, comment.username, mediaName, comment.userId)
+            }
+            snackString("Reported")
         }
     }
 
@@ -715,7 +888,7 @@ class CommentsFragment : Fragment() {
                 startReply(comment)
             }
             override fun onVote(commentId: Int, voteType: Int, currentVoteType: Int) {
-                val idx = displayedComments.indexOfFirst { it.commentId == commentId }
+                val idx = indexOfComment(commentId)
                 if (idx >= 0) voteComment(comment, voteType, idx)
             }
         }
@@ -800,8 +973,8 @@ class CommentsFragment : Fragment() {
                 totalVotes = 0
             )
             displayedComments.add(0, newComment)
-            carouselAdapter.submitList(displayedComments.toList())
-            carouselAdapter.notifyItemInserted(0)
+            submitComments(displayedComments)
+            if (isPortrait) portraitAdapter.notifyItemInserted(0) else carouselAdapter.notifyItemInserted(0)
             snackString("Comment posted")
         } else {
             Logger.log(Log.ERROR, "Comments: FAILED to post comment media=$mediaId parent=$parentId")
@@ -817,8 +990,8 @@ class CommentsFragment : Fragment() {
         if (result != null) {
             Logger.log("Comments: edited comment id=${target.commentId}")
             target.content = text
-            val idx = displayedComments.indexOfFirst { it.commentId == target.commentId }
-            if (idx >= 0) carouselAdapter.notifyItemChanged(idx)
+            val idx = indexOfComment(target.commentId)
+            if (idx >= 0) refreshComment(idx)
             snackString("Comment edited")
         } else {
             Logger.log(Log.ERROR, "Comments: FAILED to edit comment id=${target.commentId}")
