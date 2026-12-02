@@ -535,43 +535,93 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="12dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="14dp"
             android:layout_marginBottom="16dp"
             app:cardBackgroundColor="?attr/colorSurfaceVariant"
-            app:cardCornerRadius="16dp">
+            app:cardCornerRadius="18dp"
+            app:cardElevation="1dp"
+            app:strokeColor="?attr/colorPrimaryContainer"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
-                <TextView
-                    android:id="@+id/anikotoStatus"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="Anikoto comments"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp"
-                    tools:ignore="HardcodedText" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_count_badge"
+                        android:contentDescription="Anikoto comments"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_places_bridge"
+                        app:tint="?attr/colorPrimary"
+                        tools:ignore="ContentDescription" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="Anikoto comments"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            tools:ignore="HardcodedText" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:alpha="0.6"
+                            android:fontFamily="@font/poppins"
+                            android:text="Cookies stay after cache clear"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="10sp"
+                            tools:ignore="HardcodedText" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/anikotoStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="24dp"
+                        android:background="@drawable/bg_count_badge"
+                        android:gravity="center"
+                        android:paddingHorizontal="8dp"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        tools:text="Not signed in" />
+                </LinearLayout>
 
                 <EditText
                     android:id="@+id/anikotoCookieInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_pill_input"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_comment_input"
+                    android:ellipsize="end"
                     android:fontFamily="@font/poppins"
-                    android:hint="Paste Anikoto cookies"
-                    android:inputType="textMultiLine"
-                    android:maxLines="3"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="10dp"
+                    android:hint="Paste cookies from anikoto.cz"
+                    android:inputType="text"
+                    android:maxLines="2"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="8dp"
                     android:textColor="?attr/colorOnSurface"
                     android:textColorHint="#AAFFFFFF"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     tools:ignore="HardcodedText" />
 
                 <LinearLayout
@@ -582,33 +632,47 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/anikotoWebSignIn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
+                        android:layout_height="40dp"
                         android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Sign in"
                         android:textAllCaps="false"
+                        android:textColor="?attr/colorPrimary"
                         android:textSize="12sp"
+                        app:cornerRadius="20dp"
+                        app:strokeColor="?attr/colorPrimary"
                         tools:ignore="HardcodedText" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/anikotoCookieImport"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
                         android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="Import"
                         android:textAllCaps="false"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="12sp"
+                        app:cornerRadius="20dp"
+                        app:strokeColor="?attr/colorOnSurface"
                         tools:ignore="HardcodedText" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/anikotoSignOut"
+                        style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="4dp"
                         android:text="Sign out"
                         android:textAllCaps="false"
-                        android:textSize="12sp"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="11sp"
                         tools:ignore="HardcodedText" />
                 </LinearLayout>
             </LinearLayout>

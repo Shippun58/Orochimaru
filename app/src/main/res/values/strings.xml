@@ -2754,6 +2754,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="link_mal">Link MAL</string>
     <string name="unlink_mal">Unlink</string>
     <string name="autoplay">Autoplay</string>
-    <string name="anikoto_signed_in">Anikoto comments · Signed in</string>
-    <string name="anikoto_not_signed_in">Anikoto comments · Not signed in</string>
+    <string name="anikoto_signed_in">Signed in</string>
+    <string name="anikoto_not_signed_in">Not signed in</string>
 </resources>

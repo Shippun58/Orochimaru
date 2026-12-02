@@ -27,6 +27,7 @@ class CookieCatcher : AppCompatActivity() {
         val headers = intent
             .getSerializableExtraCompat<HashMap<String, String>>("headers")
             ?: hashMapOf()
+        val injectJs = intent.getStringExtra("js").orEmpty()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val process = Application.getProcessName()
             if (packageName != process) WebView.setDataDirectorySuffix(process)
@@ -49,6 +50,13 @@ class CookieCatcher : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
 
+                if (injectJs.isNotBlank() &&
+                    (finishedUrl == url || finishedUrl == "$url/")
+                ) {
+                    view?.postDelayed({
+                        view.evaluateJavascript(injectJs, null)
+                    }, 800)
+                }
                 cookies?.flush()
             }
         }

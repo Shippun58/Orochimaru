@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -229,9 +230,11 @@ class SettingsAccountActivity : AppCompatActivity() {
             LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
 
         fun refreshAnikotoCard() {
+            val loggedIn = AnikotoAuth.isLoggedIn()
             binding.anikotoStatus.text = getString(
-                if (AnikotoAuth.isLoggedIn()) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
+                if (loggedIn) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
             )
+            binding.anikotoSignOut.isVisible = loggedIn
             val saved = AnikotoAuth.cookieString()
             if (binding.anikotoCookieInput.text?.toString() != saved) {
                 binding.anikotoCookieInput.setText(saved)
@@ -248,7 +251,11 @@ class SettingsAccountActivity : AppCompatActivity() {
         binding.anikotoWebSignIn.setOnClickListener {
             startActivity(
                 Intent(this@SettingsAccountActivity, CookieCatcher::class.java)
-                    .putExtra("url", AnikotoAuth.BASE_URL)
+                    .putExtra("url", "${AnikotoAuth.BASE_URL}/home")
+                    .putExtra(
+                        "js",
+                        "if (window.jQuery && jQuery('#sign').length) { jQuery('#sign').modal('show'); }",
+                    )
             )
         }
         binding.anikotoCookieImport.setOnClickListener {
@@ -274,14 +281,17 @@ class SettingsAccountActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         val saved = AnikotoAuth.saveCookiesFromWebView()
+        Logger.log("ANIKOTO_AUTH: onResume cookies len=${saved.length} csrf=${AnikotoAuth.csrf().length}")
         if (saved.isNotBlank() && AnikotoAuth.csrf().isBlank()) {
             lifecycleScope.launch {
                 AnikotoAuth.refreshCsrf()
             }
         }
+        val loggedIn = AnikotoAuth.isLoggedIn()
         binding.anikotoStatus.text = getString(
-            if (AnikotoAuth.isLoggedIn()) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
+            if (loggedIn) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
         )
+        binding.anikotoSignOut.isVisible = loggedIn
     }
 
     private fun showCommentsDialog() {

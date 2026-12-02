@@ -2,6 +2,7 @@ package ani.sanin.connections.comments
 
 import android.webkit.CookieManager
 import ani.sanin.settings.saving.PrefManager
+import ani.sanin.util.Logger
 import ani.sanin.settings.saving.PrefName
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ object AnikotoAuth {
     fun saveCookiesFromWebView(): String {
         val raw = runCatching { CookieManager.getInstance().getCookie(BASE_URL).orEmpty() }
             .getOrDefault("")
+        Logger.log("ANIKOTO_AUTH: webview cookies len=${raw.length}")
         applyCookieString(raw)
         return raw
     }
@@ -47,6 +49,7 @@ object AnikotoAuth {
         CookieManager.getInstance().flush()
         manager()?.flush()
         PrefManager.setVal(PrefName.AnikotoCookies, normalized)
+        Logger.log("ANIKOTO_AUTH: applied cookies len=${normalized.length}")
     }
 
     fun clear() {
@@ -67,7 +70,7 @@ object AnikotoAuth {
         if (cookieString().isBlank()) return@withContext false
         val token = runCatching {
             val request = okhttp3.Request.Builder()
-                .url(BASE_URL)
+                .url("$BASE_URL/home")
                 .header("User-Agent", AnikotoAPI.USER_AGENT)
                 .header("Cookie", cookieString())
                 .build()
@@ -77,6 +80,7 @@ object AnikotoAuth {
             }
         }.getOrDefault("")
         if (token.isNotBlank()) PrefManager.setVal(PrefName.AnikotoCsrf, token)
+        Logger.log("ANIKOTO_AUTH: csrf ${if (token.isNotBlank()) "ok len=${token.length}" else "empty"}")
         token.isNotBlank()
     }
 }
