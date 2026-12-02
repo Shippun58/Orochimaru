@@ -1,6 +1,10 @@
 package ani.sanin.media.comments
 
+import android.graphics.Color
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
@@ -12,10 +16,12 @@ import ani.sanin.R
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.comments.Comment
 import ani.sanin.databinding.ItemCommentPortraitBinding
+import ani.sanin.getThemeColor
 import ani.sanin.loadImage
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.Logger
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -28,6 +34,8 @@ class CommentsPortraitAdapter(
 
     data class FlatComment(val comment: Comment, val depth: Int)
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val longPressRunnables = mutableMapOf<View, Runnable>()
     private val topLevel = mutableListOf<Comment>()
     private val replies = mutableMapOf<Int, List<Comment>>()
     private val expanded = mutableSetOf<Int>()
@@ -56,6 +64,7 @@ class CommentsPortraitAdapter(
     private fun toggleReplies(comment: Comment) {
         val id = comment.commentId
         val count = comment.replyCount ?: 0
+        Logger.log("REPLY_FOCUS: toggle id=$id count=$count expanded=${id in expanded}")
         if (count <= 0) return
         if (id in expanded) {
             expanded.remove(id)
@@ -66,7 +75,8 @@ class CommentsPortraitAdapter(
         if (id !in replies && id !in loading) {
             loading.add(id)
             fragment.viewLifecycleOwner.lifecycleScope.launch {
-                val result = fragment.fetchReplies(id)
+                val result = fragment.fetchReplies(comment)
+                Logger.log("REPLY_FOCUS: fetched id=$id replies=${result.size}")
                 replies[id] = result
                 loading.remove(id)
                 rebuild()
@@ -82,6 +92,13 @@ class CommentsPortraitAdapter(
         return ViewHolder(binding)
     }
 
+    override fun onViewRecycled(holder: ViewHolder) {
+        longPressRunnables.remove(holder.itemView)?.let { handler.removeCallbacks(it) }
+        holder.itemView.animate().cancel()
+        holder.itemView.alpha = 1f
+        super.onViewRecycled(holder)
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = getItem(position)
         val comment = item.comment
@@ -91,6 +108,23 @@ class CommentsPortraitAdapter(
 
         (b.pcIndicator.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart =
             (item.depth * 12 * density).toInt()
+
+        (b.root.layoutParams as? RecyclerView.LayoutParams)?.let { lp ->
+            lp.marginStart = ((if (item.depth > 0) item.depth * 12 else 8) * density).toInt()
+            lp.marginEnd = (8 * density).toInt()
+            lp.topMargin = ((if (item.depth > 0) 2 else 8) * density).toInt()
+            lp.bottomMargin = (4 * density).toInt()
+            b.root.layoutParams = lp
+        }
+        if (item.depth > 0) {
+            b.root.setCardBackgroundColor(Color.TRANSPARENT)
+            b.root.cardElevation = 0f
+        } else {
+            b.root.setCardBackgroundColor(
+                b.root.context.getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant)
+            )
+            b.root.cardElevation = 2f
+        }
 
         if (comment.profilePictureUrl != null) {
             b.pcAvatar.loadImage(comment.profilePictureUrl)
@@ -106,8 +140,8 @@ class CommentsPortraitAdapter(
         b.pcReadMore.isVisible = false
         b.pcText.post {
             val layout = b.pcText.layout
-            b.pcReadMore.isVisible = layout != null && layout.lineCount > 8 &&
-                layout.getEllipsisCount(7) > 0
+            b.pcReadMore.isVisible = layout != null && layout.lineCount >= 8 &&
+                layout.getEllipsisCount(layout.lineCount - 1) > 0
         }
         var expandedText = false
         b.pcReadMore.setOnClickListener {
@@ -134,13 +168,17 @@ class CommentsPortraitAdapter(
             }
             else -> {
                 b.pcSourceBadge.isVisible = true
-                b.pcSourceBadge.text = "sanin"
+                b.pcSourceBadge.text = "dantotsu"
                 b.pcSourceBadge.setTextColor(0xFFBB86FC.toInt())
             }
         }
         b.pcEpisodeTag.isVisible = comment.anikotoEpisode != null
         if (comment.anikotoEpisode != null) {
             b.pcEpisodeTag.text = "ep ${comment.anikotoEpisode}"
+        }
+        b.pcTag.isVisible = comment.tag != null
+        if (comment.tag != null) {
+            b.pcTag.text = comment.tag.toString()
         }
 
         val score = comment.upvotes - comment.downvotes
@@ -173,11 +211,35 @@ class CommentsPortraitAdapter(
             fragment.voteComment(comment, if (comment.userVoteType == -1) 0 else -1, position)
         }
         b.pcReport.setOnClickListener { fragment.reportComment(comment) }
-        b.root.setOnClickListener {
-            if (PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
+        longPressRunnables.remove(b.root)?.let { handler.removeCallbacks(it) }
+        b.root.animate().cancel()
+        b.root.alpha = 1f
+        if (PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
+            b.root.setOnLongClickListener(null)
+            b.root.setOnTouchListener(null)
+            b.root.setOnClickListener { fragment.openCommentDetail(comment) }
+        } else {
+            b.root.setOnClickListener(null)
+            b.root.isClickable = true
+            val openDetail = Runnable {
+                longPressRunnables.remove(b.root)
+                b.root.alpha = 1f
                 fragment.openCommentDetail(comment)
-            } else {
-                toggleReplies(comment)
+            }
+            b.root.setOnLongClickListener {
+                longPressRunnables[b.root] = openDetail
+                handler.postDelayed(openDetail, 5000L)
+                b.root.animate().alpha(0.72f).setDuration(180).start()
+                true
+            }
+            b.root.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_MOVE -> {
+                        longPressRunnables.remove(b.root)?.let { handler.removeCallbacks(it) }
+                        b.root.animate().alpha(1f).setDuration(120).start()
+                    }
+                }
+                false
             }
         }
     }

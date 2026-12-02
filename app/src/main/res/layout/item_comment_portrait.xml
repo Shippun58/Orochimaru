@@ -42,7 +42,7 @@
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:scaleType="fitCenter"
-                    app:shapeAppearanceOverlay="@style/CircularImageView"
+                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
                     app:srcCompat="@drawable/ic_round_add_circle_24"
                     tools:ignore="ContentDescription" />
 
@@ -71,6 +71,22 @@
                     android:textStyle="bold"
                     android:visibility="gone"
                     tools:text="anikoto" />
+
+                <TextView
+                    android:id="@+id/pcTag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_pill_input"
+                    android:drawablePadding="3dp"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="10sp"
+                    android:visibility="gone"
+                    app:drawableStartCompat="@drawable/ic_label_24"
+                    app:drawableTint="?attr/colorPrimary"
+                    tools:text="5" />
 
                 <TextView
                     android:id="@+id/pcTimestamp"
@@ -112,6 +128,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:ellipsize="end"
                 android:fontFamily="@font/poppins"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="13sp"

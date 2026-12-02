@@ -97,8 +97,7 @@
     </style>
 
     <style name="CircularImageView" parent="">
-        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.App.CircularImageView
-        </item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.App.CircularImageView</item>
     </style>
 
     <style name="ShapeAppearanceOverlay.App.CircularImageView" parent="">

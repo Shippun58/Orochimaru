@@ -416,6 +416,7 @@ class CommentsFragment : Fragment() {
         }
 
         binding.commentLabel.setOnClickListener {
+            val previousTag = tag
             activity.customAlertDialog().apply {
                 val customView = DialogEdittextBinding.inflate(layoutInflater)
                 setTitle("Enter a chapter/episode number tag")
@@ -434,8 +435,10 @@ class CommentsFragment : Fragment() {
                     binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                 }
                 setNegButton("Cancel") {
-                    tag = null
-                    binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
+                    tag = previousTag
+                    binding.commentLabel.setImageResource(
+                        if (previousTag == null) R.drawable.ic_label_off_24 else R.drawable.ic_label_24
+                    )
                 }
                 show()
             }
@@ -860,8 +863,16 @@ class CommentsFragment : Fragment() {
         }
     }
 
-    suspend fun fetchReplies(commentId: Int): List<Comment> = withContext(Dispatchers.IO) {
-        CommentsAPI.getRepliesFromId(commentId)?.comments.orEmpty()
+    suspend fun fetchReplies(comment: Comment): List<Comment> = withContext(Dispatchers.IO) {
+        if (comment.isAnikoto) {
+            AnikotoAPI.getReplies(
+                comment.commentId,
+                comment.anikotoEpisode ?: 0,
+                mediaId,
+            )
+        } else {
+            CommentsAPI.getRepliesFromId(comment.commentId)?.comments.orEmpty()
+        }
     }
 
     fun startEdit(comment: Comment) {

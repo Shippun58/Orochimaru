@@ -29,7 +29,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:scaleType="fitCenter"
-                app:shapeAppearanceOverlay="@style/CircularImageView"
+                app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.App.CircularImageView"
                 app:srcCompat="@drawable/ic_round_add_circle_24"
                 tools:ignore="ContentDescription" />
 
