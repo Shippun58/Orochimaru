@@ -167,6 +167,8 @@ enum class PrefName(val data: Pref) {
     PortraitCommentZoom(Pref(Location.UI, Boolean::class, false)),
     AnikotoCookies(Pref(Location.Protected, String::class, "")),
     AnikotoCsrf(Pref(Location.Protected, String::class, "")),
+    AnikotoOrigin(Pref(Location.Protected, String::class, "")),
+    AnikotoUserId(Pref(Location.Protected, String::class, "")),
     FollowerLayout(Pref(Location.UI, Int::class, 0)),
     ShowNotificationRedDot(Pref(Location.UI, Boolean::class, true)),
 

@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -17,8 +16,6 @@ import ani.sanin.R
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.auth.LoginDiagnostics
 import ani.sanin.connections.auth.QrLoginDialog
-import ani.sanin.connections.comments.AnikotoAuth
-
 import ani.sanin.connections.mal.MAL
 import ani.sanin.connections.simkl.Simkl
 import ani.sanin.databinding.ActivitySettingsAccountsBinding
@@ -27,9 +24,6 @@ import ani.sanin.loadImage
 import ani.sanin.navBarHeight
 import ani.sanin.openLinkInBrowser
 import ani.sanin.others.CustomBottomDialog
-import ani.sanin.others.webview.CookieCatcher
-import ani.sanin.settings.saving.PrefManager
-import ani.sanin.settings.saving.PrefName
 import ani.sanin.snackString
 import ani.sanin.startMainActivity
 import ani.sanin.statusBarHeight
@@ -219,100 +213,19 @@ class SettingsAccountActivity : AppCompatActivity() {
                 Settings(
                     type = 1,
                     name = "Comments",
-                    desc = "Choose comment sources",
+                    desc = "Sources, Anikoto & community filters",
                     icon = R.drawable.ic_round_comment_24,
-                    onClick = { showCommentsDialog() },
-                    isVisible = Anilist.token != null
+                    onClick = {
+                        startActivity(
+                            Intent(this@SettingsAccountActivity, SettingsCommentsActivity::class.java)
+                        )
+                    },
+                    isVisible = true
                 ),
             )
         )
         binding.settingsRecyclerView.layoutManager =
             LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
-
-        fun refreshAnikotoCard() {
-            val loggedIn = AnikotoAuth.isLoggedIn()
-            binding.anikotoStatus.text = getString(
-                if (loggedIn) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
-            )
-            binding.anikotoSignOut.isVisible = loggedIn
-            val saved = AnikotoAuth.cookieString()
-            if (binding.anikotoCookieInput.text?.toString() != saved) {
-                binding.anikotoCookieInput.setText(saved)
-            }
-        }
-        refreshAnikotoCard()
-
-        listOf(
-            binding.anikotoWebSignIn,
-            binding.anikotoCookieImport,
-            binding.anikotoSignOut,
-        ).forEach { FocusEffectUtil.applyFocusListener(it) }
-
-        binding.anikotoWebSignIn.setOnClickListener {
-            startActivity(
-                Intent(this@SettingsAccountActivity, CookieCatcher::class.java)
-                    .putExtra("url", "${AnikotoAuth.BASE_URL}/home")
-                    .putExtra("captureCsrf", true)
-                    .putExtra(
-                        "js",
-                        "if (window.jQuery && jQuery('#sign').length) { jQuery('#sign').modal('show'); }",
-                    )
-            )
-        }
-        binding.anikotoCookieImport.setOnClickListener {
-            val raw = binding.anikotoCookieInput.text?.toString().orEmpty()
-            if (raw.isBlank()) {
-                snackString("No cookies entered")
-                return@setOnClickListener
-            }
-            AnikotoAuth.applyCookieString(raw)
-            lifecycleScope.launch {
-                val ok = AnikotoAuth.refreshCsrf()
-                refreshAnikotoCard()
-                snackString(if (ok) "Anikoto cookies saved" else "Cookies saved, but token failed")
-            }
-        }
-        binding.anikotoSignOut.setOnClickListener {
-            AnikotoAuth.clear()
-            refreshAnikotoCard()
-            snackString("Signed out of Anikoto")
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val saved = AnikotoAuth.saveCookiesFromWebView()
-        Logger.log("ANIKOTO_AUTH: onResume cookies len=${saved.length} csrf=${AnikotoAuth.csrf().length}")
-        if (saved.isNotBlank() && AnikotoAuth.csrf().isBlank()) {
-            lifecycleScope.launch {
-                AnikotoAuth.refreshCsrf()
-            }
-        }
-        val loggedIn = AnikotoAuth.isLoggedIn()
-        binding.anikotoStatus.text = getString(
-            if (loggedIn) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
-        )
-        binding.anikotoSignOut.isVisible = loggedIn
-    }
-
-    private fun showCommentsDialog() {
-        val saninChecked = PrefManager.getVal<Int>(PrefName.CommentsEnabled) == 1
-        val anikotoChecked = PrefManager.getVal<Int>(PrefName.AnikotoCommentsEnabled) == 1
-        val items = arrayOf("Sanin", "Anikoto")
-        val checked = booleanArrayOf(saninChecked, anikotoChecked)
-
-        customAlertDialog().apply {
-            setTitle("Comment Sources")
-            multiChoiceItems(items, checked) { result ->
-                for (i in result.indices) checked[i] = result[i]
-            }
-            setPosButton("OK") {
-                PrefManager.setVal(PrefName.CommentsEnabled, if (checked[0]) 1 else 2)
-                PrefManager.setVal(PrefName.AnikotoCommentsEnabled, if (checked[1]) 1 else 0)
-                reload()
-            }
-            setNegButton("Cancel")
-        }.show()
     }
 
     fun reload() {

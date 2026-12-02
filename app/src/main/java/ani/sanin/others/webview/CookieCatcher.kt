@@ -60,6 +60,9 @@ class CookieCatcher : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
 
+                if (captureCsrf && !finishedUrl.isNullOrBlank()) {
+                    AnikotoAuth.saveOrigin(finishedUrl)
+                }
                 if (injectJs.isNotBlank() &&
                     (finishedUrl == url || finishedUrl == "$url/")
                 ) {
@@ -86,7 +89,12 @@ class CookieCatcher : AppCompatActivity() {
             }
             webView.evaluateJavascript(
                 "(function(){return window.app_vars&&app_vars.user_id?String(app_vars.user_id):'null';})()",
-            ) { result -> Logger.log("ANIKOTO_AUTH: webview user_id=$result") }
+            ) { result ->
+                Logger.log("ANIKOTO_AUTH: webview user_id=$result")
+                if (!result.isNullOrBlank() && result.trim('"') != "null") {
+                    AnikotoAuth.saveUserId(result)
+                }
+            }
         }
     }
 

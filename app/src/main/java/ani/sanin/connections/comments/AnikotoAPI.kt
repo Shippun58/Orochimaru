@@ -4,6 +4,7 @@ import android.util.Base64
 import android.util.Log
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
+import ani.sanin.media.comments.AnikotoWebViewActions
 import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
@@ -115,33 +116,30 @@ object AnikotoAPI {
             "_csrfToken" to AnikotoAuth.csrf(),
         )
         parentId?.let { fields["parentId"] = it.toString() }
-        return postForm("$BASE_URL/ajax/comment/add", fields, "$BASE_URL/")
+        return AnikotoWebViewActions.post("/ajax/comment/add", fields)
     }
 
     suspend fun editComment(id: Int, content: String): Boolean {
         if (!ensureAuth()) return false
-        return postForm(
-            "$BASE_URL/ajax/comment/edit",
+        return AnikotoWebViewActions.post(
+            "/ajax/comment/edit",
             mapOf("id" to id.toString(), "content" to content, "_csrfToken" to AnikotoAuth.csrf()),
-            "$BASE_URL/",
         )
     }
 
     suspend fun voteComment(id: Int, type: Int): Boolean {
         if (!ensureAuth()) return false
-        return postForm(
-            "$BASE_URL/ajax/comment/vote",
+        return AnikotoWebViewActions.post(
+            "/ajax/comment/vote",
             mapOf("id" to id.toString(), "type" to type.toString(), "_csrfToken" to AnikotoAuth.csrf()),
-            "$BASE_URL/",
         )
     }
 
     suspend fun reportComment(id: Int, type: Int = 0): Boolean {
         if (!ensureAuth()) return false
-        return postForm(
-            "$BASE_URL/ajax/comment/report",
+        return AnikotoWebViewActions.post(
+            "/ajax/comment/report",
             mapOf("id" to id.toString(), "type" to type.toString(), "_csrfToken" to AnikotoAuth.csrf()),
-            "$BASE_URL/",
         )
     }
 

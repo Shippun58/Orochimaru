@@ -1,9 +1,10 @@
 package ani.sanin.connections.comments
 
+import android.net.Uri
 import android.webkit.CookieManager
 import ani.sanin.settings.saving.PrefManager
-import ani.sanin.util.Logger
 import ani.sanin.settings.saving.PrefName
+import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,6 +18,21 @@ object AnikotoAuth {
     private fun manager(): CookieManager? =
         runCatching { Injekt.get<NetworkHelper>().cookieJar.manager }.getOrNull()
 
+    private fun cookieUrls(): List<String> =
+        listOf(origin(), BASE_URL, "https://www.anikoto.cz").distinct()
+
+    fun origin(): String =
+        PrefManager.getVal<String>(PrefName.AnikotoOrigin).ifBlank { BASE_URL }
+
+    fun saveOrigin(url: String) {
+        val parsed = runCatching { Uri.parse(url) }.getOrNull()
+        val value = if (parsed?.scheme != null && !parsed.host.isNullOrBlank()) {
+            "${parsed.scheme}://${parsed.host}"
+        } else BASE_URL
+        PrefManager.setVal(PrefName.AnikotoOrigin, value)
+        Logger.log("ANIKOTO_AUTH: origin=$value")
+    }
+
     fun cookieString(): String = PrefManager.getVal<String>(PrefName.AnikotoCookies).trim()
 
     fun csrf(): String = PrefManager.getVal<String>(PrefName.AnikotoCsrf).trim()
@@ -27,11 +43,29 @@ object AnikotoAuth {
         Logger.log("ANIKOTO_AUTH: saved csrf len=${clean.length}")
     }
 
-    fun isLoggedIn(): Boolean = cookieString().isNotBlank() && csrf().isNotBlank()
+    fun userId(): String = PrefManager.getVal<String>(PrefName.AnikotoUserId).trim()
+
+    fun saveUserId(id: String) {
+        val clean = id.trim().trim('"')
+        PrefManager.setVal(PrefName.AnikotoUserId, clean)
+        Logger.log("ANIKOTO_AUTH: saved user_id=$clean")
+    }
+
+    fun isLoggedIn(): Boolean =
+        cookieString().isNotBlank() && (csrf().isNotBlank() || userId().isNotBlank())
+
+    private fun collectCookies(): String {
+        val pairs = cookieUrls().flatMap { url ->
+            CookieManager.getInstance().getCookie(url).orEmpty()
+                .split(';')
+                .map { it.trim() }
+                .filter { it.contains('=') }
+        }
+        return pairs.distinctBy { it.substringBefore('=') }.joinToString("; ")
+    }
 
     fun saveCookiesFromWebView(): String {
-        val raw = runCatching { CookieManager.getInstance().getCookie(BASE_URL).orEmpty() }
-            .getOrDefault("")
+        val raw = collectCookies()
         Logger.log("ANIKOTO_AUTH: webview cookies len=${raw.length}")
         applyCookieString(raw)
         return raw
@@ -40,17 +74,18 @@ object AnikotoAuth {
     fun restoreCookies() {
         val raw = cookieString()
         if (raw.isBlank()) return
-        if (CookieManager.getInstance().getCookie(BASE_URL).isNullOrBlank()) {
-            applyCookieString(raw)
-        }
+        if (collectCookies().isBlank()) applyCookieString(raw)
     }
 
     fun applyCookieString(raw: String) {
         val normalized = raw.trim().trim(';').replace('\n', ' ').replace('\r', ' ')
         CookieManager.getInstance().setAcceptCookie(true)
-        normalized.split(';').map { it.trim() }.filter { it.contains('=') }.forEach { pair ->
-            CookieManager.getInstance().setCookie(BASE_URL, pair)
-            manager()?.setCookie(BASE_URL, pair)
+        val pairs = normalized.split(';').map { it.trim() }.filter { it.contains('=') }
+        pairs.forEach { pair ->
+            cookieUrls().forEach { url ->
+                CookieManager.getInstance().setCookie(url, pair)
+                manager()?.setCookie(url, pair)
+            }
         }
         CookieManager.getInstance().flush()
         manager()?.flush()
@@ -59,24 +94,29 @@ object AnikotoAuth {
     }
 
     fun clear() {
-        val all = runCatching { CookieManager.getInstance().getCookie(BASE_URL).orEmpty() }
-            .getOrDefault("")
-        all.split(';').map { it.trim() }.filter { it.contains('=') }.forEach { pair ->
-            val name = pair.substringBefore('=').trim()
-            CookieManager.getInstance().setCookie(BASE_URL, "$name=; Max-Age=0; path=/")
-            manager()?.setCookie(BASE_URL, "$name=; Max-Age=0; path=/")
+        val names = collectCookies().split(';').map { it.trim() }
+            .filter { it.contains('=') }
+            .map { it.substringBefore('=').trim() }
+            .distinct()
+        names.forEach { name ->
+            cookieUrls().forEach { url ->
+                CookieManager.getInstance().setCookie(url, "$name=; Max-Age=0; path=/")
+                manager()?.setCookie(url, "$name=; Max-Age=0; path=/")
+            }
         }
         CookieManager.getInstance().flush()
         manager()?.flush()
         PrefManager.setVal(PrefName.AnikotoCookies, "")
         PrefManager.setVal(PrefName.AnikotoCsrf, "")
+        PrefManager.setVal(PrefName.AnikotoUserId, "")
+        PrefManager.setVal(PrefName.AnikotoOrigin, "")
     }
 
     suspend fun refreshCsrf(): Boolean = withContext(Dispatchers.IO) {
         if (cookieString().isBlank()) return@withContext false
         val token = runCatching {
             val request = okhttp3.Request.Builder()
-                .url("$BASE_URL/home")
+                .url("${origin()}/home")
                 .header("User-Agent", AnikotoAPI.USER_AGENT)
                 .header("Cookie", cookieString())
                 .build()
