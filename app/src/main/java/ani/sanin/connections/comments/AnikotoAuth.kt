@@ -21,6 +21,12 @@ object AnikotoAuth {
 
     fun csrf(): String = PrefManager.getVal<String>(PrefName.AnikotoCsrf).trim()
 
+    fun saveCsrf(token: String) {
+        val clean = token.trim().trim('"')
+        PrefManager.setVal(PrefName.AnikotoCsrf, clean)
+        Logger.log("ANIKOTO_AUTH: saved csrf len=${clean.length}")
+    }
+
     fun isLoggedIn(): Boolean = cookieString().isNotBlank() && csrf().isNotBlank()
 
     fun saveCookiesFromWebView(): String {
@@ -76,10 +82,14 @@ object AnikotoAuth {
                 .build()
             Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
+                Logger.log(
+                    "ANIKOTO_AUTH: csrf fetch code=${response.code} body=${body.length} " +
+                        "guest=${body.contains("\"user_id\":null")}"
+                )
                 Jsoup.parse(body).selectFirst("meta[name=csrf-token]")?.attr("content").orEmpty()
             }
         }.getOrDefault("")
-        if (token.isNotBlank()) PrefManager.setVal(PrefName.AnikotoCsrf, token)
+        if (token.isNotBlank()) saveCsrf(token)
         Logger.log("ANIKOTO_AUTH: csrf ${if (token.isNotBlank()) "ok len=${token.length}" else "empty"}")
         token.isNotBlank()
     }

@@ -252,6 +252,7 @@ class SettingsAccountActivity : AppCompatActivity() {
             startActivity(
                 Intent(this@SettingsAccountActivity, CookieCatcher::class.java)
                     .putExtra("url", "${AnikotoAuth.BASE_URL}/home")
+                    .putExtra("captureCsrf", true)
                     .putExtra(
                         "js",
                         "if (window.jQuery && jQuery('#sign').length) { jQuery('#sign').modal('show'); }",
