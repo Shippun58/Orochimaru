@@ -288,8 +288,11 @@ class CommentsFragment : Fragment() {
     }
 
     private fun indexOfComment(commentId: Int): Int {
-        val list = if (isPortrait) portraitAdapter.currentList else carouselAdapter.currentList
-        return list.indexOfFirst { it.commentId == commentId }
+        return if (isPortrait) {
+            portraitAdapter.currentList.indexOfFirst { it.comment.commentId == commentId }
+        } else {
+            carouselAdapter.currentList.indexOfFirst { it.commentId == commentId }
+        }
     }
 
     private fun requestCommentFocus() {
