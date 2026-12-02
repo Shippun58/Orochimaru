@@ -1019,7 +1019,7 @@ class CommentsFragment : Fragment() {
         if (posted) {
             Logger.log("Comments: posted comment media=$mediaId parent=$parentId anikoto=$useAnikoto")
             val newComment = Comment(
-                commentId = -System.currentTimeMillis(),
+                commentId = -(System.currentTimeMillis() % 1_000_000_000L).toInt() - 1,
                 userId = (Anilist.userid ?: 0).toString(),
                 mediaId = mediaId,
                 parentCommentId = parentId,
