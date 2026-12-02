@@ -808,9 +808,26 @@ class CommentsFragment : Fragment() {
         } catch (_: Exception) { 0L }
     }
 
+    private suspend fun ensureAnikotoAuth(): Boolean {
+        if (AnikotoAPI.ensureAuth()) return true
+        withContext(Dispatchers.Main) {
+            snackString("Sign in to Anikoto comments in Account settings")
+        }
+        return false
+    }
+
     fun voteComment(comment: Comment, voteType: Int, position: Int) {
         if (comment.isAnikoto) {
-            snackString("Voting on Anikoto comments coming soon")
+            lifecycleScope.launch {
+                if (!ensureAnikotoAuth()) return@launch
+                val ok = withContext(Dispatchers.IO) {
+                    AnikotoAPI.voteComment(comment.commentId, if (voteType == 1) 1 else 0)
+                }
+                if (ok) {
+                    comment.userVoteType = voteType
+                    refreshComment(position)
+                } else snackString("Vote failed")
+            }
             return
         }
         lifecycleScope.launch {
@@ -833,10 +850,6 @@ class CommentsFragment : Fragment() {
     }
 
     fun startReply(comment: Comment) {
-        if (comment.isAnikoto) {
-            snackString("Replying on Anikoto comments coming soon")
-            return
-        }
         commentWithInteraction = comment
         binding.commentReplyToContainer.visibility = View.VISIBLE
         binding.commentReplyTo.text = "Replying to ${comment.username}"
@@ -886,7 +899,13 @@ class CommentsFragment : Fragment() {
 
     fun reportComment(comment: Comment) {
         if (comment.isAnikoto) {
-            snackString("Reporting Anikoto comments coming soon")
+            lifecycleScope.launch {
+                if (!ensureAnikotoAuth()) return@launch
+                val ok = withContext(Dispatchers.IO) {
+                    AnikotoAPI.reportComment(comment.commentId, 0)
+                }
+                snackString(if (ok) "Reported" else "Report failed")
+            }
             return
         }
         lifecycleScope.launch {
@@ -979,17 +998,28 @@ class CommentsFragment : Fragment() {
     }
 
     private suspend fun handleNewComment(text: String) {
-        val parentId = if (interactionState == InteractionState.REPLY) {
-            commentWithInteraction?.commentId
-        } else null
+        val parent = if (interactionState == InteractionState.REPLY) commentWithInteraction else null
+        val parentId = parent?.commentId
+        val sources = CommentSourceFilter.enabled()
+        val useAnikoto = parent?.isAnikoto == true ||
+            (CommentSourceFilter.DANTOTSU !in sources && CommentSourceFilter.ANIKOTO in sources)
+        val episode = parent?.anikotoEpisode ?: getEffectiveFilter() ?: userProgress ?: 1
 
-        val result = withContext(Dispatchers.IO) {
-            CommentsAPI.comment(mediaId, parentId, text, tag)
+        val posted = if (useAnikoto) {
+            if (!ensureAnikotoAuth()) return
+            withContext(Dispatchers.IO) {
+                AnikotoAPI.addComment(mediaName, episode, text, parentId)
+            }
+        } else {
+            withContext(Dispatchers.IO) {
+                CommentsAPI.comment(mediaId, parentId, text, tag) != null
+            }
         }
-        if (result != null) {
-            Logger.log("Comments: posted comment id=${result.commentId} media=$mediaId parent=$parentId")
+
+        if (posted) {
+            Logger.log("Comments: posted comment media=$mediaId parent=$parentId anikoto=$useAnikoto")
             val newComment = Comment(
-                commentId = result.commentId ?: 0,
+                commentId = -System.currentTimeMillis(),
                 userId = (Anilist.userid ?: 0).toString(),
                 mediaId = mediaId,
                 parentCommentId = parentId,
@@ -1002,7 +1032,9 @@ class CommentsFragment : Fragment() {
                 userVoteType = 0,
                 username = Anilist.username ?: "Unknown",
                 profilePictureUrl = Anilist.avatar,
-                totalVotes = 0
+                totalVotes = 0,
+                isAnikoto = useAnikoto,
+                anikotoEpisode = if (useAnikoto) episode else null,
             )
             displayedComments.add(0, newComment)
             submitComments(displayedComments)
@@ -1016,10 +1048,17 @@ class CommentsFragment : Fragment() {
 
     private suspend fun handleEditComment(text: String) {
         val target = commentWithInteraction ?: return
-        val result = withContext(Dispatchers.IO) {
-            CommentsAPI.editComment(target.commentId, text)
+        val result = if (target.isAnikoto) {
+            if (!ensureAnikotoAuth()) return
+            withContext(Dispatchers.IO) {
+                AnikotoAPI.editComment(target.commentId, text)
+            }
+        } else {
+            withContext(Dispatchers.IO) {
+                CommentsAPI.editComment(target.commentId, text) != null
+            }
         }
-        if (result != null) {
+        if (result) {
             Logger.log("Comments: edited comment id=${target.commentId}")
             target.content = text
             val idx = indexOfComment(target.commentId)

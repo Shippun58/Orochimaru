@@ -165,6 +165,8 @@ enum class PrefName(val data: Pref) {
     CommentSortOrder(Pref(Location.UI, String::class, "newest")),
     CommentSources(Pref(Location.UI, Set::class, setOf<String>())),
     PortraitCommentZoom(Pref(Location.UI, Boolean::class, false)),
+    AnikotoCookies(Pref(Location.Protected, String::class, "")),
+    AnikotoCsrf(Pref(Location.Protected, String::class, "")),
     FollowerLayout(Pref(Location.UI, Int::class, 0)),
     ShowNotificationRedDot(Pref(Location.UI, Boolean::class, true)),
 

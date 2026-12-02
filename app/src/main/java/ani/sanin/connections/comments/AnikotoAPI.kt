@@ -33,7 +33,7 @@ import java.util.TimeZone
 
 object AnikotoAPI {
     private const val BASE_URL = "https://anikoto.cz"
-    private const val USER_AGENT =
+    const val USER_AGENT =
         "Mozilla/5.0 (Linux; Android 14; Pixel 7 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
     private const val MAX_PAGES_PER_EPISODE = 10
     private const val EPISODE_TIMEOUT_MS = 20_000L
@@ -93,6 +93,98 @@ object AnikotoAPI {
         val below = episodes.filter { it.num <= current }.sortedByDescending { it.num }
         val above = episodes.filter { it.num > current }.sortedBy { it.num }
         return below + above
+    }
+
+    suspend fun ensureAuth(): Boolean {
+        AnikotoAuth.restoreCookies()
+        if (!AnikotoAuth.isLoggedIn()) AnikotoAuth.refreshCsrf()
+        return AnikotoAuth.isLoggedIn()
+    }
+
+    suspend fun addComment(
+        title: String,
+        episode: Int,
+        content: String,
+        parentId: Int? = null,
+    ): Boolean {
+        if (!ensureAuth()) return false
+        val context = resolveContext(title, episode) ?: return false
+        val fields = mutableMapOf(
+            "content" to content,
+            "movie_id" to context.first,
+            "_csrfToken" to AnikotoAuth.csrf(),
+        )
+        parentId?.let { fields["parentId"] = it.toString() }
+        return postForm("$BASE_URL/ajax/comment/add", fields, "$BASE_URL/")
+    }
+
+    suspend fun editComment(id: Int, content: String): Boolean {
+        if (!ensureAuth()) return false
+        return postForm(
+            "$BASE_URL/ajax/comment/edit",
+            mapOf("id" to id.toString(), "content" to content, "_csrfToken" to AnikotoAuth.csrf()),
+            "$BASE_URL/",
+        )
+    }
+
+    suspend fun voteComment(id: Int, type: Int): Boolean {
+        if (!ensureAuth()) return false
+        return postForm(
+            "$BASE_URL/ajax/comment/vote",
+            mapOf("id" to id.toString(), "type" to type.toString(), "_csrfToken" to AnikotoAuth.csrf()),
+            "$BASE_URL/",
+        )
+    }
+
+    suspend fun reportComment(id: Int, type: Int = 0): Boolean {
+        if (!ensureAuth()) return false
+        return postForm(
+            "$BASE_URL/ajax/comment/report",
+            mapOf("id" to id.toString(), "type" to type.toString(), "_csrfToken" to AnikotoAuth.csrf()),
+            "$BASE_URL/",
+        )
+    }
+
+    private suspend fun resolveContext(title: String, episode: Int): Pair<String, String>? {
+        val anime = findAnime(title) ?: return null
+        val episodes = episodeCache.getOrPut(anime.slug) {
+            fetchEpisodes(anime.slug, anime.animeId) ?: emptyList()
+        }
+        val resolved = episodes.firstOrNull { it.num == episode } ?: episodes.firstOrNull() ?: return null
+        return anime.animeId to resolved.episodeId
+    }
+
+    private suspend fun postForm(
+        url: String,
+        fields: Map<String, String>,
+        referer: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val body = okhttp3.FormBody.Builder().apply {
+                fields.forEach { add(it.key, it.value) }
+            }.build()
+            val builder = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Referer", referer)
+            if (AnikotoAuth.cookieString().isNotBlank()) {
+                builder.header("Cookie", AnikotoAuth.cookieString())
+            }
+            client.newCall(builder.post(body).build()).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val status = runCatching {
+                    Json.parseToJsonElement(text).jsonObject["status"]?.jsonPrimitive?.booleanOrNull
+                }.getOrNull()
+                if (!response.isSuccessful || status == false) {
+                    Logger.log(Log.ERROR, "Anikoto: action failed ${response.code} $url -> ${text.take(160)}")
+                    false
+                } else true
+            }
+        } catch (e: Exception) {
+            Logger.log(e)
+            false
+        }
     }
 
     suspend fun getReplies(commentId: Int, episode: Int, mediaId: Int): List<Comment> {

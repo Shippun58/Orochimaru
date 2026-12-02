@@ -16,15 +16,18 @@ import ani.sanin.R
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.auth.LoginDiagnostics
 import ani.sanin.connections.auth.QrLoginDialog
+import ani.sanin.connections.comments.AnikotoAuth
 
 import ani.sanin.connections.mal.MAL
 import ani.sanin.connections.simkl.Simkl
 import ani.sanin.databinding.ActivitySettingsAccountsBinding
+import ani.sanin.databinding.DialogEdittextBinding
 import ani.sanin.initActivity
 import ani.sanin.loadImage
 import ani.sanin.navBarHeight
 import ani.sanin.openLinkInBrowser
 import ani.sanin.others.CustomBottomDialog
+import ani.sanin.others.webview.CookieCatcher
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.snackString
@@ -221,11 +224,79 @@ class SettingsAccountActivity : AppCompatActivity() {
                     onClick = { showCommentsDialog() },
                     isVisible = Anilist.token != null
                 ),
+                Settings(
+                    type = 1,
+                    name = "Anikoto comments",
+                    desc = if (AnikotoAuth.isLoggedIn()) "Signed in" else "Not signed in",
+                    icon = R.drawable.ic_places_bridge,
+                    onClick = { showAnikotoAuthDialog() },
+                    isVisible = true
+                ),
             )
         )
         binding.settingsRecyclerView.layoutManager =
             LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false)
 
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val saved = AnikotoAuth.saveCookiesFromWebView()
+        if (saved.isNotBlank() && AnikotoAuth.csrf().isBlank()) {
+            lifecycleScope.launch {
+                AnikotoAuth.refreshCsrf()
+                binding.settingsRecyclerView.adapter?.notifyDataSetChanged()
+            }
+        }
+    }
+
+    private fun showAnikotoAuthDialog() {
+        val options = arrayOf("Sign in via WebView", "Paste cookies", "Sign out")
+        customAlertDialog().apply {
+            setTitle("Anikoto comments")
+            setMessage(
+                if (AnikotoAuth.isLoggedIn()) "Signed in. Cookies and token are saved." else "Not signed in."
+            )
+            singleChoiceItems(options) { which ->
+                when (which) {
+                    0 -> startActivity(
+                        Intent(this@SettingsAccountActivity, CookieCatcher::class.java)
+                            .putExtra("url", AnikotoAuth.BASE_URL)
+                    )
+                    1 -> showAnikotoCookiePasteDialog()
+                    2 -> {
+                        AnikotoAuth.clear()
+                        snackString("Signed out of Anikoto")
+                        binding.settingsRecyclerView.adapter?.notifyDataSetChanged()
+                    }
+                }
+            }
+            setNegButton("Cancel")
+        }.show()
+    }
+
+    private fun showAnikotoCookiePasteDialog() {
+        val view = DialogEdittextBinding.inflate(layoutInflater)
+        view.dialogEditText.hint = "Paste Anikoto cookies"
+        customAlertDialog().apply {
+            setTitle("Paste Anikoto cookies")
+            setMessage("Copy the Cookie header/value from anikoto.cz after signing in.")
+            setCustomView(view.root)
+            setPosButton("Save") {
+                val raw = view.dialogEditText.text?.toString().orEmpty()
+                if (raw.isBlank()) {
+                    snackString("No cookies entered")
+                    return@setPosButton
+                }
+                AnikotoAuth.applyCookieString(raw)
+                lifecycleScope.launch {
+                    val ok = AnikotoAuth.refreshCsrf()
+                    snackString(if (ok) "Anikoto cookies saved" else "Cookies saved, but token failed")
+                    binding.settingsRecyclerView.adapter?.notifyDataSetChanged()
+                }
+            }
+            setNegButton("Cancel")
+        }.show()
     }
 
     private fun showCommentsDialog() {
