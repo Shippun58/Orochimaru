@@ -60,7 +60,7 @@ object AnikotoWebViewActions {
         }
     }
 
-    private inner class ActionBridge {
+    private class ActionBridge {
         @JavascriptInterface
         fun onResult(id: Int, raw: String?) {
             handler.post {
