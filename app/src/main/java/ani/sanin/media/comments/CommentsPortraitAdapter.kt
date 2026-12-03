@@ -166,6 +166,11 @@ class CommentsPortraitAdapter(
                 b.pcSourceBadge.text = "anikoto"
                 b.pcSourceBadge.setTextColor(0xFF00E5FF.toInt())
             }
+            comment.isTrakt -> {
+                b.pcSourceBadge.isVisible = true
+                b.pcSourceBadge.text = "trakt"
+                b.pcSourceBadge.setTextColor(0xFFFF5252.toInt())
+            }
             else -> {
                 b.pcSourceBadge.isVisible = true
                 b.pcSourceBadge.text = "dantotsu"

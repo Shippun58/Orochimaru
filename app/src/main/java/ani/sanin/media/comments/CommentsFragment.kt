@@ -37,6 +37,7 @@ import ani.sanin.media.MediaListDialogFragment
 import ani.sanin.databinding.FragmentCommentsBinding
 import ani.sanin.loadImage
 import ani.sanin.media.MediaDetailsActivity
+import ani.sanin.cloudstream.TmdbDetailsActivity
 import ani.sanin.media.MediaDetailsViewModel
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -65,6 +66,7 @@ class CommentsFragment : Fragment() {
     private var traktYear: Int? = null
     private var traktSeason: Int? = null
     private var traktEpisode: Int? = null
+    private var traktTotalEpisodes: Int? = null
     private var interactionState = InteractionState.NONE
     private var commentWithInteraction: Comment? = null
     private var tag: Int? = null
@@ -124,14 +126,33 @@ class CommentsFragment : Fragment() {
             traktYear = arguments?.getInt("tmdbYear", -1)?.takeIf { it > 0 }
             traktSeason = arguments?.getInt("tmdbSeason", -1)?.takeIf { it > 0 }
             traktEpisode = arguments?.getInt("tmdbEpisode", -1)?.takeIf { it > 0 }
-            binding.commentsTitle.text = mediaName
-            binding.commentsTitle.visibility = View.VISIBLE
-            binding.commentsLogo.visibility = View.GONE
-            binding.commentsListEditor.visibility = View.GONE
-            binding.commentMessageContainer.visibility = View.GONE
-            binding.commentCurrentProgress.visibility = View.GONE
-            binding.commentClearFilter.visibility = View.GONE
+            traktTotalEpisodes = arguments?.getInt("tmdbEpisodes", -1)?.takeIf { it > 0 }
             arguments?.getString("posterUrl")?.let { binding.commentsPoster.loadImage(it) }
+            binding.commentsLogo.setImageDrawable(null)
+            binding.commentsTitle.visibility = View.GONE
+            val logoUrl = arguments?.getString("logoUrl")
+            if (logoUrl.isNullOrBlank()) {
+                binding.commentsLogo.visibility = View.GONE
+                binding.commentsLogoart?.visibility = View.GONE
+                binding.commentsTitle.visibility = View.VISIBLE
+                binding.commentsTitle.text = mediaName
+            } else {
+                binding.commentsLogo.visibility = View.VISIBLE
+                binding.commentsLogo.loadImage(logoUrl)
+                binding.commentsLogoart?.visibility = View.VISIBLE
+                binding.commentsLogoart?.loadImage(logoUrl)
+            }
+            userProgress = arguments?.getInt("userProgress", 0)?.takeIf { it > 0 }
+            totalEpisodesOrChapters = traktTotalEpisodes
+            updateCurrentProgressButton()
+            updateListEditorText(arguments?.getString("userStatus"))
+            binding.commentsListEditor.visibility = View.VISIBLE
+            binding.commentsListEditor.setOnClickListener {
+                (hostActivity as? TmdbDetailsActivity)?.openListEditorForComments()
+                    ?: snackString("List editing is not available")
+            }
+            binding.commentMessageContainer.visibility = View.GONE
+            setupInputListeners()
             lifecycleScope.launch { loadAndDisplayComments() }
             return
         }
@@ -254,6 +275,15 @@ class CommentsFragment : Fragment() {
         binding.commentsLogo?.apply {
             maxWidth = (140 * density).toInt()
             maxHeight = (56 * density).toInt()
+        }
+
+        if (traktOnly) {
+            binding.commentsList.clipToPadding = false
+            binding.commentsList.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            binding.commentsList.layoutManager = LinearLayoutManager(hostActivity)
+            binding.commentsList.adapter = portraitAdapter
+            binding.commentsList.itemAnimator = null
+            return
         }
 
         portraitSourceChip = Chip(hostActivity).apply {
@@ -519,9 +549,9 @@ class CommentsFragment : Fragment() {
         }
 
         binding.commentCurrentProgress.setOnClickListener {
-            val progress = userProgress ?: return@setOnClickListener
+            val progress = if (traktOnly) (filterTag ?: 1) else (userProgress ?: return@setOnClickListener)
             if (progress <= 0) return@setOnClickListener
-            val total = totalEpisodesOrChapters ?: progress
+            val total = if (traktOnly) (traktTotalEpisodes ?: progress) else (totalEpisodesOrChapters ?: progress)
             val maxEp = maxOf(total, progress)
 
             val items = Array(maxEp) { i -> "Ep ${i + 1}" }
@@ -592,6 +622,10 @@ class CommentsFragment : Fragment() {
                 else -> return@setOnMenuItemClickListener false
             }
             PrefManager.setVal(PrefName.CommentSortOrder, sortOrder)
+            if (traktOnly) {
+                lifecycleScope.launch { loadAndDisplayComments() }
+                return@setOnMenuItemClickListener true
+            }
             sortComments(displayedComments)
             submitComments(displayedComments)
             binding.commentsList.scrollToPosition(0)
@@ -645,6 +679,30 @@ class CommentsFragment : Fragment() {
     }
 
     private fun updateCurrentProgressButton() {
+        if (traktOnly) {
+            val total = traktTotalEpisodes ?: 0
+            if (total <= 0) {
+                binding.commentCurrentProgress.visibility = View.GONE
+                binding.commentClearFilter.visibility = View.GONE
+                return
+            }
+            val isFiltered = filterTag != null
+            binding.commentCurrentProgress.text =
+                if (isFiltered) "Ep $filterTag" else "Episodes"
+            binding.commentCurrentProgress.visibility = View.VISIBLE
+            if (isFiltered) {
+                binding.commentCurrentProgress.alpha = 1f
+                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_solid_primary)
+                binding.commentCurrentProgress.setTextColor(resolveColorAttr(android.R.attr.colorBackground, requireContext()))
+                binding.commentClearFilter.visibility = View.VISIBLE
+            } else {
+                binding.commentCurrentProgress.alpha = 0.6f
+                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_transparent_round)
+                binding.commentCurrentProgress.setTextColor(0xFFAAAAAA.toInt())
+                binding.commentClearFilter.visibility = View.GONE
+            }
+            return
+        }
         val progress = userProgress ?: 0
         if (progress <= 0) {
             binding.commentCurrentProgress.visibility = View.GONE
@@ -682,7 +740,7 @@ class CommentsFragment : Fragment() {
                     title = mediaName,
                     year = traktYear,
                     season = traktSeason,
-                    episode = traktEpisode,
+                    episode = filterTag ?: traktEpisode,
                     sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest"),
                 )
             }

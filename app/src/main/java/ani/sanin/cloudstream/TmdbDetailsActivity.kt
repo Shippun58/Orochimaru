@@ -1099,7 +1099,9 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
                 putInt("tmdbId", d.id)
                 putString("tmdbType", mediaType)
                 putInt("tmdbYear", d.year.toIntOrNull() ?: -1)
+                putInt("tmdbEpisodes", if (mediaType == "tv") d.numberOfEpisodes else -1)
                 putString("posterUrl", Tmdb.imageUrl(d.posterPath, 342))
+                putString("logoUrl", Tmdb.logoUrl(d))
             }
         }
         commentsFragment = fragment
@@ -1180,6 +1182,10 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
         binding.mediaInfoAddToList.text =
             if (simklStatus == null) getString(R.string.add_to_list)
             else labels[TmdbListDialogFragment.simklStatusToIndex(simklStatus)]
+    }
+
+    fun openListEditorForComments() {
+        detail?.let { openListEditor(it) }
     }
 
     private fun openListEditor(d: TmdbDetail) {
