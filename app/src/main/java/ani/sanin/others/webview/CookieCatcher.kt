@@ -91,24 +91,30 @@ class CookieCatcher : AppCompatActivity() {
         val currentUrl = webView.url ?: startUrl
         val js = """
             (async function(){
+                var domId = (window.app_vars && app_vars.user_id) ? String(app_vars.user_id) : '';
+                var domMeta = document.querySelector('meta[name=csrf-token]');
+                var domCsrf = domMeta ? (domMeta.content || '') : '';
+                var id = domId;
+                var csrf = domCsrf;
+                var status = 0;
                 try {
                     var response = await fetch('/home', {
                         credentials: 'same-origin',
                         cache: 'no-store',
                         headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     });
+                    status = response.status;
                     var html = await response.text();
-                    var id = (html.match(/\"user_id\"\s*:\s*(\d+)/) || [])[1] || '';
-                    var doc = new DOMParser().parseFromString(html, 'text/html');
-                    var meta = doc.querySelector('meta[name=csrf-token]');
-                    return JSON.stringify({
-                        user: id,
-                        csrf: meta ? (meta.content || '') : '',
-                        status: response.status
-                    });
+                    if (!id) id = (html.match(/["']?user_id["']?\s*:\s*["']?(\d+)/) || [])[1] || '';
+                    if (!csrf) {
+                        var doc = new DOMParser().parseFromString(html, 'text/html');
+                        var meta = doc.querySelector('meta[name=csrf-token]');
+                        csrf = meta ? (meta.content || '') : '';
+                    }
                 } catch (error) {
-                    return JSON.stringify({user: '', csrf: '', status: 0, error: String(error)});
+                    status = 0;
                 }
+                return JSON.stringify({user: id, csrf: csrf, status: status});
             })()
         """.trimIndent()
         runCatching {
@@ -121,7 +127,10 @@ class CookieCatcher : AppCompatActivity() {
                 }.getOrNull()
                 val user = obj?.get("user")?.jsonPrimitive?.contentOrNull.orEmpty()
                 val token = obj?.get("csrf")?.jsonPrimitive?.contentOrNull.orEmpty()
-                Logger.log("ANIKOTO_AUTH: webview user_id='$user' csrf=${token.length}")
+                Logger.log(
+                    "ANIKOTO_AUTH: webview user_id='$user' csrf=${token.length} " +
+                        "status=${obj?.get("status")?.jsonPrimitive?.contentOrNull.orEmpty()}"
+                )
                 if (user.toLongOrNull() == null || user == "0") {
                     if (notify) toast("Not signed in yet — finish login first")
                     onResult?.invoke(false)
