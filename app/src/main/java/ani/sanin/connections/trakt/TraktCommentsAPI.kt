@@ -80,7 +80,7 @@ object TraktCommentsAPI {
         java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
     private suspend inline fun <reified T> getList(path: String): List<T>? {
-        val key = PrefManager.getVal(PrefName.TraktCommentsClientId)
+        val key: String = PrefManager.getVal(PrefName.TraktCommentsClientId)
         if (key.isBlank()) return null
         return try {
             val request = Request.Builder()
