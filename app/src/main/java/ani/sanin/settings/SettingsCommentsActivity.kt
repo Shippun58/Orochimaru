@@ -85,9 +85,9 @@ class SettingsCommentsActivity : AppCompatActivity() {
             }
             AnikotoAuth.applyCookieString(raw)
             lifecycleScope.launch {
-                AnikotoAuth.refreshCsrf()
+                val ok = AnikotoAuth.verifySession()
                 refreshAnikotoCard()
-                snackString("Anikoto cookies saved")
+                snackString(if (ok) "Anikoto cookies saved" else "Cookies did not authenticate")
             }
         }
         anikoto.anikotoSignOut.setOnClickListener {
@@ -99,10 +99,7 @@ class SettingsCommentsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        val saved = AnikotoAuth.saveCookiesFromWebView()
-        if (saved.isNotBlank() && AnikotoAuth.csrf().isBlank() && AnikotoAuth.userId().isBlank()) {
-            lifecycleScope.launch { AnikotoAuth.refreshCsrf() }
-        }
+        AnikotoAuth.restoreCookies()
         if (::anikoto.isInitialized) refreshAnikotoCard()
     }
 

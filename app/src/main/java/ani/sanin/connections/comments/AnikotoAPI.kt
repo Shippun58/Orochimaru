@@ -98,7 +98,6 @@ object AnikotoAPI {
 
     suspend fun ensureAuth(): Boolean {
         AnikotoAuth.restoreCookies()
-        if (!AnikotoAuth.isLoggedIn()) AnikotoAuth.refreshCsrf()
         return AnikotoAuth.isLoggedIn()
     }
 

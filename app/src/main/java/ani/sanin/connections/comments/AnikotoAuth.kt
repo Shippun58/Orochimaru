@@ -112,9 +112,16 @@ object AnikotoAuth {
         PrefManager.setVal(PrefName.AnikotoOrigin, "")
     }
 
-    suspend fun refreshCsrf(): Boolean = withContext(Dispatchers.IO) {
+    private data class SessionCheck(
+        val code: Int,
+        val body: String,
+        val userId: String?,
+        val csrf: String,
+    )
+
+    suspend fun verifySession(): Boolean = withContext(Dispatchers.IO) {
         if (cookieString().isBlank()) return@withContext false
-        val token = runCatching {
+        val check = runCatching {
             val request = okhttp3.Request.Builder()
                 .url("${origin()}/home")
                 .header("User-Agent", AnikotoAPI.USER_AGENT)
@@ -122,15 +129,29 @@ object AnikotoAuth {
                 .build()
             Injekt.get<NetworkHelper>().client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
-                Logger.log(
-                    "ANIKOTO_AUTH: csrf fetch code=${response.code} body=${body.length} " +
-                        "guest=${body.contains("\"user_id\":null")}"
-                )
-                Jsoup.parse(body).selectFirst("meta[name=csrf-token]")?.attr("content").orEmpty()
+                val id = Regex("\"user_id\"\\s*:\\s*(\\d+)")
+                    .find(body)?.groupValues?.getOrNull(1)
+                val token = Jsoup.parse(body).selectFirst("meta[name=csrf-token]")
+                    ?.attr("content").orEmpty()
+                SessionCheck(response.code, body, id, token)
             }
-        }.getOrDefault("")
-        if (token.isNotBlank()) saveCsrf(token)
-        Logger.log("ANIKOTO_AUTH: csrf ${if (token.isNotBlank()) "ok len=${token.length}" else "empty"}")
-        token.isNotBlank()
+        }.getOrNull() ?: return@withContext false
+
+        val guest = check.code !in 200..299 || check.userId.isNullOrBlank() ||
+            check.body.contains("\"user_id\":null")
+        Logger.log(
+            "ANIKOTO_AUTH: verify code=${check.code} body=${check.body.length} " +
+                "guest=$guest csrf=${check.csrf.length}"
+        )
+        if (guest) {
+            PrefManager.setVal(PrefName.AnikotoUserId, "")
+            PrefManager.setVal(PrefName.AnikotoCsrf, "")
+            return@withContext false
+        }
+        saveUserId(check.userId!!)
+        if (check.csrf.isNotBlank()) saveCsrf(check.csrf) else saveCsrf("")
+        true
     }
+
+    suspend fun refreshCsrf(): Boolean = verifySession()
 }

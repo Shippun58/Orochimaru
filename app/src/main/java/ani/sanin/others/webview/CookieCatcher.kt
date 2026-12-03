@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import ani.sanin.R
 import ani.sanin.connections.comments.AnikotoAuth
@@ -15,24 +16,29 @@ import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.system.getSerializableExtraCompat
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 class CookieCatcher : AppCompatActivity() {
     private lateinit var webView: WebView
-    private var captureCsrf = false
+    private lateinit var startUrl: String
+    private var captureSession = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
 
-        val url = intent.getStringExtra("url") ?: getString(R.string.cursed_yt)
+        startUrl = intent.getStringExtra("url") ?: getString(R.string.cursed_yt)
         val headers = intent
             .getSerializableExtraCompat<HashMap<String, String>>("headers")
             ?: hashMapOf()
         val injectJs = intent.getStringExtra("js").orEmpty()
-        captureCsrf = intent.getBooleanExtra("captureCsrf", false)
+        captureSession = intent.getBooleanExtra("captureCsrf", false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val process = Application.getProcessName()
             if (packageName != process) WebView.setDataDirectorySuffix(process)
@@ -42,9 +48,9 @@ class CookieCatcher : AppCompatActivity() {
 
         webView = findViewById(R.id.cookieWebview)
         findViewById<android.view.View>(R.id.cookieDone).setOnClickListener {
-            captureAnikotoCsrf()
-            Injekt.get<NetworkHelper>().cookieJar.flush()
-            finish()
+            captureAnikotoSession(notify = true) { signedIn ->
+                if (signedIn) finish()
+            }
         }
 
         val cookies: CookieManager? = Injekt.get<NetworkHelper>().cookieJar.manager
@@ -59,53 +65,95 @@ class CookieCatcher : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
-
-                if (captureCsrf && !finishedUrl.isNullOrBlank()) {
-                    AnikotoAuth.saveOrigin(finishedUrl)
-                }
                 if (injectJs.isNotBlank() &&
-                    (finishedUrl == url || finishedUrl == "$url/")
+                    (finishedUrl == startUrl || finishedUrl == "$startUrl/")
                 ) {
                     view?.postDelayed({
                         view.evaluateJavascript(injectJs, null)
-                        captureAnikotoCsrf()
-                    }, 800)
+                        captureAnikotoSession(notify = false)
+                    }, 900)
                 }
                 cookies?.flush()
             }
         }
 
-        webView.loadUrl(url, headers)
+        webView.loadUrl(startUrl, headers)
     }
 
-    private fun captureAnikotoCsrf() {
-        if (!captureCsrf) return
-        runCatching {
-            webView.evaluateJavascript(
-                "(function(){var t=document.querySelector('meta[name=csrf-token]');return t?t.content:'';})()",
-            ) { result ->
-                AnikotoAuth.saveCsrf(result.orEmpty())
-                Logger.log("ANIKOTO_AUTH: webview csrf raw=$result")
-            }
-            webView.evaluateJavascript(
-                "(function(){return window.app_vars&&app_vars.user_id?String(app_vars.user_id):'null';})()",
-            ) { result ->
-                Logger.log("ANIKOTO_AUTH: webview user_id=$result")
-                if (!result.isNullOrBlank() && result.trim('"') != "null") {
-                    AnikotoAuth.saveUserId(result)
+    private fun captureAnikotoSession(
+        notify: Boolean,
+        onResult: ((Boolean) -> Unit)? = null,
+    ) {
+        if (!captureSession) {
+            onResult?.invoke(true)
+            return
+        }
+        val currentUrl = webView.url ?: startUrl
+        val js = """
+            (async function(){
+                try {
+                    var response = await fetch('/home', {
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    var html = await response.text();
+                    var id = (html.match(/\"user_id\"\s*:\s*(\d+)/) || [])[1] || '';
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var meta = doc.querySelector('meta[name=csrf-token]');
+                    return JSON.stringify({
+                        user: id,
+                        csrf: meta ? (meta.content || '') : '',
+                        status: response.status
+                    });
+                } catch (error) {
+                    return JSON.stringify({user: '', csrf: '', status: 0, error: String(error)});
                 }
+            })()
+        """.trimIndent()
+        runCatching {
+            webView.evaluateJavascript(js) { raw ->
+                val outer = runCatching {
+                    Json.parseToJsonElement(raw.orEmpty()).jsonPrimitive.content
+                }.getOrNull().orEmpty()
+                val obj = runCatching {
+                    Json.parseToJsonElement(outer).jsonObject
+                }.getOrNull()
+                val user = obj?.get("user")?.jsonPrimitive?.contentOrNull.orEmpty()
+                val token = obj?.get("csrf")?.jsonPrimitive?.contentOrNull.orEmpty()
+                Logger.log("ANIKOTO_AUTH: webview user_id='$user' csrf=${token.length}")
+                if (user.toLongOrNull() == null || user == "0") {
+                    if (notify) toast("Not signed in yet — finish login first")
+                    onResult?.invoke(false)
+                    return@evaluateJavascript
+                }
+                AnikotoAuth.saveOrigin(currentUrl)
+                AnikotoAuth.applyCookieString(
+                    CookieManager.getInstance().getCookie(currentUrl).orEmpty()
+                )
+                AnikotoAuth.saveUserId(user)
+                if (token.isNotBlank()) AnikotoAuth.saveCsrf(token) else AnikotoAuth.saveCsrf("")
+                if (notify) toast("Signed in to Anikoto")
+                onResult?.invoke(true)
             }
+        }.onFailure {
+            Logger.log(it)
+            if (notify) toast("Could not read Anikoto session")
+            onResult?.invoke(false)
         }
     }
 
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
     override fun onPause() {
-        captureAnikotoCsrf()
+        captureAnikotoSession(notify = false)
         super.onPause()
         Injekt.get<NetworkHelper>().cookieJar.flush()
     }
 
     override fun onDestroy() {
-        captureAnikotoCsrf()
         Injekt.get<NetworkHelper>().cookieJar.flush()
         super.onDestroy()
     }
