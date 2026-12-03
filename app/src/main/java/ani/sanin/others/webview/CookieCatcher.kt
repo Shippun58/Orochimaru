@@ -63,6 +63,16 @@ class CookieCatcher : AppCompatActivity() {
                             summary = 'non-json len=' + text.length;
                         }
                         try { window.AnikotoBridge.log('RES ' + url + ' http=' + request.status + ' ' + summary.slice(0, 500)); } catch (e) {}
+                        if (url.indexOf('auth/ajax/user/panel') >= 0) {
+                            try {
+                                var parsed = JSON.parse(text);
+                                var userId = parsed && parsed.result && parsed.result.user ? String(parsed.result.user.id || '') : '';
+                                if (userId && userId !== '0') {
+                                    var meta = document.querySelector('meta[name=csrf-token]');
+                                    window.AnikotoBridge.onSession(userId, meta ? (meta.content || '') : '', String(request.status));
+                                }
+                            } catch (e) {}
+                        }
                         if (url.indexOf('auth/ajax/login') >= 0 && request.status === 200) {
                             try {
                                 var parsed = JSON.parse(text);
@@ -178,19 +188,21 @@ class CookieCatcher : AppCompatActivity() {
                 }
                 setTimeout(finish, 5000);
                 try {
-                    fetch('/home', {
+                    fetch('/auth/ajax/user/panel', {
                         credentials: 'same-origin',
-                        cache: 'no-store'
+                        cache: 'no-store',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
                     }).then(function(response){
                         status = response.status;
                         return response.text();
-                    }).then(function(html){
-                        if (!id) id = (html.match(/["']?user_id["']?\s*:\s*["']?(\d+)/) || [])[1] || '';
-                        if (!csrf) {
-                            var doc = new DOMParser().parseFromString(html, 'text/html');
-                            var m = doc.querySelector('meta[name=csrf-token]');
-                            csrf = m ? (m.content || '') : '';
-                        }
+                    }).then(function(text){
+                        try {
+                            var parsed = JSON.parse(text);
+                            if (!id && parsed && parsed.result && parsed.result.user) {
+                                id = String(parsed.result.user.id || '');
+                            }
+                        } catch (e) {}
+                        if (!csrf) csrf = window.csrfToken || '';
                         finish();
                     }).catch(function(){ finish(); });
                 } catch (error) {
@@ -236,6 +248,10 @@ class CookieCatcher : AppCompatActivity() {
             return
         }
         val currentUrl = webView.url ?: startUrl
+        val cookieNames = CookieManager.getInstance().getCookie(currentUrl)
+            .orEmpty().split(';').map { it.substringBefore('=').trim() }
+            .filter { it.isNotBlank() }.distinct()
+        Logger.log("ANIKOTO_AUTH: cookie names=${cookieNames.joinToString()}")
         AnikotoAuth.saveOrigin(currentUrl)
         AnikotoAuth.applyCookieString(CookieManager.getInstance().getCookie(currentUrl).orEmpty())
         AnikotoAuth.saveUserId(user)
