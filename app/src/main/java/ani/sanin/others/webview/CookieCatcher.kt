@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -16,10 +17,6 @@ import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.system.getSerializableExtraCompat
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -27,8 +24,12 @@ class CookieCatcher : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var startUrl: String
     private var captureSession = false
+    private var didInject = false
+    private var pendingNotify = false
+    private var pendingCallback: ((Boolean) -> Unit)? = null
+    private var reloadTried = false
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
@@ -47,7 +48,9 @@ class CookieCatcher : AppCompatActivity() {
         FocusEffectUtil.applyFocusListener(findViewById(android.R.id.content))
 
         webView = findViewById(R.id.cookieWebview)
+        webView.addJavascriptInterface(SessionBridge(), "AnikotoBridge")
         findViewById<android.view.View>(R.id.cookieDone).setOnClickListener {
+            reloadTried = false
             captureAnikotoSession(notify = true) { signedIn ->
                 if (signedIn) finish()
             }
@@ -65,13 +68,19 @@ class CookieCatcher : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
-                if (injectJs.isNotBlank() &&
+                if (!didInject && injectJs.isNotBlank() &&
                     (finishedUrl == startUrl || finishedUrl == "$startUrl/")
                 ) {
+                    didInject = true
                     view?.postDelayed({
                         view.evaluateJavascript(injectJs, null)
                         captureAnikotoSession(notify = false)
                     }, 900)
+                }
+                if (reloadTried && pendingCallback != null) {
+                    view?.postDelayed({
+                        captureAnikotoSession(pendingNotify, pendingCallback)
+                    }, 600)
                 }
                 cookies?.flush()
             }
@@ -84,72 +93,86 @@ class CookieCatcher : AppCompatActivity() {
         notify: Boolean,
         onResult: ((Boolean) -> Unit)? = null,
     ) {
+        pendingNotify = notify
+        pendingCallback = onResult
         if (!captureSession) {
             onResult?.invoke(true)
+            pendingCallback = null
             return
         }
-        val currentUrl = webView.url ?: startUrl
         val js = """
-            (async function(){
-                var domId = (window.app_vars && app_vars.user_id) ? String(app_vars.user_id) : '';
-                var domMeta = document.querySelector('meta[name=csrf-token]');
-                var domCsrf = domMeta ? (domMeta.content || '') : '';
-                var id = domId;
-                var csrf = domCsrf;
+            (function(){
+                var id = (window.app_vars && app_vars.user_id) ? String(app_vars.user_id) : '';
+                var meta = document.querySelector('meta[name=csrf-token]');
+                var csrf = meta ? (meta.content || '') : '';
                 var status = 0;
-                try {
-                    var response = await fetch('/home', {
-                        credentials: 'same-origin',
-                        cache: 'no-store',
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    status = response.status;
-                    var html = await response.text();
-                    if (!id) id = (html.match(/["']?user_id["']?\s*:\s*["']?(\d+)/) || [])[1] || '';
-                    if (!csrf) {
-                        var doc = new DOMParser().parseFromString(html, 'text/html');
-                        var meta = doc.querySelector('meta[name=csrf-token]');
-                        csrf = meta ? (meta.content || '') : '';
-                    }
-                } catch (error) {
-                    status = 0;
+                var done = false;
+                function finish(){
+                    if (done) return;
+                    done = true;
+                    window.AnikotoBridge.onSession(id, csrf, String(status));
                 }
-                return JSON.stringify({user: id, csrf: csrf, status: status});
+                setTimeout(finish, 5000);
+                try {
+                    fetch('/home', {
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    }).then(function(response){
+                        status = response.status;
+                        return response.text();
+                    }).then(function(html){
+                        if (!id) id = (html.match(/["']?user_id["']?\s*:\s*["']?(\d+)/) || [])[1] || '';
+                        if (!csrf) {
+                            var doc = new DOMParser().parseFromString(html, 'text/html');
+                            var m = doc.querySelector('meta[name=csrf-token]');
+                            csrf = m ? (m.content || '') : '';
+                        }
+                        finish();
+                    }).catch(function(){ finish(); });
+                } catch (error) {
+                    finish();
+                }
             })()
         """.trimIndent()
         runCatching {
-            webView.evaluateJavascript(js) { raw ->
-                val outer = runCatching {
-                    Json.parseToJsonElement(raw.orEmpty()).jsonPrimitive.content
-                }.getOrNull().orEmpty()
-                val obj = runCatching {
-                    Json.parseToJsonElement(outer).jsonObject
-                }.getOrNull()
-                val user = obj?.get("user")?.jsonPrimitive?.contentOrNull.orEmpty()
-                val token = obj?.get("csrf")?.jsonPrimitive?.contentOrNull.orEmpty()
-                Logger.log(
-                    "ANIKOTO_AUTH: webview user_id='$user' csrf=${token.length} " +
-                        "status=${obj?.get("status")?.jsonPrimitive?.contentOrNull.orEmpty()}"
-                )
-                if (user.toLongOrNull() == null || user == "0") {
-                    if (notify) toast("Not signed in yet — finish login first")
-                    onResult?.invoke(false)
-                    return@evaluateJavascript
-                }
-                AnikotoAuth.saveOrigin(currentUrl)
-                AnikotoAuth.applyCookieString(
-                    CookieManager.getInstance().getCookie(currentUrl).orEmpty()
-                )
-                AnikotoAuth.saveUserId(user)
-                if (token.isNotBlank()) AnikotoAuth.saveCsrf(token) else AnikotoAuth.saveCsrf("")
-                if (notify) toast("Signed in to Anikoto")
-                onResult?.invoke(true)
-            }
+            webView.evaluateJavascript(js, null)
         }.onFailure {
             Logger.log(it)
             if (notify) toast("Could not read Anikoto session")
-            onResult?.invoke(false)
+            pendingCallback?.invoke(false)
+            pendingCallback = null
         }
+    }
+
+    private inner class SessionBridge {
+        @JavascriptInterface
+        fun onSession(user: String?, csrf: String?, status: String?) {
+            runOnUiThread { handleSessionResult(user.orEmpty(), csrf.orEmpty(), status.orEmpty()) }
+        }
+    }
+
+    private fun handleSessionResult(user: String, token: String, status: String) {
+        Logger.log("ANIKOTO_AUTH: webview user_id='$user' csrf=${token.length} status=$status")
+        if (user.toLongOrNull() == null || user == "0") {
+            if (pendingNotify && !reloadTried) {
+                reloadTried = true
+                toast("Checking session...")
+                webView.reload()
+                return
+            }
+            if (pendingNotify) toast("Not signed in yet — finish login first")
+            pendingCallback?.invoke(false)
+            pendingCallback = null
+            return
+        }
+        val currentUrl = webView.url ?: startUrl
+        AnikotoAuth.saveOrigin(currentUrl)
+        AnikotoAuth.applyCookieString(CookieManager.getInstance().getCookie(currentUrl).orEmpty())
+        AnikotoAuth.saveUserId(user)
+        if (token.isNotBlank()) AnikotoAuth.saveCsrf(token) else AnikotoAuth.saveCsrf("")
+        if (pendingNotify) toast("Signed in to Anikoto")
+        pendingCallback?.invoke(true)
+        pendingCallback = null
     }
 
     private fun toast(message: String) {

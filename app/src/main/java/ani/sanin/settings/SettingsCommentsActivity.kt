@@ -108,6 +108,8 @@ class SettingsCommentsActivity : AppCompatActivity() {
         anikoto.anikotoStatus.text = getString(
             if (loggedIn) R.string.anikoto_signed_in else R.string.anikoto_not_signed_in
         )
+        anikoto.anikotoWebSignIn.isVisible = !loggedIn
+        anikoto.anikotoCookieApply.isVisible = !loggedIn
         anikoto.anikotoSignOut.isVisible = loggedIn
         val saved = AnikotoAuth.cookieString()
         if (anikoto.anikotoCookieInput.text?.toString() != saved) {
