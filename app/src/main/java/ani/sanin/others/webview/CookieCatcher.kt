@@ -6,6 +6,8 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -28,6 +30,56 @@ class CookieCatcher : AppCompatActivity() {
     private var pendingNotify = false
     private var pendingCallback: ((Boolean) -> Unit)? = null
     private var reloadTried = false
+
+    private val loginLoggerJs = """
+        (function(){
+            if (window.__anikotoXhrLogged) return;
+            window.__anikotoXhrLogged = true;
+            var open = XMLHttpRequest.prototype.open;
+            var send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function(method, url){
+                this.__anikotoUrl = String(url || '');
+                this.__anikotoMethod = String(method || '');
+                return open.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function(body){
+                var url = this.__anikotoUrl || '';
+                if (url.indexOf('auth/ajax/login') >= 0 || url.indexOf('auth/ajax/user/panel') >= 0) {
+                    var request = this;
+                    try { window.AnikotoBridge.log('REQ ' + this.__anikotoMethod + ' ' + url + ' bodyLen=' + String(body ? String(body).length : 0)); } catch (e) {}
+                    this.addEventListener('load', function(){
+                        var text = request.responseText || '';
+                        var summary = '';
+                        try {
+                            var obj = JSON.parse(text);
+                            summary = JSON.stringify({
+                                status: obj.status,
+                                messages: obj.messages,
+                                msg: obj.msg,
+                                url: obj.url,
+                                resultType: typeof obj.result
+                            });
+                        } catch (e) {
+                            summary = 'non-json len=' + text.length;
+                        }
+                        try { window.AnikotoBridge.log('RES ' + url + ' http=' + request.status + ' ' + summary.slice(0, 500)); } catch (e) {}
+                        if (url.indexOf('auth/ajax/login') >= 0 && request.status === 200) {
+                            try {
+                                var parsed = JSON.parse(text);
+                                if (parsed.status === 200 && !parsed.url) {
+                                    setTimeout(function(){ location.reload(); }, 1200);
+                                }
+                            } catch (e) {}
+                        }
+                    });
+                    this.addEventListener('error', function(){
+                        try { window.AnikotoBridge.log('ERR ' + url); } catch (e) {}
+                    });
+                }
+                return send.apply(this, arguments);
+            };
+        })()
+    """.trimIndent()
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,8 +118,20 @@ class CookieCatcher : AppCompatActivity() {
         }
         WebView.setWebContentsDebuggingEnabled(true)
         webView.webViewClient = object : WebViewClient() {
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?,
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                Logger.log(
+                    "ANIKOTO_WEBVIEW: HTTP_ERROR ${request?.url} ${errorResponse?.statusCode}"
+                )
+            }
+
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
+                view?.evaluateJavascript(loginLoggerJs, null)
                 if (!didInject && injectJs.isNotBlank() &&
                     (finishedUrl == startUrl || finishedUrl == "$startUrl/")
                 ) {
@@ -148,6 +212,12 @@ class CookieCatcher : AppCompatActivity() {
         @JavascriptInterface
         fun onSession(user: String?, csrf: String?, status: String?) {
             runOnUiThread { handleSessionResult(user.orEmpty(), csrf.orEmpty(), status.orEmpty()) }
+        }
+
+        @JavascriptInterface
+        fun log(message: String?) {
+            val clean = message.orEmpty().take(600)
+            runOnUiThread { Logger.log("ANIKOTO_WEBVIEW: $clean") }
         }
     }
 
