@@ -1,0 +1,176 @@
+package ani.sanin.connections.trakt
+
+import ani.sanin.connections.comments.Comment
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
+import ani.sanin.util.Logger
+import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import okhttp3.Request
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
+
+object TraktCommentsAPI {
+    private const val BASE = "https://api.trakt.tv"
+    private const val LIMIT = 20
+
+    private val client get() = Injekt.get<NetworkHelper>().client
+    private val idCache = ConcurrentHashMap<String, Int?>()
+
+    suspend fun loadComments(
+        tmdbId: Int?,
+        mediaType: String,
+        title: String?,
+        year: Int?,
+        season: Int? = null,
+        episode: Int? = null,
+        page: Int = 1,
+        sort: String? = null,
+    ): List<Comment> = withContext(Dispatchers.IO) {
+        val type = if (mediaType.equals("tv", ignoreCase = true)) "show" else "movie"
+        val traktId = resolveId(tmdbId, type, title, year)
+        if (traktId == null) {
+            Logger.log("Trakt comments: no match for tmdb=$tmdbId type=$type title=$title")
+            return@withContext emptyList()
+        }
+        val path = when {
+            season != null && episode != null ->
+                "/shows/$traktId/seasons/$season/episodes/$episode/comments"
+            season != null -> "/shows/$traktId/seasons/$season/comments"
+            type == "show" -> "/shows/$traktId/comments"
+            else -> "/movies/$traktId/comments"
+        }
+        val sortKey = when (sort) {
+            "highest_rated", "lowest_rated" -> "rating"
+            else -> "added"
+        }
+        val query = "?page=$page&limit=$LIMIT&sort=$sortKey"
+        val items = getList<TraktCommentItem>("$path$query") ?: emptyList()
+        Logger.log("Trakt comments: $path -> ${items.size} comments")
+        items.map { it.toComment(parentId = null) }
+    }
+
+    suspend fun getReplies(commentId: Int): List<Comment> = withContext(Dispatchers.IO) {
+        val items = getList<TraktCommentItem>("/comments/$commentId/replies") ?: emptyList()
+        items.map { it.toComment(parentId = commentId) }
+    }
+
+    private suspend fun resolveId(tmdbId: Int?, type: String, title: String?, year: Int?): Int? {
+        val key = "$type|$tmdbId|${title.orEmpty()}|$year"
+        idCache[key]?.let { return it }
+        val byId = tmdbId?.let { id ->
+            getList<TraktSearchHit>("/search/tmdb/$id?type=$type")
+                ?.firstNotNullOfOrNull { it.movie?.ids?.trakt ?: it.show?.ids?.trakt }
+        }
+        val resolved = byId ?: title?.takeIf { it.isNotBlank() }?.let { name ->
+            val yearPart = year?.let { "&year=$it" }.orEmpty()
+            getList<TraktSearchHit>("/search?query=${encode(name)}&type=$type$yearPart")
+                ?.maxByOrNull { it.score ?: 0.0 }
+                ?.let { it.movie?.ids?.trakt ?: it.show?.ids?.trakt }
+        }
+        idCache[key] = resolved
+        return resolved
+    }
+
+    private fun encode(value: String): String =
+        java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+
+    private suspend inline fun <reified T> getList(path: String): List<T>? {
+        val key = PrefManager.getVal(PrefName.TraktCommentsClientId)
+        if (key.isBlank()) return null
+        return try {
+            val request = Request.Builder()
+                .url("$BASE$path")
+                .get()
+                .addHeader("Content-Type", "application/json")
+                .addHeader("trakt-api-version", "2")
+                .addHeader("trakt-api-key", key)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Logger.log("Trakt comments HTTP ${response.code} for $path")
+                    return null
+                }
+                val body = response.body?.string() ?: return null
+                traktJson.decodeFromString<List<T>>(body)
+            }
+        } catch (e: Exception) {
+            Logger.log("Trakt comments failed for $path: ${e.message}")
+            null
+        }
+    }
+
+    private fun TraktCommentItem.toComment(parentId: Int?): Comment {
+        val user = user
+        val content = comment.orEmpty().let {
+            if (spoiler == true) "||$it||" else it
+        }
+        return Comment(
+            commentId = id ?: 0,
+            userId = user?.ids?.slug ?: user?.username.orEmpty(),
+            mediaId = 0,
+            parentCommentId = parentId ?: this.parentId?.takeIf { it != 0 },
+            content = content,
+            timestamp = createdAt.orEmpty(),
+            deleted = false,
+            tag = null,
+            upvotes = likes ?: 0,
+            downvotes = 0,
+            userVoteType = null,
+            username = user?.name ?: user?.username ?: "Trakt user",
+            profilePictureUrl = user?.images?.avatar?.full,
+            replyCount = replies ?: 0,
+            totalVotes = likes ?: 0,
+            isTrakt = true,
+        )
+    }
+}
+
+@Serializable
+data class TraktCommentItem(
+    val id: Int? = null,
+    @SerialName("parent_id") val parentId: Int? = null,
+    val comment: String? = null,
+    val spoiler: Boolean? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    val likes: Int? = null,
+    val replies: Int? = null,
+    val user: TraktCommentUser? = null,
+)
+
+@Serializable
+data class TraktCommentUser(
+    val username: String? = null,
+    val name: String? = null,
+    val ids: TraktUserIds? = null,
+    val images: TraktUserImages? = null,
+)
+
+@Serializable
+data class TraktUserImages(
+    val avatar: TraktAvatar? = null,
+)
+
+@Serializable
+data class TraktAvatar(
+    val full: String? = null,
+)
+
+@Serializable
+data class TraktSearchHit(
+    val type: String? = null,
+    val score: Double? = null,
+    val movie: TraktSearchMedia? = null,
+    val show: TraktSearchMedia? = null,
+)
+
+@Serializable
+data class TraktSearchMedia(
+    val title: String? = null,
+    val year: Int? = null,
+    val ids: TraktIds? = null,
+)

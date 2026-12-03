@@ -16,8 +16,10 @@ import ani.sanin.buildMarkwon
 import ani.sanin.connections.comments.AnikotoAPI
 import ani.sanin.connections.comments.Comment
 import ani.sanin.connections.comments.CommentsAPI
+import ani.sanin.connections.trakt.TraktCommentsAPI
 import ani.sanin.databinding.DialogCommentZoomBinding
 import ani.sanin.loadImage
+import ani.sanin.snackString
 import ani.sanin.util.FocusEffectUtil
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,7 @@ class CommentZoomDialog : DialogFragment() {
     private var downvotes: Int = 0
     private var replyCount: Int = 0
     private var isAnikoto: Boolean = false
+    private var isTrakt: Boolean = false
     private var mediaId: Int = 0
     private var anikotoEpisode: Int = 0
     private var repliesLoaded: Boolean = false
@@ -74,6 +77,7 @@ class CommentZoomDialog : DialogFragment() {
         downvotes = args.getInt("downvotes", 0)
         replyCount = args.getInt("replyCount", 0)
         isAnikoto = args.getBoolean("isAnikoto", false)
+        isTrakt = args.getBoolean("isTrakt", false)
         mediaId = args.getInt("mediaId", 0)
         anikotoEpisode = args.getInt("anikotoEpisode", 0)
         val username = args.getString("username") ?: ""
@@ -99,11 +103,19 @@ class CommentZoomDialog : DialogFragment() {
         binding.root.setOnClickListener { dismiss() }
 
         binding.zoomReply.setOnClickListener {
+            if (isTrakt) {
+                snackString("Replying is not available for Trakt comments")
+                return@setOnClickListener
+            }
             listener?.onReply(commentId, username)
             dismiss()
         }
 
         binding.zoomUpVote.setOnClickListener {
+            if (isTrakt) {
+                snackString("Voting is not available for Trakt comments")
+                return@setOnClickListener
+            }
             val newVoteType = if (userVoteType == 1) 0 else 1
             listener?.onVote(commentId, newVoteType, userVoteType)
             if (newVoteType != userVoteType) {
@@ -116,6 +128,10 @@ class CommentZoomDialog : DialogFragment() {
         }
 
         binding.zoomDownVote.setOnClickListener {
+            if (isTrakt) {
+                snackString("Voting is not available for Trakt comments")
+                return@setOnClickListener
+            }
             val newVoteType = if (userVoteType == -1) 0 else -1
             listener?.onVote(commentId, newVoteType, userVoteType)
             if (newVoteType != userVoteType) {
@@ -165,7 +181,9 @@ class CommentZoomDialog : DialogFragment() {
     private fun loadReplies() {
         lifecycleScope.launch {
             val replies = withContext(Dispatchers.IO) {
-                if (isAnikoto) {
+                if (isTrakt) {
+                    TraktCommentsAPI.getReplies(commentId)
+                } else if (isAnikoto) {
                     AnikotoAPI.getReplies(commentId, anikotoEpisode, mediaId)
                 } else {
                     CommentsAPI.getRepliesFromId(commentId, 1)?.comments ?: emptyList()

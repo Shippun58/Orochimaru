@@ -30,6 +30,7 @@ import ani.sanin.R
 import ani.sanin.bannerFallbackColor
 import ani.sanin.isDarkTheme
 import ani.sanin.connections.tmdb.Tmdb
+import ani.sanin.media.comments.CommentsFragment
 import ani.sanin.connections.tmdb.TmdbCast
 import ani.sanin.connections.tmdb.TmdbDetail
 import ani.sanin.connections.tmdb.TmdbExternalIds
@@ -98,6 +99,7 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
     private var argTitle: String? = null
     private val pluginMode get() = pluginUrl != null
     private var detail: TmdbDetail? = null
+    private var commentsFragment: CommentsFragment? = null
     private var selectedPill = TAB_INFO
     private var infoTimer: CountDownTimer? = null
     private var isFavourite = false
@@ -397,6 +399,7 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
                 snackString("Could not load details"); return@launch
             }
             detail = d
+            if (selectedPill == TAB_COMMENTS) ensureCommentsFragment()
             binding.mediaInfoProgressBar.visibility = View.GONE
             binding.mediaInfoContainer.visibility = View.VISIBLE
 
@@ -765,7 +768,7 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
         binding.mediaInfoAuthor.text = authorName
         binding.mediaInfoShare.setOnClickListener { shareMovie() }
         binding.mediaInfoFav.setOnClickListener { toggleFavourite(d) }
-        binding.mediaInfoComment.setOnClickListener { snackString("Comments not available") }
+        binding.mediaInfoComment.setOnClickListener { selectTab(TAB_COMMENTS) }
         FocusEffectUtil.applyFocusListener(
             binding.mediaInfoAddToList, binding.mediaInfoFav,
             binding.mediaInfoShare, binding.mediaInfoComment
@@ -1085,6 +1088,26 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
         if (!NavPillPolicy.pillAlwaysVisible) hideNavPills()
     }
 
+    private fun ensureCommentsFragment() {
+        val d = detail ?: return
+        if (commentsFragment?.isAdded == true) return
+        val fragment = CommentsFragment().apply {
+            arguments = Bundle().apply {
+                putBoolean("traktOnly", true)
+                putInt("mediaId", -1)
+                putString("mediaName", d.displayTitle)
+                putInt("tmdbId", d.id)
+                putString("tmdbType", mediaType)
+                putInt("tmdbYear", d.year.toIntOrNull() ?: -1)
+                putString("posterUrl", Tmdb.imageUrl(d.posterPath, 342))
+            }
+        }
+        commentsFragment = fragment
+        supportFragmentManager.beginTransaction()
+            .replace(R.id.tmdbCommentsHost, fragment, "tmdbComments")
+            .commitNowAllowingStateLoss()
+    }
+
     private fun selectTab(idx: Int) {
         selectedPill = idx
         tmdbNavPill?.select(idx, animate = true)
@@ -1110,6 +1133,7 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
             2 -> {
                 binding.root.visibility = View.GONE
                 shell.tmdbCommentsPlaceholder.visibility = View.VISIBLE
+                ensureCommentsFragment()
                 shell.tmdbCommentsPlaceholder.requestFocus()
                 hideWatch()
             }

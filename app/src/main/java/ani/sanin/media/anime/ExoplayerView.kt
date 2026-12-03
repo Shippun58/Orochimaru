@@ -234,6 +234,7 @@ import ani.sanin.connections.LogoApi
 import ani.sanin.connections.comments.AnikotoAPI
 import ani.sanin.connections.comments.Comment
 import ani.sanin.connections.comments.CommentsAPI
+import ani.sanin.connections.trakt.TraktCommentsAPI
 import ani.sanin.connections.subtitles.StremioSubtitles
 import ani.sanin.connections.subtitles.StremioSub
 import ani.sanin.connections.subtitles.OpenSubtitles
@@ -6038,7 +6039,10 @@ class ExoplayerView :
             try {
                 val epNumber = epKey.toIntOrNull()
                 val sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest")
+                val session = TmdbStreamResolver.sessionFor(media.id)
+                val isTmdbMode = session != null
                 val saninDeferred = async {
+                    if (isTmdbMode) return@async emptyList()
                     try {
                         withTimeoutOrNull(12_000L) {
                             withContext(Dispatchers.IO) {
@@ -6053,7 +6057,7 @@ class ExoplayerView :
                     }
                 }
                 val anikotoDeferred = async {
-                    if (epNumber == null || PrefManager.getVal<Int>(PrefName.AnikotoCommentsEnabled) != 1) {
+                    if (isTmdbMode || epNumber == null || PrefManager.getVal<Int>(PrefName.AnikotoCommentsEnabled) != 1) {
                         return@async emptyList()
                     }
                     val batch = mutableListOf<Comment>()
@@ -6079,7 +6083,32 @@ class ExoplayerView :
                     }
                     batch
                 }
-                val results = saninDeferred.await() + anikotoDeferred.await()
+                val traktDeferred = async {
+                    if (session == null) return@async emptyList()
+                    val isTv = session.mediaType.equals("tv", ignoreCase = true)
+                    val season = if (isTv) episodes[epKey]?.extra?.get("season")?.toIntOrNull() else null
+                    try {
+                        withTimeoutOrNull(12_000L) {
+                            withContext(Dispatchers.IO) {
+                                TraktCommentsAPI.loadComments(
+                                    tmdbId = session.mediaId,
+                                    mediaType = session.mediaType,
+                                    title = session.detail.displayTitle,
+                                    year = session.detail.year.toIntOrNull(),
+                                    season = season,
+                                    episode = if (isTv) epNumber else null,
+                                    sort = sort,
+                                )
+                            }
+                        } ?: emptyList()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.log(Log.ERROR, "Player: Trakt episode comments failed: ${e.message}")
+                        emptyList()
+                    }
+                }
+                val results = saninDeferred.await() + anikotoDeferred.await() + traktDeferred.await()
                 if (isFinishing || episodeCommentPanel.visibility != View.VISIBLE) return@launch
                 episodeCommentProgress.visibility = View.GONE
                 episodeCommentList.visibility = View.VISIBLE
@@ -6149,6 +6178,7 @@ class ExoplayerView :
             putInt("userVoteType", comment.userVoteType ?: 0)
             putInt("replyCount", comment.replyCount ?: 0)
             putBoolean("isAnikoto", comment.isAnikoto)
+            putBoolean("isTrakt", comment.isTrakt)
             putInt("mediaId", media.id)
             putInt("anikotoEpisode", comment.anikotoEpisode ?: 0)
         }

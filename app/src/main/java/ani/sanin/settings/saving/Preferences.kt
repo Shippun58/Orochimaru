@@ -59,6 +59,7 @@ enum class PrefName(val data: Pref) {
     TmdbApiKey(Pref(Location.General, String::class, "3075f2db53ed0690a350d3559ac9cd8c")),
 
     TraktClientId(Pref(Location.General, String::class, "7VKqwFd6wak-r_YMIhVQ-VqQTxkpbLZvRz5GfK9pMVE")),
+    TraktCommentsClientId(Pref(Location.General, String::class, "GLKbgEEhaPgX42RGuXSMItofiP7DhVt0ALfXYYbl6vQ")),
 
     FanartApiKey(Pref(Location.General, String::class, "101614385118c8e692166ad862413832")),
     TmdbSearchHistory(Pref(Location.General, List::class, listOf<String>())),

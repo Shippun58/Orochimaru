@@ -31,6 +31,7 @@ import ani.sanin.connections.mal.MAL
 import ani.sanin.connections.LogoApi
 import ani.sanin.connections.comments.AnikotoAPI
 import ani.sanin.connections.comments.CommentsAPI
+import ani.sanin.connections.trakt.TraktCommentsAPI
 import ani.sanin.databinding.DialogEdittextBinding
 import ani.sanin.media.MediaListDialogFragment
 import ani.sanin.databinding.FragmentCommentsBinding
@@ -57,7 +58,13 @@ import java.util.TimeZone
 @SuppressLint("ClickableViewAccessibility")
 class CommentsFragment : Fragment() {
     lateinit var binding: FragmentCommentsBinding
-    lateinit var activity: MediaDetailsActivity
+    lateinit var activity: androidx.fragment.app.FragmentActivity
+    private var traktOnly = false
+    private var traktTmdbId: Int? = null
+    private var traktMediaType = "movie"
+    private var traktYear: Int? = null
+    private var traktSeason: Int? = null
+    private var traktEpisode: Int? = null
     private var interactionState = InteractionState.NONE
     private var commentWithInteraction: Comment? = null
     private var tag: Int? = null
@@ -98,17 +105,36 @@ class CommentsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        activity = requireActivity() as MediaDetailsActivity
+        activity = requireActivity()
 
         val mediaId = arguments?.getInt("mediaId") ?: -1
         mediaName = arguments?.getString("mediaName") ?: "unknown"
-        if (mediaId == -1) {
+        traktOnly = arguments?.getBoolean("traktOnly", false) == true
+        if (mediaId == -1 && !traktOnly) {
             snackString("Invalid Media ID")
             return
         }
         this.mediaId = mediaId
         markwon = buildMarkwon(activity, fragment = this)
         setupCommentsView()
+
+        if (traktOnly) {
+            traktTmdbId = arguments?.getInt("tmdbId", -1)?.takeIf { it > 0 }
+            traktMediaType = arguments?.getString("tmdbType") ?: "movie"
+            traktYear = arguments?.getInt("tmdbYear", -1)?.takeIf { it > 0 }
+            traktSeason = arguments?.getInt("tmdbSeason", -1)?.takeIf { it > 0 }
+            traktEpisode = arguments?.getInt("tmdbEpisode", -1)?.takeIf { it > 0 }
+            binding.commentsTitle.text = mediaName
+            binding.commentsTitle.visibility = View.VISIBLE
+            binding.commentsLogo.visibility = View.GONE
+            binding.commentsListEditor.visibility = View.GONE
+            binding.commentMessageContainer.visibility = View.GONE
+            binding.commentCurrentProgress.visibility = View.GONE
+            binding.commentClearFilter.visibility = View.GONE
+            arguments?.getString("posterUrl")?.let { binding.commentsPoster.loadImage(it) }
+            lifecycleScope.launch { loadAndDisplayComments() }
+            return
+        }
 
         binding.commentUserAvatar.loadImage(Anilist.avatar)
         val markwonEditor = io.noties.markwon.editor.MarkwonEditor.create(markwon)
@@ -358,8 +384,10 @@ class CommentsFragment : Fragment() {
                 }
                 android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
                     if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-                        (activity as MediaDetailsActivity).showNavPills()
-                        (activity as MediaDetailsActivity).focusNavPillForSelectedTab()
+                        (activity as? MediaDetailsActivity)?.let {
+                            it.showNavPills()
+                            it.focusNavPillForSelectedTab()
+                        }
                     }
                     true
                 }
@@ -646,6 +674,23 @@ class CommentsFragment : Fragment() {
         binding.commentsList.visibility = View.GONE
         binding.commentsOfflineText.visibility = View.GONE
         displayedComments.clear()
+        if (traktOnly) {
+            val comments = withContext(Dispatchers.IO) {
+                TraktCommentsAPI.loadComments(
+                    tmdbId = traktTmdbId,
+                    mediaType = traktMediaType,
+                    title = mediaName,
+                    year = traktYear,
+                    season = traktSeason,
+                    episode = traktEpisode,
+                    sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest"),
+                )
+            }
+            displayedComments.addAll(comments)
+            sortComments(displayedComments)
+            renderComments()
+            return
+        }
         anikotoCommentPool.clear()
         saninComments.clear()
         anikotoLoadDone = false
@@ -817,6 +862,10 @@ class CommentsFragment : Fragment() {
     }
 
     fun voteComment(comment: Comment, voteType: Int, position: Int) {
+        if (comment.isTrakt) {
+            snackString("Voting is not available for Trakt comments")
+            return
+        }
         if (comment.isAnikoto) {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
@@ -850,6 +899,10 @@ class CommentsFragment : Fragment() {
     }
 
     fun startReply(comment: Comment) {
+        if (comment.isTrakt) {
+            snackString("Replying is not available for Trakt comments")
+            return
+        }
         commentWithInteraction = comment
         binding.commentReplyToContainer.visibility = View.VISIBLE
         binding.commentReplyTo.text = "Replying to ${comment.username}"
@@ -877,7 +930,9 @@ class CommentsFragment : Fragment() {
     }
 
     suspend fun fetchReplies(comment: Comment): List<Comment> = withContext(Dispatchers.IO) {
-        if (comment.isAnikoto) {
+        if (comment.isTrakt) {
+            TraktCommentsAPI.getReplies(comment.commentId)
+        } else if (comment.isAnikoto) {
             AnikotoAPI.getReplies(
                 comment.commentId,
                 comment.anikotoEpisode ?: 0,
@@ -889,6 +944,10 @@ class CommentsFragment : Fragment() {
     }
 
     fun startEdit(comment: Comment) {
+        if (comment.isTrakt) {
+            snackString("Editing is not available for Trakt comments")
+            return
+        }
         commentWithInteraction = comment
         interactionState = InteractionState.EDIT
         binding.commentReplyToContainer.visibility = View.GONE
@@ -898,6 +957,10 @@ class CommentsFragment : Fragment() {
     }
 
     fun reportComment(comment: Comment) {
+        if (comment.isTrakt) {
+            snackString("Reporting is not available for Trakt comments")
+            return
+        }
         if (comment.isAnikoto) {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
@@ -930,6 +993,7 @@ class CommentsFragment : Fragment() {
             putInt("userVoteType", comment.userVoteType ?: 0)
             putInt("replyCount", comment.replyCount ?: 0)
             putBoolean("isAnikoto", comment.isAnikoto)
+            putBoolean("isTrakt", comment.isTrakt)
             putInt("mediaId", mediaId)
             putInt("anikotoEpisode", comment.anikotoEpisode ?: 0)
         }
