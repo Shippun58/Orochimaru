@@ -2,6 +2,7 @@ package ani.sanin.media.comments
 
 import android.os.Handler
 import android.os.Looper
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import ani.sanin.App
@@ -23,6 +24,8 @@ object AnikotoWebViewActions {
     private var webView: WebView? = null
     private var ready = false
     private val waiters = mutableListOf<(WebView) -> Unit>()
+    private var nextRequestId = 1
+    private val pending = mutableMapOf<Int, (String) -> Unit>()
 
     private suspend fun session(): WebView = withTimeout(20_000) {
         suspendCancellableCoroutine { cont ->
@@ -39,6 +42,7 @@ object AnikotoWebViewActions {
                     view.settings.domStorageEnabled = true
                     view.settings.databaseEnabled = true
                     view.settings.userAgentString = AnikotoAPI.USER_AGENT
+                    view.addJavascriptInterface(ActionBridge(), "AnikotoActionBridge")
                     view.webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
@@ -56,16 +60,29 @@ object AnikotoWebViewActions {
         }
     }
 
+    private inner class ActionBridge {
+        @JavascriptInterface
+        fun onResult(id: Int, raw: String?) {
+            handler.post {
+                pending.remove(id)?.invoke(raw.orEmpty())
+            }
+        }
+    }
+
     suspend fun post(path: String, fields: Map<String, String>): Boolean {
         val view = runCatching { session() }.getOrNull() ?: return false
-        val payload = Json.encodeToString(fields)
-        val token = AnikotoAuth.csrf()
+        val requestId = nextRequestId++
+        val allFields = fields.toMutableMap()
+        if (allFields["_csrfToken"].isNullOrBlank()) {
+            allFields["_csrfToken"] = AnikotoAuth.csrf()
+        }
+        val payload = Json.encodeToString(allFields)
         val js = """
-            (async function(){
-                const data = $payload;
-                if (!data._csrfToken && '$token') data._csrfToken = '$token';
-                const params = new URLSearchParams(data);
-                const response = await fetch('$path', {
+            (function(){
+                var id = $requestId;
+                var data = $payload;
+                var params = new URLSearchParams(data);
+                fetch('$path', {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
@@ -73,25 +90,36 @@ object AnikotoWebViewActions {
                         'X-Requested-With': 'XMLHttpRequest'
                     },
                     body: params.toString()
+                }).then(function(response){
+                    return response.text().then(function(text){
+                        window.AnikotoActionBridge.onResult(id, JSON.stringify({
+                            code: response.status,
+                            text: text
+                        }));
+                    });
+                }).catch(function(error){
+                    window.AnikotoActionBridge.onResult(id, JSON.stringify({
+                        code: 0,
+                        text: String(error)
+                    }));
                 });
-                const text = await response.text();
-                return JSON.stringify({code: response.status, text: text});
             })()
         """.trimIndent()
         val raw = runCatching {
             withTimeout(20_000) {
                 suspendCancellableCoroutine<String?> { cont ->
-                    handler.post {
-                        view.evaluateJavascript(js) { value -> cont.resume(value) }
-                    }
+                    pending[requestId] = { value -> cont.resume(value) }
+                    handler.post { view.evaluateJavascript(js, null) }
                 }
             }
-        }.getOrNull() ?: return false
-        val parsed = runCatching {
-            val inner = Json.parseToJsonElement(raw).jsonPrimitive.content
-            Json.parseToJsonElement(inner).jsonObject
         }.getOrNull() ?: run {
-            Logger.log("ANIKOTO_AUTH: action parse failed $raw")
+            pending.remove(requestId)
+            return false
+        }
+        val parsed = runCatching {
+            Json.parseToJsonElement(raw).jsonObject
+        }.getOrNull() ?: run {
+            Logger.log("ANIKOTO_AUTH: action parse failed ${raw.take(200)}")
             return false
         }
         val code = parsed["code"]?.jsonPrimitive?.content.orEmpty()
@@ -99,8 +127,12 @@ object AnikotoWebViewActions {
         val statusNode = runCatching {
             Json.parseToJsonElement(text).jsonObject["status"]?.jsonPrimitive
         }.getOrNull()
-        val status = statusNode?.booleanOrNull == true || statusNode?.intOrNull == 1
-        Logger.log("ANIKOTO_AUTH: action $path code=$code status=$status text=${text.take(160)}")
+        val statusValue = statusNode?.content.orEmpty()
+        val status = statusNode?.booleanOrNull == true ||
+            statusNode?.intOrNull?.let { it != 0 } == true ||
+            statusValue.equals("200", ignoreCase = true) ||
+            statusValue.equals("true", ignoreCase = true)
+        Logger.log("ANIKOTO_AUTH: action $path code=$code status=$status text=${text.take(200)}")
         return status
     }
 }

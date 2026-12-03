@@ -35,7 +35,16 @@ object AnikotoAuth {
 
     fun cookieString(): String = PrefManager.getVal<String>(PrefName.AnikotoCookies).trim()
 
-    fun csrf(): String = PrefManager.getVal<String>(PrefName.AnikotoCsrf).trim()
+    fun csrf(): String =
+        PrefManager.getVal<String>(PrefName.AnikotoCsrf).trim()
+            .ifBlank { csrfFromCookie(cookieString()) }
+
+    fun csrfFromCookie(raw: String): String = raw.split(';')
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("csrfToken=", ignoreCase = true) }
+        ?.substringAfter('=')
+        ?.trim()
+        .orEmpty()
 
     fun saveCsrf(token: String) {
         val clean = token.trim().trim('"')
@@ -149,7 +158,8 @@ object AnikotoAuth {
             return@withContext false
         }
         saveUserId(check.userId!!)
-        if (check.csrf.isNotBlank()) saveCsrf(check.csrf) else saveCsrf("")
+        val token = check.csrf.ifBlank { csrfFromCookie(cookieString()) }
+        if (token.isNotBlank()) saveCsrf(token) else saveCsrf("")
         true
     }
 
