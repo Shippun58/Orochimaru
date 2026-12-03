@@ -58,7 +58,7 @@ import java.util.TimeZone
 @SuppressLint("ClickableViewAccessibility")
 class CommentsFragment : Fragment() {
     lateinit var binding: FragmentCommentsBinding
-    lateinit var activity: androidx.fragment.app.FragmentActivity
+    lateinit var hostActivity: androidx.fragment.app.FragmentActivity
     private var traktOnly = false
     private var traktTmdbId: Int? = null
     private var traktMediaType = "movie"
@@ -105,7 +105,7 @@ class CommentsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        activity = requireActivity()
+        hostActivity = requireActivity()
 
         val mediaId = arguments?.getInt("mediaId") ?: -1
         mediaName = arguments?.getString("mediaName") ?: "unknown"
@@ -115,7 +115,7 @@ class CommentsFragment : Fragment() {
             return
         }
         this.mediaId = mediaId
-        markwon = buildMarkwon(activity, fragment = this)
+        markwon = buildMarkwon(hostActivity, fragment = this)
         setupCommentsView()
 
         if (traktOnly) {
@@ -142,7 +142,7 @@ class CommentsFragment : Fragment() {
             io.noties.markwon.editor.MarkwonEditorTextWatcher.withProcess(markwonEditor)
         )
 
-        val isOfflineOrLocal = !ani.sanin.isOnline(activity)
+        val isOfflineOrLocal = !ani.sanin.isOnline(hostActivity)
 
         val model: MediaDetailsViewModel by activityViewModels()
         model.getMedia().observe(viewLifecycleOwner) { newMedia ->
@@ -256,13 +256,13 @@ class CommentsFragment : Fragment() {
             maxHeight = (56 * density).toInt()
         }
 
-        portraitSourceChip = Chip(activity).apply {
+        portraitSourceChip = Chip(hostActivity).apply {
             text = CommentSourceFilter.label()
             isCheckable = false
             isClickable = true
             isFocusable = true
             chipIcon = androidx.core.content.ContextCompat.getDrawable(
-                activity,
+                hostActivity,
                 R.drawable.ic_round_filter_list_24,
             )
             chipIconSize = 16f * density
@@ -284,7 +284,7 @@ class CommentsFragment : Fragment() {
         binding.commentsList.clipToPadding = false
         binding.commentsList.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
 
-        val lm = LinearLayoutManager(activity)
+        val lm = LinearLayoutManager(hostActivity)
         binding.commentsList.layoutManager = lm
         binding.commentsList.adapter = portraitAdapter
         binding.commentsList.itemAnimator = null
@@ -334,7 +334,7 @@ class CommentsFragment : Fragment() {
 
     private fun setupCarousel() {
         carouselAdapter = CommentsCarouselAdapter(this, markwon)
-        val lm = CommentsCarouselLayoutManager(activity)
+        val lm = CommentsCarouselLayoutManager(hostActivity)
         binding.commentsList.layoutManager = lm
         binding.commentsList.adapter = carouselAdapter
         binding.commentsList.itemAnimator = null
@@ -384,7 +384,7 @@ class CommentsFragment : Fragment() {
                 }
                 android.view.KeyEvent.KEYCODE_DPAD_LEFT -> {
                     if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
-                        (activity as? MediaDetailsActivity)?.let {
+                        (hostActivity as? MediaDetailsActivity)?.let {
                             it.showNavPills()
                             it.focusNavPillForSelectedTab()
                         }
@@ -445,7 +445,7 @@ class CommentsFragment : Fragment() {
 
         binding.commentLabel.setOnClickListener {
             val previousTag = tag
-            activity.customAlertDialog().apply {
+            hostActivity.customAlertDialog().apply {
                 val customView = DialogEdittextBinding.inflate(layoutInflater)
                 setTitle("Enter a chapter/episode number tag")
                 setCustomView(customView.root)
@@ -475,7 +475,7 @@ class CommentsFragment : Fragment() {
         binding.commentSort.setOnClickListener { showSortMenu(it) }
 
         binding.openRules.setOnClickListener {
-            activity.customAlertDialog().apply {
+            hostActivity.customAlertDialog().apply {
                 setTitle("Commenting Rules")
                 setMessage(
                     "BREAK ANY RULE = YOU'RE GONE\n\n" +
@@ -526,7 +526,7 @@ class CommentsFragment : Fragment() {
 
             val items = Array(maxEp) { i -> "Ep ${i + 1}" }
             val currentSelection = if (filterTag != null) filterTag!! - 1 else progress - 1
-            activity.customAlertDialog().apply {
+            hostActivity.customAlertDialog().apply {
                 setTitle("Filter by Episode")
                 singleChoiceItems(items, currentSelection) { selected ->
                     filterTag = selected + 1
@@ -603,14 +603,14 @@ class CommentsFragment : Fragment() {
 
     private fun showSourceFilterMenu(view: View) {
         val density = resources.displayMetrics.density
-        val container = LinearLayout(activity).apply {
+        val container = LinearLayout(hostActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((16 * density).toInt(), (4 * density).toInt(), (16 * density).toInt(), 0)
         }
         var suppress = false
         val checked = mutableMapOf<String, Boolean>()
         CommentSourceFilter.available.forEach { (key, label) ->
-            val box = android.widget.CheckBox(activity).apply {
+            val box = android.widget.CheckBox(hostActivity).apply {
                 text = label
                 isChecked = key in CommentSourceFilter.enabled()
                 textSize = 14f
@@ -629,7 +629,7 @@ class CommentsFragment : Fragment() {
             checked[key] = box.isChecked
             container.addView(box)
         }
-        activity.customAlertDialog().apply {
+        hostActivity.customAlertDialog().apply {
             setTitle("Comment sources")
             setCustomView(container)
             setPosButton("Apply") {
@@ -912,7 +912,7 @@ class CommentsFragment : Fragment() {
     }
 
     fun showCommentMenu(comment: Comment, position: Int) {
-        activity.customAlertDialog().apply {
+        hostActivity.customAlertDialog().apply {
             setTitle(comment.username)
             singleChoiceItems(arrayOf("View Full", "Copy Text", "Report")) { which ->
                 when (which) {
@@ -1022,7 +1022,7 @@ class CommentsFragment : Fragment() {
         commentWithInteraction = null
         binding.commentReplyToContainer.visibility = View.GONE
         binding.commentInput.setText("")
-        val imm = activity.getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        val imm = hostActivity.getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(binding.commentInput.windowToken, 0)
         return when (oldState) {
             InteractionState.EDIT -> InteractionState.EDIT
@@ -1135,7 +1135,7 @@ class CommentsFragment : Fragment() {
     }
 
     private fun showCommentRulesDialog() {
-        activity.customAlertDialog().apply {
+        hostActivity.customAlertDialog().apply {
             setTitle("Welcome to Comments")
             setMessage("By commenting, you agree to follow the community rules. Be respectful, no spam, no NSFW.")
             setPosButton("Got it") {
