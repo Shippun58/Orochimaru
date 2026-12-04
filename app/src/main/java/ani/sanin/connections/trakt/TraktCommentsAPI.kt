@@ -59,6 +59,11 @@ object TraktCommentsAPI {
         items.map { it.toComment(parentId = commentId) }
     }
 
+    suspend fun getReactionSummary(commentId: Int): TraktReactionSummary? =
+        withContext(Dispatchers.IO) {
+            getObject<TraktReactionSummary>("/comments/$commentId/reactions/summary")
+        }
+
     private suspend fun resolveId(tmdbId: Int?, type: String, title: String?, year: Int?): Int? {
         val key = "$type|$tmdbId|${title.orEmpty()}|$year"
         idCache[key]?.let { return it }
@@ -79,7 +84,7 @@ object TraktCommentsAPI {
     private fun encode(value: String): String =
         java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-    private suspend inline fun <reified T> getList(path: String): List<T>? {
+    private suspend inline fun <reified T> getObject(path: String): T? {
         val key: String = PrefManager.getVal(PrefName.TraktCommentsClientId)
         if (key.isBlank()) return null
         return try {
@@ -96,13 +101,16 @@ object TraktCommentsAPI {
                     return null
                 }
                 val body = response.body?.string() ?: return null
-                traktJson.decodeFromString<List<T>>(body)
+                traktJson.decodeFromString<T>(body)
             }
         } catch (e: Exception) {
             Logger.log("Trakt comments failed for $path: ${e.message}")
             null
         }
     }
+
+    private suspend inline fun <reified T> getList(path: String): List<T>? =
+        getObject<List<T>>(path)
 
     private fun TraktCommentItem.toComment(parentId: Int?, tag: Int? = null): Comment {
         val user = user
@@ -140,6 +148,13 @@ data class TraktCommentItem(
     val likes: Int? = null,
     val replies: Int? = null,
     val user: TraktCommentUser? = null,
+)
+
+@Serializable
+data class TraktReactionSummary(
+    @SerialName("reaction_count") val reactionCount: Int = 0,
+    @SerialName("user_count") val userCount: Int = 0,
+    val distribution: Map<String, Int> = emptyMap(),
 )
 
 @Serializable
