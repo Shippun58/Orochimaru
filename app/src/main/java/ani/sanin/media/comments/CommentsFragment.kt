@@ -142,8 +142,8 @@ class CommentsFragment : Fragment() {
             } else {
                 binding.commentsLogo.visibility = View.VISIBLE
                 binding.commentsLogo.loadImage(logoUrl)
-                binding.commentsLogoart?.visibility = View.VISIBLE
-                binding.commentsLogoart?.loadImage(logoUrl)
+                binding.commentsLogoart?.setImageDrawable(null)
+                binding.commentsLogoart?.visibility = View.GONE
             }
             userProgress = arguments?.getInt("userProgress", 0)?.takeIf { it > 0 }
             totalEpisodesOrChapters = traktTotalEpisodes

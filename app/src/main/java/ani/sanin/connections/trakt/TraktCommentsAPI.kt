@@ -51,7 +51,7 @@ object TraktCommentsAPI {
         val query = "?page=$page&limit=$PAGE_SIZE&sort=$sortKey"
         val items = getList<TraktCommentItem>("$path$query") ?: emptyList()
         Logger.log("Trakt comments: $path -> ${items.size} comments")
-        items.map { it.toComment(parentId = null) }
+        items.map { it.toComment(parentId = null, tag = episode) }
     }
 
     suspend fun getReplies(commentId: Int): List<Comment> = withContext(Dispatchers.IO) {
@@ -104,7 +104,7 @@ object TraktCommentsAPI {
         }
     }
 
-    private fun TraktCommentItem.toComment(parentId: Int?): Comment {
+    private fun TraktCommentItem.toComment(parentId: Int?, tag: Int? = null): Comment {
         val user = user
         val content = comment.orEmpty().let {
             if (spoiler == true) "||$it||" else it
@@ -117,7 +117,7 @@ object TraktCommentsAPI {
             content = content,
             timestamp = createdAt.orEmpty(),
             deleted = false,
-            tag = null,
+            tag = tag,
             upvotes = likes ?: 0,
             downvotes = 0,
             userVoteType = null,

@@ -183,7 +183,7 @@ class CommentsPortraitAdapter(
         }
         b.pcTag.isVisible = comment.tag != null
         if (comment.tag != null) {
-            b.pcTag.text = comment.tag.toString()
+            b.pcTag.text = if (comment.isTrakt) "ep ${comment.tag}" else comment.tag.toString()
         }
 
         val score = comment.upvotes - comment.downvotes
