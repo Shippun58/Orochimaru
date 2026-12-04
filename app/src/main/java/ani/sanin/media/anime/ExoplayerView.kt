@@ -6186,7 +6186,7 @@ class ExoplayerView :
                 } ?: emptyList()
                 if (more.isNotEmpty()) {
                     traktCommentPage = nextPage
-                    val current = episodeCommentAdapter?.currentList.orEmpty()
+                    val current = episodeCommentAdapter?.currentItems().orEmpty()
                     episodeCommentAdapter?.submitList(current + more)
                 }
                 traktCommentHasMore = more.size >= TraktCommentsAPI.PAGE_SIZE
@@ -7081,6 +7081,8 @@ private class EpisodeCommentPillAdapter(
         items.addAll(list)
         notifyDataSetChanged()
     }
+
+    fun currentItems(): List<Comment> = items.toList()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EpisodeCommentPillViewHolder {
         val view = LayoutInflater.from(parent.context)
