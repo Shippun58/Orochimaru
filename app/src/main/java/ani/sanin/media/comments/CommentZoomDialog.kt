@@ -85,7 +85,7 @@ class CommentZoomDialog : DialogFragment() {
 
         binding.zoomUserName.text = username
         binding.zoomUserTime.text = formatTimestamp(timestamp)
-        markwon.setMarkdown(binding.zoomCommentText, stripGifMarkdown(args.getString("content") ?: ""))
+        markwon.setMarkdown(binding.zoomCommentText, markdownWithGif(args.getString("content") ?: ""))
         binding.zoomVotes.text = "${upvotes - downvotes} votes"
         updateVoteCount()
         updateVoteIcons()
@@ -208,7 +208,7 @@ class CommentZoomDialog : DialogFragment() {
         row.findViewById<android.widget.TextView>(R.id.replyUserTime).text = formatTimestamp(reply.timestamp)
         markwon.setMarkdown(
             row.findViewById(R.id.replyContent),
-            stripGifMarkdown(reply.content)
+            markdownWithGif(reply.content)
         )
         val avatar = row.findViewById<com.google.android.material.imageview.ShapeableImageView>(R.id.replyAvatar)
         if (reply.profilePictureUrl != null) {
@@ -274,6 +274,12 @@ class CommentZoomDialog : DialogFragment() {
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
         dismissCallback?.invoke()
+    }
+
+    private fun markdownWithGif(content: String): String {
+        val parsed = parseGifCommentContent(content)
+        val gifUrl = parsed.gifUrl ?: return parsed.text
+        return "${parsed.text}\n\n![gif]($gifUrl)"
     }
 
     private fun formatTimestamp(timestamp: String): String {

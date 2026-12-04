@@ -63,9 +63,13 @@
                         android:id="@+id/zoomUserTime"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:alpha="0.6"
-                        android:fontFamily="@font/poppins_semi_bold"
-                        android:textSize="12sp" />
+                    android:alpha="0.6"
+                    android:drawablePadding="4dp"
+                    android:fontFamily="@font/poppins_semi_bold"
+                    android:textSize="12sp"
+                    app:drawableStartCompat="@drawable/ic_label_24"
+                    app:drawableTint="?attr/colorPrimary" />
+
                 </LinearLayout>
 
                 <ImageView

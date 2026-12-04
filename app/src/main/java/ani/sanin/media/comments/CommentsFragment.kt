@@ -1067,6 +1067,7 @@ class CommentsFragment : Fragment() {
             putString("username", comment.username)
             putString("avatarUrl", comment.profilePictureUrl)
             putString("timestamp", comment.timestamp)
+            putString("tag", if (comment.isTrakt && comment.tag != null) "ep ${comment.tag}" else null)
             putInt("upvotes", comment.upvotes)
             putInt("downvotes", comment.downvotes)
             putInt("userVoteType", comment.userVoteType ?: 0)
