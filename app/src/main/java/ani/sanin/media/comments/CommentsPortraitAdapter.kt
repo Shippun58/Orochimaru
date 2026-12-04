@@ -226,7 +226,7 @@ class CommentsPortraitAdapter(
         longPressRunnables.remove(b.root)?.let { handler.removeCallbacks(it) }
         b.root.animate().cancel()
         b.root.alpha = 1f
-        if (comment.isTrakt || PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
+        if (PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
             b.root.setOnLongClickListener(null)
             b.root.setOnTouchListener(null)
             b.root.setOnClickListener { fragment.openCommentDetail(comment) }
