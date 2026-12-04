@@ -114,9 +114,11 @@ object TraktCommentsAPI {
 
     private fun TraktCommentItem.toComment(parentId: Int?, tag: Int? = null): Comment {
         val user = user
-        val content = comment.orEmpty().let {
+        val text = comment.orEmpty().let {
             if (spoiler == true) "||$it||" else it
         }
+        val gifMarkdown = gif?.url?.let { "\n\n![gif]($it)" }.orEmpty()
+        val content = text + gifMarkdown
         return Comment(
             commentId = id ?: 0,
             userId = user?.ids?.slug ?: user?.username.orEmpty(),
@@ -147,7 +149,14 @@ data class TraktCommentItem(
     @SerialName("created_at") val createdAt: String? = null,
     val likes: Int? = null,
     val replies: Int? = null,
+    val gif: TraktGif? = null,
     val user: TraktCommentUser? = null,
+)
+
+@Serializable
+data class TraktGif(
+    val url: String? = null,
+    val slug: String? = null,
 )
 
 @Serializable
