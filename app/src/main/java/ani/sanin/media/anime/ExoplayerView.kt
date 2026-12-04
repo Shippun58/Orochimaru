@@ -371,7 +371,7 @@ class ExoplayerView :
             val url = current.file.url
             if (!TogetherStream.isValidShareUrl(url)) return null
             return TogetherStream(
-                mediaTitle = media.userPreferredName.ifBlank { media.name },
+                mediaTitle = media.userPreferredName.orEmpty().ifBlank { media.name },
                 episodeLabel = media.anime?.selectedEpisode.orEmpty(),
                 videoUrl = url,
                 headers = TogetherStream.safeHeaders(current.file.headers),
