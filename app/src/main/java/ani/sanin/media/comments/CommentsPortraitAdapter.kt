@@ -182,9 +182,12 @@ class CommentsPortraitAdapter(
         if (comment.anikotoEpisode != null) {
             b.pcEpisodeTag.text = "ep ${comment.anikotoEpisode}"
         }
-        b.pcTag.isVisible = comment.tag != null
-        if (comment.tag != null) {
-            b.pcTag.text = if (comment.isTrakt) "ep ${comment.tag}" else comment.tag.toString()
+        val traktTag = comment.traktTagLabel
+        b.pcTag.isVisible = traktTag != null || (!comment.isTrakt && comment.tag != null)
+        if (traktTag != null) {
+            b.pcTag.text = traktTag
+        } else if (!comment.isTrakt && comment.tag != null) {
+            b.pcTag.text = comment.tag.toString()
         }
 
         val score = comment.upvotes - comment.downvotes
@@ -223,7 +226,7 @@ class CommentsPortraitAdapter(
         longPressRunnables.remove(b.root)?.let { handler.removeCallbacks(it) }
         b.root.animate().cancel()
         b.root.alpha = 1f
-        if (PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
+        if (comment.isTrakt || PrefManager.getVal<Boolean>(PrefName.PortraitCommentZoom)) {
             b.root.setOnLongClickListener(null)
             b.root.setOnTouchListener(null)
             b.root.setOnClickListener { fragment.openCommentDetail(comment) }

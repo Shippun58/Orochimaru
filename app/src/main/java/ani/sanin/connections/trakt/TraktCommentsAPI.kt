@@ -72,7 +72,14 @@ object TraktCommentsAPI {
         val query = "?page=$page&limit=$PAGE_SIZE&sort=$sortKey"
         val items = getList<TraktCommentItem>("$path$query") ?: emptyList()
         Logger.log("Trakt comments: $path -> ${items.size} comments")
-        val mapped = items.map { it.toComment(parentId = null, tag = episode) }
+        val tagLabel = when {
+            season != null && episode != null -> "S${season}E${episode}"
+            season != null -> "S${season}"
+            else -> null
+        }
+        val mapped = items.map {
+            it.toComment(parentId = null, tag = episode, tagLabel = tagLabel)
+        }
         if (!includeReactions) return@withContext mapped
         val semaphore = Semaphore(4)
         coroutineScope {
@@ -150,7 +157,11 @@ object TraktCommentsAPI {
     private suspend inline fun <reified T> getList(path: String): List<T>? =
         getObject<List<T>>(path)
 
-    private fun TraktCommentItem.toComment(parentId: Int?, tag: Int? = null): Comment {
+    private fun TraktCommentItem.toComment(
+        parentId: Int?,
+        tag: Int? = null,
+        tagLabel: String? = null,
+    ): Comment {
         val user = user
         val text = comment.orEmpty().let {
             if (spoiler == true) "||$it||" else it
@@ -174,6 +185,7 @@ object TraktCommentsAPI {
             replyCount = replies ?: 0,
             totalVotes = likes ?: 0,
             isTrakt = true,
+            traktTagLabel = tagLabel,
         )
     }
 }

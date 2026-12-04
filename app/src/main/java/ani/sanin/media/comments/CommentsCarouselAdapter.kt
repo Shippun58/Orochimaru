@@ -160,10 +160,10 @@ class CommentsCarouselAdapter(
             }
         }
 
-        val traktTag = if (comment.isTrakt) comment.tag else null
-        if (comment.anikotoEpisode != null || traktTag != null) {
+        val traktLabel = if (comment.isTrakt) comment.traktTagLabel else null
+        if (comment.anikotoEpisode != null || traktLabel != null) {
             b.carouselEpisodeTag.visibility = View.VISIBLE
-            b.carouselEpisodeTag.text = "ep ${comment.anikotoEpisode ?: traktTag}"
+            b.carouselEpisodeTag.text = comment.anikotoEpisode?.let { "ep $it" } ?: traktLabel
             b.carouselEpisodeTag.alpha = if (isFocused) 1f else 0.7f
         } else {
             b.carouselEpisodeTag.visibility = View.GONE

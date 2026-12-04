@@ -564,6 +564,8 @@ data class Comment(
     val isTrakt: Boolean = false,
     @Transient
     val traktReactions: Map<String, Int> = emptyMap(),
+    @Transient
+    val traktTagLabel: String? = null,
 )
 
 @Serializable
