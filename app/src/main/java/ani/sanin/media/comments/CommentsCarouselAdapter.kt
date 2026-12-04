@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
 import ani.sanin.connections.comments.Comment
+import ani.sanin.connections.trakt.TraktCommentsAPI
 import ani.sanin.databinding.ItemCommentCarouselBinding
 import ani.sanin.loadImage
 import com.google.android.material.card.MaterialCardView
@@ -177,6 +178,9 @@ class CommentsCarouselAdapter(
         } else {
             b.carouselShowReplies.visibility = View.GONE
         }
+        val reactions = TraktCommentsAPI.formatReactions(comment.traktReactions)
+        b.carouselReactions.visibility = if (reactions.isBlank()) View.GONE else View.VISIBLE
+        b.carouselReactions.text = reactions
 
         val showActions = isFocused
         b.carouselActionRow.visibility = if (showActions) View.VISIBLE else View.INVISIBLE

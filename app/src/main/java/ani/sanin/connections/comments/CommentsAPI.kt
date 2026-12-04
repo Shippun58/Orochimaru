@@ -562,6 +562,8 @@ data class Comment(
     val anikotoEpisode: Int? = null,
     @Transient
     val isTrakt: Boolean = false,
+    @Transient
+    val traktReactions: Map<String, Int> = emptyMap(),
 )
 
 @Serializable

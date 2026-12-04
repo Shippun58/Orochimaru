@@ -103,12 +103,9 @@ class CommentZoomDialog : DialogFragment() {
                     TraktCommentsAPI.getReactionSummary(commentId)
                 }
                 if (!isAdded || _binding == null) return@launch
-                val parts = summary?.distribution
-                    ?.filter { it.value > 0 }
-                    ?.map { "${it.key.replaceFirstChar { c -> c.uppercase() }} ${it.value}" }
-                    .orEmpty()
-                binding.zoomReactions.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
-                binding.zoomReactions.text = parts.joinToString(" · ")
+                val reactions = TraktCommentsAPI.formatReactions(summary?.distribution.orEmpty())
+                binding.zoomReactions.visibility = if (reactions.isBlank()) View.GONE else View.VISIBLE
+                binding.zoomReactions.text = reactions
             }
         }
         args.getString("avatarUrl")?.let { binding.zoomUserAvatar.loadImage(it) }

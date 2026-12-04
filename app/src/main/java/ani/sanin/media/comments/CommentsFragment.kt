@@ -773,6 +773,7 @@ class CommentsFragment : Fragment() {
             episode = filterTag ?: traktEpisode,
             page = page,
             sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest"),
+            includeReactions = true,
         )
     }
 

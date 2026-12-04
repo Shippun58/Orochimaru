@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.comments.Comment
+import ani.sanin.connections.trakt.TraktCommentsAPI
 import ani.sanin.databinding.ItemCommentPortraitBinding
 import ani.sanin.getThemeColor
 import ani.sanin.loadImage
@@ -205,6 +206,9 @@ class CommentsPortraitAdapter(
             }
             b.pcReplies.setOnClickListener { toggleReplies(comment) }
         }
+        val reactions = TraktCommentsAPI.formatReactions(comment.traktReactions)
+        b.pcReactions.isVisible = reactions.isNotBlank()
+        b.pcReactions.text = reactions
 
         b.pcEdit.isVisible = comment.userId == Anilist.userid?.toString()
         b.pcReply.setOnClickListener { fragment.startReply(comment) }

@@ -6,7 +6,11 @@ import ani.sanin.settings.saving.PrefName
 import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.Request
@@ -20,6 +24,22 @@ object TraktCommentsAPI {
 
     private val client get() = Injekt.get<NetworkHelper>().client
     private val idCache = ConcurrentHashMap<String, Int?>()
+    private val reactionCache = ConcurrentHashMap<Int, Map<String, Int>>()
+
+    private val reactionEmoji = mapOf(
+        "like" to "👍",
+        "dislike" to "👎",
+        "love" to "❤️",
+        "laugh" to "😂",
+        "shocked" to "😲",
+        "bravo" to "👏",
+        "spoiler" to "🙈",
+    )
+
+    fun formatReactions(distribution: Map<String, Int>): String =
+        distribution.filter { it.value > 0 }
+            .sortedByDescending { it.value }
+            .joinToString(" ") { "${reactionEmoji[it.key] ?: "💬"} ${it.value}" }
 
     suspend fun loadComments(
         tmdbId: Int?,
@@ -30,6 +50,7 @@ object TraktCommentsAPI {
         episode: Int? = null,
         page: Int = 1,
         sort: String? = null,
+        includeReactions: Boolean = false,
     ): List<Comment> = withContext(Dispatchers.IO) {
         val type = if (mediaType.equals("tv", ignoreCase = true)) "show" else "movie"
         val traktId = resolveId(tmdbId, type, title, year)
@@ -51,7 +72,19 @@ object TraktCommentsAPI {
         val query = "?page=$page&limit=$PAGE_SIZE&sort=$sortKey"
         val items = getList<TraktCommentItem>("$path$query") ?: emptyList()
         Logger.log("Trakt comments: $path -> ${items.size} comments")
-        items.map { it.toComment(parentId = null, tag = episode) }
+        val mapped = items.map { it.toComment(parentId = null, tag = episode) }
+        if (!includeReactions) return@withContext mapped
+        val semaphore = Semaphore(4)
+        coroutineScope {
+            mapped.map { comment ->
+                async {
+                    val distribution = semaphore.withPermit {
+                        getReactionSummary(comment.commentId)
+                    }?.distribution.orEmpty()
+                    comment.copy(traktReactions = distribution.filter { it.value > 0 })
+                }
+            }.awaitAll()
+        }
     }
 
     suspend fun getReplies(commentId: Int): List<Comment> = withContext(Dispatchers.IO) {
@@ -61,7 +94,12 @@ object TraktCommentsAPI {
 
     suspend fun getReactionSummary(commentId: Int): TraktReactionSummary? =
         withContext(Dispatchers.IO) {
-            getObject<TraktReactionSummary>("/comments/$commentId/reactions/summary")
+            reactionCache[commentId]?.let {
+                return@withContext TraktReactionSummary(distribution = it)
+            }
+            val summary = getObject<TraktReactionSummary>("/comments/$commentId/reactions/summary")
+            if (summary != null) reactionCache[commentId] = summary.distribution
+            summary
         }
 
     private suspend fun resolveId(tmdbId: Int?, type: String, title: String?, year: Int?): Int? {
