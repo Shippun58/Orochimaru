@@ -100,6 +100,7 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
     private val pluginMode get() = pluginUrl != null
     private var detail: TmdbDetail? = null
     private var commentsFragment: CommentsFragment? = null
+    private var commentsFragmentPending = false
     private var selectedPill = TAB_INFO
     private var infoTimer: CountDownTimer? = null
     private var isFavourite = false
@@ -1090,24 +1091,35 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
 
     private fun ensureCommentsFragment() {
         val d = detail ?: return
-        if (commentsFragment?.isAdded == true) return
-        val fragment = CommentsFragment().apply {
-            arguments = Bundle().apply {
-                putBoolean("traktOnly", true)
-                putInt("mediaId", -1)
-                putString("mediaName", d.displayTitle)
-                putInt("tmdbId", d.id)
-                putString("tmdbType", mediaType)
-                putInt("tmdbYear", d.year.toIntOrNull() ?: -1)
-                putInt("tmdbEpisodes", if (mediaType == "tv") d.numberOfEpisodes else -1)
-                putString("posterUrl", Tmdb.imageUrl(d.posterPath, 342))
-                putString("logoUrl", Tmdb.logoUrl(d))
+        if (commentsFragment?.isAdded == true || commentsFragmentPending) return
+        commentsFragmentPending = true
+        lifecycleScope.launch(Dispatchers.IO) {
+            val progress = runCatching { simklProgress(mediaType, d.id, d.externalIds?.imdbId) }
+                .getOrNull()?.first ?: 0
+            withContext(Dispatchers.Main) {
+                commentsFragmentPending = false
+                if (commentsFragment?.isAdded == true) return@withContext
+                val fragment = CommentsFragment().apply {
+                    arguments = Bundle().apply {
+                        putBoolean("traktOnly", true)
+                        putInt("mediaId", -1)
+                        putString("mediaName", d.displayTitle)
+                        putInt("tmdbId", d.id)
+                        putString("tmdbType", mediaType)
+                        putInt("tmdbYear", d.year.toIntOrNull() ?: -1)
+                        putInt("tmdbSeason", if (mediaType == "tv") (d.seasons.firstOrNull { it.seasonNumber > 0 }?.seasonNumber ?: 1) else -1)
+                        putInt("tmdbEpisodes", if (mediaType == "tv") (d.seasons.firstOrNull { it.seasonNumber > 0 }?.episodeCount ?: d.numberOfEpisodes) else -1)
+                        putInt("userProgress", progress)
+                        putString("posterUrl", Tmdb.imageUrl(d.posterPath, 342))
+                        putString("logoUrl", Tmdb.logoUrl(d))
+                    }
+                }
+                commentsFragment = fragment
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.tmdbCommentsHost, fragment, "tmdbComments")
+                    .commitNowAllowingStateLoss()
             }
         }
-        commentsFragment = fragment
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.tmdbCommentsHost, fragment, "tmdbComments")
-            .commitNowAllowingStateLoss()
     }
 
     private fun selectTab(idx: Int) {

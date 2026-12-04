@@ -67,6 +67,9 @@ class CommentsFragment : Fragment() {
     private var traktSeason: Int? = null
     private var traktEpisode: Int? = null
     private var traktTotalEpisodes: Int? = null
+    private var traktPage = 1
+    private var traktHasMore = true
+    private var traktLoading = false
     private var interactionState = InteractionState.NONE
     private var commentWithInteraction: Comment? = null
     private var tag: Int? = null
@@ -283,6 +286,14 @@ class CommentsFragment : Fragment() {
             binding.commentsList.layoutManager = LinearLayoutManager(hostActivity)
             binding.commentsList.adapter = portraitAdapter
             binding.commentsList.itemAnimator = null
+            binding.commentsList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    val lm = rv.layoutManager as? LinearLayoutManager ?: return
+                    if (lm.findLastVisibleItemPosition() >= portraitAdapter.itemCount - 3) {
+                        revealNextBatch()
+                    }
+                }
+            })
             return
         }
 
@@ -549,9 +560,9 @@ class CommentsFragment : Fragment() {
         }
 
         binding.commentCurrentProgress.setOnClickListener {
-            val progress = if (traktOnly) (filterTag ?: 1) else (userProgress ?: return@setOnClickListener)
+            val progress = userProgress ?: return@setOnClickListener
             if (progress <= 0) return@setOnClickListener
-            val total = if (traktOnly) (traktTotalEpisodes ?: progress) else (totalEpisodesOrChapters ?: progress)
+            val total = totalEpisodesOrChapters ?: progress
             val maxEp = maxOf(total, progress)
 
             val items = Array(maxEp) { i -> "Ep ${i + 1}" }
@@ -679,30 +690,6 @@ class CommentsFragment : Fragment() {
     }
 
     private fun updateCurrentProgressButton() {
-        if (traktOnly) {
-            val total = traktTotalEpisodes ?: 0
-            if (total <= 0) {
-                binding.commentCurrentProgress.visibility = View.GONE
-                binding.commentClearFilter.visibility = View.GONE
-                return
-            }
-            val isFiltered = filterTag != null
-            binding.commentCurrentProgress.text =
-                if (isFiltered) "Ep $filterTag" else "Episodes"
-            binding.commentCurrentProgress.visibility = View.VISIBLE
-            if (isFiltered) {
-                binding.commentCurrentProgress.alpha = 1f
-                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_solid_primary)
-                binding.commentCurrentProgress.setTextColor(resolveColorAttr(android.R.attr.colorBackground, requireContext()))
-                binding.commentClearFilter.visibility = View.VISIBLE
-            } else {
-                binding.commentCurrentProgress.alpha = 0.6f
-                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_transparent_round)
-                binding.commentCurrentProgress.setTextColor(0xFFAAAAAA.toInt())
-                binding.commentClearFilter.visibility = View.GONE
-            }
-            return
-        }
         val progress = userProgress ?: 0
         if (progress <= 0) {
             binding.commentCurrentProgress.visibility = View.GONE
@@ -727,24 +714,54 @@ class CommentsFragment : Fragment() {
         }
     }
 
+    private suspend fun fetchTraktPage(page: Int): List<Comment> = withContext(Dispatchers.IO) {
+        TraktCommentsAPI.loadComments(
+            tmdbId = traktTmdbId,
+            mediaType = traktMediaType,
+            title = mediaName,
+            year = traktYear,
+            season = traktSeason,
+            episode = filterTag ?: traktEpisode,
+            page = page,
+            sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest"),
+        )
+    }
+
+    private fun loadMoreTrakt() {
+        if (!traktOnly || !traktHasMore || traktLoading) return
+        traktLoading = true
+        lifecycleScope.launch {
+            try {
+                val nextPage = traktPage + 1
+                val more = fetchTraktPage(nextPage)
+                if (more.isNotEmpty()) {
+                    traktPage = nextPage
+                    displayedComments.addAll(more)
+                    sortComments(displayedComments)
+                    submitComments(displayedComments)
+                }
+                traktHasMore = more.size >= TraktCommentsAPI.PAGE_SIZE
+            } catch (e: Exception) {
+                Logger.log(Log.ERROR, "Comments: Trakt page $traktPage failed: ${e.message}")
+                traktHasMore = false
+            } finally {
+                traktLoading = false
+            }
+        }
+    }
+
     suspend fun loadAndDisplayComments() {
         binding.commentsProgressBar.visibility = View.VISIBLE
         binding.commentsList.visibility = View.GONE
         binding.commentsOfflineText.visibility = View.GONE
         displayedComments.clear()
         if (traktOnly) {
-            val comments = withContext(Dispatchers.IO) {
-                TraktCommentsAPI.loadComments(
-                    tmdbId = traktTmdbId,
-                    mediaType = traktMediaType,
-                    title = mediaName,
-                    year = traktYear,
-                    season = traktSeason,
-                    episode = filterTag ?: traktEpisode,
-                    sort = PrefManager.getVal(PrefName.CommentSortOrder, "newest"),
-                )
-            }
+            traktPage = 1
+            traktHasMore = true
+            traktLoading = false
+            val comments = fetchTraktPage(1)
             displayedComments.addAll(comments)
+            traktHasMore = comments.size >= TraktCommentsAPI.PAGE_SIZE
             sortComments(displayedComments)
             renderComments()
             return
@@ -794,6 +811,10 @@ class CommentsFragment : Fragment() {
     }
 
     private fun revealNextBatch() {
+        if (traktOnly) {
+            loadMoreTrakt()
+            return
+        }
         if (revealInProgress) return
         revealInProgress = true
         try {

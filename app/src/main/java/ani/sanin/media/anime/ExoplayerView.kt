@@ -321,6 +321,13 @@ class ExoplayerView :
     private lateinit var episodeCommentTitle: TextView
     private lateinit var episodeCommentProgress: TomoeView
     private var episodeCommentAdapter: EpisodeCommentPillAdapter? = null
+    private var traktCommentPage = 1
+    private var traktCommentHasMore = true
+    private var traktCommentLoading = false
+    private var traktCommentSession: TmdbStreamResolver.SyntheticSession? = null
+    private var traktCommentSeason: Int? = null
+    private var traktCommentEpisode: Int? = null
+    private var traktCommentSort = "newest"
     private var episodeCommentJob: Job? = null
     private var commentPanelEpisode: String? = null
     private lateinit var customSubtitleView: Xubtitle
@@ -757,6 +764,14 @@ class ExoplayerView :
             openPlayerCommentZoom(comment)
         }
         episodeCommentList.adapter = episodeCommentAdapter
+        episodeCommentList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                val lm = rv.layoutManager as? LinearLayoutManager ?: return
+                if (lm.findLastVisibleItemPosition() >= (episodeCommentAdapter?.itemCount ?: 0) - 3) {
+                    loadMoreTraktEpisodeComments()
+                }
+            }
+        })
         episodeCommentClose.nextFocusDownId = R.id.episodeCommentList
         episodeCommentList.nextFocusUpId = R.id.episodeCommentClose
         FocusEffectUtil.applyFocusListener(episodeCommentClose)
@@ -6020,6 +6035,9 @@ class ExoplayerView :
     private fun openEpisodeComments(epKey: String) {
         if (!isInitialized) return
         commentPanelEpisode = epKey
+        traktCommentPage = 1
+        traktCommentHasMore = true
+        traktCommentLoading = false
         episodeDrawer.closeDrawer(episodeDrawerContent)
         episodeCommentTitle.text = getString(R.string.episode_comments, epKey)
         episodeCommentAdapter?.submitList(emptyList())
@@ -6087,8 +6105,15 @@ class ExoplayerView :
                     if (session == null) return@async emptyList()
                     val isTv = session.mediaType.equals("tv", ignoreCase = true)
                     val season = if (isTv) episodes[epKey]?.extra?.get("season")?.toIntOrNull() else null
+                    val traktEpisode = if (isTv) episodes[epKey]?.extra?.get("episode")?.toIntOrNull() else null
+                    if (isTv && (season == null || traktEpisode == null)) return@async emptyList()
+                    traktCommentSession = session
+                    traktCommentSeason = season
+                    traktCommentEpisode = traktEpisode
+                    traktCommentSort = sort
+                    traktCommentPage = 1
                     try {
-                        withTimeoutOrNull(12_000L) {
+                        val page = withTimeoutOrNull(12_000L) {
                             withContext(Dispatchers.IO) {
                                 TraktCommentsAPI.loadComments(
                                     tmdbId = session.mediaId,
@@ -6096,11 +6121,14 @@ class ExoplayerView :
                                     title = session.detail.displayTitle,
                                     year = session.detail.year.toIntOrNull(),
                                     season = season,
-                                    episode = if (isTv) epNumber else null,
+                                    episode = traktEpisode,
+                                    page = 1,
                                     sort = sort,
                                 )
                             }
                         } ?: emptyList()
+                        traktCommentHasMore = page.size >= TraktCommentsAPI.PAGE_SIZE
+                        page
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -6127,6 +6155,43 @@ class ExoplayerView :
             } catch (e: Exception) {
                 Logger.log(Log.ERROR, "Player: episode comments load failed: ${e.message}")
                 episodeCommentProgress.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun loadMoreTraktEpisodeComments() {
+        val session = traktCommentSession ?: return
+        if (!traktCommentHasMore || traktCommentLoading) return
+        traktCommentLoading = true
+        episodeCommentJob?.cancel()
+        episodeCommentJob = lifecycleScope.launch {
+            try {
+                val nextPage = traktCommentPage + 1
+                val more = withTimeoutOrNull(12_000L) {
+                    withContext(Dispatchers.IO) {
+                        TraktCommentsAPI.loadComments(
+                            tmdbId = session.mediaId,
+                            mediaType = session.mediaType,
+                            title = session.detail.displayTitle,
+                            year = session.detail.year.toIntOrNull(),
+                            season = traktCommentSeason,
+                            episode = traktCommentEpisode,
+                            page = nextPage,
+                            sort = traktCommentSort,
+                        )
+                    }
+                } ?: emptyList()
+                if (more.isNotEmpty()) {
+                    traktCommentPage = nextPage
+                    val current = episodeCommentAdapter?.currentList.orEmpty()
+                    episodeCommentAdapter?.submitList(current + more)
+                }
+                traktCommentHasMore = more.size >= TraktCommentsAPI.PAGE_SIZE
+            } catch (e: Exception) {
+                Logger.log(Log.ERROR, "Player: Trakt episode comments page load failed: ${e.message}")
+                traktCommentHasMore = false
+            } finally {
+                traktCommentLoading = false
             }
         }
     }

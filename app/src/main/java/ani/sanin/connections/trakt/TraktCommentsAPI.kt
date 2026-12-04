@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object TraktCommentsAPI {
     private const val BASE = "https://api.trakt.tv"
-    private const val LIMIT = 20
+    const val PAGE_SIZE = 20
 
     private val client get() = Injekt.get<NetworkHelper>().client
     private val idCache = ConcurrentHashMap<String, Int?>()
@@ -48,7 +48,7 @@ object TraktCommentsAPI {
             "highest_rated", "lowest_rated" -> "rating"
             else -> "added"
         }
-        val query = "?page=$page&limit=$LIMIT&sort=$sortKey"
+        val query = "?page=$page&limit=$PAGE_SIZE&sort=$sortKey"
         val items = getList<TraktCommentItem>("$path$query") ?: emptyList()
         Logger.log("Trakt comments: $path -> ${items.size} comments")
         items.map { it.toComment(parentId = null) }
