@@ -235,6 +235,11 @@ import ani.sanin.connections.comments.AnikotoAPI
 import ani.sanin.connections.comments.Comment
 import ani.sanin.connections.comments.CommentsAPI
 import ani.sanin.connections.trakt.TraktCommentsAPI
+import ani.sanin.together.TogetherRole
+import ani.sanin.together.TogetherStream
+import ani.sanin.together.WatchRoomManager
+import ani.sanin.together.WatchRoomPlayerBridge
+import ani.sanin.together.WatchRoomSheet
 import ani.sanin.connections.subtitles.StremioSubtitles
 import ani.sanin.connections.subtitles.StremioSub
 import ani.sanin.connections.subtitles.OpenSubtitles
@@ -269,6 +274,7 @@ class ExoplayerView :
     private lateinit var exoPlay: ImageButton
     private lateinit var exoSource: ImageButton
     private lateinit var exoSettings: ImageButton
+    private lateinit var exoWatchTogether: ImageButton
     private lateinit var exoSubtitle: ImageButton
     private lateinit var exoSubtitleView: SubtitleView
     private lateinit var subtitleDrawerContent: View
@@ -328,6 +334,50 @@ class ExoplayerView :
     private var traktCommentSeason: Int? = null
     private var traktCommentEpisode: Int? = null
     private var traktCommentSort = "newest"
+    private val watchRoomBridge = object : WatchRoomPlayerBridge {
+        override fun isPlayerReady(): Boolean =
+            ::exoPlayer.isInitialized && !exoPlayer.isReleased && video != null
+
+        override fun getCurrentPositionMs(): Long =
+            if (::exoPlayer.isInitialized) exoPlayer.currentPosition else 0L
+
+        override fun isPlayerPaused(): Boolean =
+            !::exoPlayer.isInitialized || !exoPlayer.isPlaying
+
+        override fun syncPlay() {
+            if (::exoPlayer.isInitialized) exoPlayer.play()
+        }
+
+        override fun syncPause() {
+            if (::exoPlayer.isInitialized) exoPlayer.pause()
+        }
+
+        override fun syncSeekTo(positionMs: Long) {
+            if (::exoPlayer.isInitialized) {
+                exoPlayer.seekTo(positionMs.coerceIn(0, exoPlayer.duration.coerceAtLeast(0)))
+            }
+        }
+
+        override fun syncPlaybackSpeed(speed: Float) {
+            if (::exoPlayer.isInitialized) {
+                exoPlayer.playbackParameters = PlaybackParameters(speed)
+            }
+        }
+
+        override fun getDefaultPlaybackSpeed(): Float = 1f
+
+        override fun getCurrentShareableStream(): TogetherStream? {
+            val current = video ?: return null
+            val url = current.file.url
+            if (!TogetherStream.isValidShareUrl(url)) return null
+            return TogetherStream(
+                mediaTitle = media.userPreferredName.ifBlank { media.name },
+                episodeLabel = media.anime?.selectedEpisode.orEmpty(),
+                videoUrl = url,
+                headers = TogetherStream.safeHeaders(current.file.headers),
+            )
+        }
+    }
     private var episodeCommentJob: Job? = null
     private var commentPanelEpisode: String? = null
     private lateinit var customSubtitleView: Xubtitle
@@ -667,6 +717,11 @@ class ExoplayerView :
         exoPlay = playerView.findViewById(androidx.media3.ui.R.id.exo_play)
         exoSource = playerView.findViewById(R.id.exo_source)
         exoSettings = playerView.findViewById(R.id.exo_settings)
+        exoWatchTogether = playerView.findViewById(R.id.exo_watch_together)
+        exoWatchTogether.setOnClickListener {
+            WatchRoomManager.init(this)
+            WatchRoomSheet().show(supportFragmentManager, "watchRoom")
+        }
         exoSubtitle = playerView.findViewById(R.id.exo_sub)
         exoAudioTrack = playerView.findViewById(R.id.exo_audio)
         exoSubtitleView = playerView.findViewById(androidx.media3.ui.R.id.exo_subtitles)
@@ -952,9 +1007,12 @@ class ExoplayerView :
                 }
             (exoSkipOpEd.parent as? ViewGroup)?.requestLayout()
             playerView.findViewById<View>(R.id.exo_autoplay)?.nextFocusRightId =
-                if (exoSkipOpEd.isVisible) R.id.exo_skip_op_ed else R.id.exo_settings
-            exoSettings.nextFocusLeftId =
+                if (exoSkipOpEd.isVisible) R.id.exo_skip_op_ed else R.id.exo_watch_together
+            exoSkipOpEd.nextFocusRightId = R.id.exo_watch_together
+            exoWatchTogether.nextFocusLeftId =
                 if (exoSkipOpEd.isVisible) R.id.exo_skip_op_ed else R.id.exo_autoplay
+            exoWatchTogether.nextFocusRightId = R.id.exo_settings
+            exoSettings.nextFocusLeftId = R.id.exo_watch_together
         }
 
         exoSkipOpEd.alpha = if (PrefManager.getVal(PrefName.AutoSkipOPED)) 1f else 0.3f
@@ -1112,7 +1170,7 @@ class ExoplayerView :
             R.id.exo_fast_forward_button, R.id.exo_fast_rewind_button,
             R.id.exo_fast_forward_button_cont, R.id.exo_fast_rewind_button_cont,
             R.id.exo_skip_timestamp,
-            R.id.exo_ep_sel_btn, R.id.exo_tracks,
+            R.id.exo_ep_sel_btn, R.id.exo_watch_together, R.id.exo_tracks,
         ).forEach { id ->
             playerView.findViewById<View>(id)?.let {
                 FocusEffectUtil.applyFocusListener(it, it, isCircular = it is ImageButton)
@@ -1141,7 +1199,10 @@ class ExoplayerView :
             if (exoSubtitle.isVisible) R.id.exo_sub else R.id.exo_source
         exoSpeed.nextFocusUpId = R.id.exo_skip
 
-        exoSettings.nextFocusLeftId = R.id.exo_skip_op_ed
+        exoWatchTogether.nextFocusLeftId = R.id.exo_skip_op_ed
+        exoWatchTogether.nextFocusRightId = R.id.exo_settings
+        exoWatchTogether.nextFocusDownId = androidx.media3.ui.R.id.exo_play
+        exoSettings.nextFocusLeftId = R.id.exo_watch_together
         exoSettings.nextFocusRightId = R.id.exo_ep_sel_btn
         exoSettings.nextFocusDownId = androidx.media3.ui.R.id.exo_play
 
@@ -4467,6 +4528,8 @@ class ExoplayerView :
 
     override fun onResume() {
         super.onResume()
+        WatchRoomManager.init(this)
+        WatchRoomManager.attachPlayer(watchRoomBridge)
         orientationListener?.enable()
         hideSystemBars()
         if (isInitialized) {
@@ -4535,6 +4598,7 @@ class ExoplayerView :
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         if (!isBuffering) {
             isPlayerPlaying = isPlaying
+            WatchRoomManager.notifyLocalPlayPause(!isPlaying, exoPlayer.currentPosition)
             playerView.keepScreenOn = isPlaying
             if (PrefManager.getVal<Boolean>(PrefName.AnimationsEnabled) && PrefManager.getVal<Boolean>(PrefName.AnimatedVectorDrawables)) (exoPlay.drawable as Animatable?)?.start()
             if (!this.isDestroyed) {
@@ -4632,6 +4696,7 @@ class ExoplayerView :
         }
 
         if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+            WatchRoomManager.notifyLocalSeek(newPosition.positionMs, !exoPlayer.isPlaying)
             if (!userPaused) {
                 exoPlayer.play()
             }
@@ -4882,8 +4947,9 @@ class ExoplayerView :
             timeStampText.text = ""
             exoSkipOpEd.visibility = View.GONE
             (exoSkipOpEd.parent as? ViewGroup)?.requestLayout()
-            playerView.findViewById<View>(R.id.exo_autoplay)?.nextFocusRightId = R.id.exo_settings
-            exoSettings.nextFocusLeftId = R.id.exo_autoplay
+            playerView.findViewById<View>(R.id.exo_autoplay)?.nextFocusRightId = R.id.exo_watch_together
+            exoWatchTogether.nextFocusLeftId = R.id.exo_autoplay
+            exoSettings.nextFocusLeftId = R.id.exo_watch_together
             hideSkipTimestampButton()
             updateTimelineUi()
             handler.postDelayed({
@@ -5834,6 +5900,7 @@ class ExoplayerView :
     }
 
     override fun onDestroy() {
+        WatchRoomManager.detachPlayer(watchRoomBridge)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
         CoroutineScope(Dispatchers.IO).launch {

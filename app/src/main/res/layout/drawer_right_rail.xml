@@ -195,7 +195,7 @@
                 android:fontFamily="@font/poppins_bold"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:nextFocusDown="@+id/rightRailSettings"
+                android:nextFocusDown="@+id/rightRailWatchTogether"
                 android:nextFocusUp="@+id/rightRailNotifications"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
@@ -203,6 +203,25 @@
                 android:textColor="@android:color/white"
                 android:textSize="15sp"
                 app:drawableStartCompat="@drawable/ic_extension"
+                app:drawableTint="@android:color/white" />
+
+            <TextView
+                android:id="@+id/rightRailWatchTogether"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:drawablePadding="16dp"
+                android:fontFamily="@font/poppins_bold"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@+id/rightRailSettings"
+                android:nextFocusUp="@+id/rightRailExtensions"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:text="@string/watch_together"
+                android:textColor="@android:color/white"
+                android:textSize="15sp"
+                app:drawableStartCompat="@drawable/ic_baseline_people_24"
                 app:drawableTint="@android:color/white" />
 
             <TextView
@@ -215,7 +234,7 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:nextFocusDown="@+id/rightRailDownloads"
-                android:nextFocusUp="@+id/rightRailExtensions"
+                android:nextFocusUp="@+id/rightRailWatchTogether"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
                 android:text="Settings"

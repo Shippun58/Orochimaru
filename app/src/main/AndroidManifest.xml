@@ -293,6 +293,24 @@
             android:configChanges="orientation|screenSize|layoutDirection"
             android:parentActivityName=".MainActivity" />
         <activity
+            android:name=".together.WatchRoomActivity"
+            android:exported="true"
+            android:label="@string/watch_together"
+            android:parentActivityName=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sanin" android:host="together" />
+                <data android:scheme="dantotsu" android:host="together" />
+                <data android:scheme="dartotsu" android:host="together" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".together.WatchRoomService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity
             android:name=".cloudstream.TmdbPlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:excludeFromRecents="true"

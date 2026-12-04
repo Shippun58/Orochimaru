@@ -1102,6 +1102,9 @@ class MainActivity : AppCompatActivity() {
             R.id.rightRailExtensions to {
                 startActivity(Intent(this, PluginSystemsActivity::class.java))
             },
+            R.id.rightRailWatchTogether to {
+                startActivity(Intent(this, ani.sanin.together.WatchRoomActivity::class.java))
+            },
             R.id.rightRailSettings to {
                 startActivity(Intent(this, ani.sanin.settings.SettingsActivity::class.java))
             },

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/watchSheetRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/poppins_bold"
+        android:text="@string/watch_together"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="18sp" />
+
+    <TextView
+        android:id="@+id/watchSheetStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:alpha="0.75"
+        android:text="@string/offline"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/watchSheetSetup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/watchSheetQuickCreate"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:nextFocusDown="@id/watchSheetJoinInput"
+            android:text="@string/watch_room_create" />
+
+        <EditText
+            android:id="@+id/watchSheetJoinInput"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_comment_input"
+            android:hint="@string/watch_room_join_hint"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:nextFocusDown="@id/watchSheetJoinButton"
+            android:nextFocusUp="@id/watchSheetQuickCreate"
+            android:paddingHorizontal="12dp"
+            android:textColor="?attr/colorOnSurface"
+            tools:ignore="Autofill,TextFields" />
+
+        <Button
+            android:id="@+id/watchSheetJoinButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:nextFocusUp="@id/watchSheetJoinInput"
+            android:text="@string/watch_room_join" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/watchSheetConnected"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/watchSheetFullPage"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:nextFocusDown="@id/watchSheetShareStream"
+            android:text="@string/watch_room_full_screen" />
+
+        <Button
+            android:id="@+id/watchSheetShareStream"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:nextFocusDown="@id/watchSheetPlayShared"
+            android:nextFocusUp="@id/watchSheetFullPage"
+            android:text="@string/watch_room_share_stream" />
+
+        <Button
+            android:id="@+id/watchSheetPlayShared"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="8dp"
+            android:nextFocusDown="@id/watchSheetChatInput"
+            android:nextFocusUp="@id/watchSheetShareStream"
+            android:text="@string/watch_room_play_shared" />
+
+        <TextView
+            android:id="@+id/watchSheetMembers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:alpha="0.8"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="12sp"
+            tools:text="2 members" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/watchSheetChatInput"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_comment_input"
+            android:hint="@string/watch_room_chat_hint"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:nextFocusRight="@id/watchSheetChatSend"
+            android:paddingHorizontal="12dp"
+            android:textColor="?attr/colorOnSurface"
+            tools:ignore="Autofill,TextFields" />
+
+        <ImageButton
+            android:id="@+id/watchSheetChatSend"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/watch_room_send"
+            android:nextFocusLeft="@id/watchSheetChatInput"
+            android:src="@drawable/ic_round_send_24"
+            app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/watchSheetLeave"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        android:text="@string/watch_room_leave" />
+</LinearLayout>

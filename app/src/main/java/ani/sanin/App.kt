@@ -64,6 +64,7 @@ class App : Application() {
             }
         }
         PrefManager.init(this)
+        ani.sanin.together.WatchRoomManager.init(this)
         Injekt.importModule(AppModule(this))
         Injekt.importModule(PreferenceModule(this))
         initializeNetwork()
