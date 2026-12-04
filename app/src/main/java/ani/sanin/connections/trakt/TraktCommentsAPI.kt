@@ -7,6 +7,7 @@ import ani.sanin.util.Logger
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
@@ -37,7 +38,8 @@ object TraktCommentsAPI {
     )
 
     fun formatReactions(distribution: Map<String, Int>): String =
-        distribution.filter { it.value > 0 }
+        distribution.entries
+            .filter { it.value > 0 }
             .sortedByDescending { it.value }
             .joinToString(" ") { "${reactionEmoji[it.key] ?: "💬"} ${it.value}" }
 
