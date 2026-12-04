@@ -15,6 +15,9 @@ private val GIF_BARE_MARKDOWN_REGEX =
 private val GIF_UNCLOSED_MARKDOWN_REGEX =
     Regex("""!\[[^\]]*gif[^\]]*\]\(https?://[^)]*""", RegexOption.IGNORE_CASE)
 
+private val GIF_BARE_URL_REGEX =
+    Regex("""https?://[^\s\]\)]+?\.gif(?:\?[^\s\]\)]*)?""", RegexOption.IGNORE_CASE)
+
 data class GifCommentContent(
     val text: String,
     val gifUrl: String?,
@@ -30,6 +33,14 @@ fun parseGifCommentContent(content: String): GifCommentContent {
             text = stripGifMarkdown(content.replace(GIF_IMAGE_REGEX, "")),
             gifUrl = gifUrl,
             gifAbove = gifAbove,
+        )
+    }
+    val bare = GIF_BARE_URL_REGEX.find(content)
+    if (bare != null) {
+        return GifCommentContent(
+            text = stripGifMarkdown(content.replaceRange(bare.range, "")),
+            gifUrl = bare.value,
+            gifAbove = content.substring(0, bare.range.first).isBlank(),
         )
     }
     return GifCommentContent(

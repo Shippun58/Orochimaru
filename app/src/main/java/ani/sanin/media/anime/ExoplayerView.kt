@@ -6038,6 +6038,9 @@ class ExoplayerView :
         traktCommentPage = 1
         traktCommentHasMore = true
         traktCommentLoading = false
+        traktCommentSession = null
+        traktCommentSeason = null
+        traktCommentEpisode = null
         episodeDrawer.closeDrawer(episodeDrawerContent)
         episodeCommentTitle.text = getString(R.string.episode_comments, epKey)
         episodeCommentAdapter?.submitList(emptyList())
@@ -7132,7 +7135,10 @@ private class EpisodeCommentPillViewHolder(val card: MaterialCardView) : ViewHol
         } else {
             avatar.setImageResource(R.drawable.ic_round_add_circle_24)
         }
-        if (comment.isAnikoto) {
+        if (comment.isTrakt) {
+            sourceBadge.text = "trakt"
+            sourceBadge.setTextColor(0xFFFF5252.toInt())
+        } else if (comment.isAnikoto) {
             sourceBadge.text = "anikoto"
             sourceBadge.setTextColor(0xFF00E5FF.toInt())
         } else {
