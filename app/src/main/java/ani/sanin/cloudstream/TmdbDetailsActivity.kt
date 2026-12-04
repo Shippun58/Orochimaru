@@ -1109,6 +1109,16 @@ class TmdbDetailsActivity : AppCompatActivity(), TmdbWatchFragment.Host {
                         putInt("tmdbYear", d.year.toIntOrNull() ?: -1)
                         putInt("tmdbSeason", if (mediaType == "tv") (d.seasons.firstOrNull { it.seasonNumber > 0 }?.seasonNumber ?: 1) else -1)
                         putInt("tmdbEpisodes", if (mediaType == "tv") (d.seasons.firstOrNull { it.seasonNumber > 0 }?.episodeCount ?: d.numberOfEpisodes) else -1)
+                        if (mediaType == "tv") {
+                            putIntArray(
+                                "tmdbSeasons",
+                                d.seasons.filter { it.seasonNumber > 0 }.map { it.seasonNumber }.toIntArray()
+                            )
+                            putIntArray(
+                                "tmdbEpisodeCounts",
+                                d.seasons.filter { it.seasonNumber > 0 }.map { it.episodeCount }.toIntArray()
+                            )
+                        }
                         putInt("userProgress", progress)
                         putString("posterUrl", Tmdb.imageUrl(d.posterPath, 342))
                         putString("logoUrl", Tmdb.logoUrl(d))

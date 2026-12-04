@@ -67,6 +67,7 @@ class CommentsFragment : Fragment() {
     private var traktSeason: Int? = null
     private var traktEpisode: Int? = null
     private var traktTotalEpisodes: Int? = null
+    private var traktEpisodeOptions: List<Pair<Int, Int>> = emptyList()
     private var traktPage = 1
     private var traktHasMore = true
     private var traktLoading = false
@@ -130,6 +131,13 @@ class CommentsFragment : Fragment() {
             traktSeason = arguments?.getInt("tmdbSeason", -1)?.takeIf { it > 0 }
             traktEpisode = arguments?.getInt("tmdbEpisode", -1)?.takeIf { it > 0 }
             traktTotalEpisodes = arguments?.getInt("tmdbEpisodes", -1)?.takeIf { it > 0 }
+            val seasons = arguments?.getIntArray("tmdbSeasons") ?: IntArray(0)
+            val counts = arguments?.getIntArray("tmdbEpisodeCounts") ?: IntArray(0)
+            traktEpisodeOptions = seasons.indices.flatMap { i ->
+                val season = seasons[i]
+                val count = counts.getOrNull(i) ?: 0
+                (1..count).map { season to it }
+            }
             arguments?.getString("posterUrl")?.let { binding.commentsPoster.loadImage(it) }
             binding.commentsLogo.setImageDrawable(null)
             binding.commentsTitle.visibility = View.GONE
@@ -560,6 +568,24 @@ class CommentsFragment : Fragment() {
         }
 
         binding.commentCurrentProgress.setOnClickListener {
+            if (traktOnly && traktEpisodeOptions.isNotEmpty()) {
+                val options = traktEpisodeOptions
+                val items = options.map { "S${it.first}E${it.second}" }.toTypedArray()
+                val current = options.indexOfFirst { it.first == traktSeason && it.second == filterTag }
+                hostActivity.customAlertDialog().apply {
+                    setTitle("Filter by Episode")
+                    singleChoiceItems(items, current.coerceAtLeast(0)) { selected ->
+                        val option = options[selected]
+                        traktSeason = option.first
+                        filterTag = option.second
+                        isAutoFilterOn = true
+                        updateCurrentProgressButton()
+                        lifecycleScope.launch { loadAndDisplayComments() }
+                    }
+                    show()
+                }
+                return@setOnClickListener
+            }
             val progress = userProgress ?: return@setOnClickListener
             if (progress <= 0) return@setOnClickListener
             val total = totalEpisodesOrChapters ?: progress
@@ -690,6 +716,29 @@ class CommentsFragment : Fragment() {
     }
 
     private fun updateCurrentProgressButton() {
+        if (traktOnly) {
+            if (traktEpisodeOptions.isEmpty()) {
+                binding.commentCurrentProgress.visibility = View.GONE
+                binding.commentClearFilter.visibility = View.GONE
+                return
+            }
+            val isFiltered = filterTag != null
+            binding.commentCurrentProgress.text =
+                if (isFiltered) "S${traktSeason}E$filterTag" else "Episodes"
+            binding.commentCurrentProgress.visibility = View.VISIBLE
+            if (isFiltered) {
+                binding.commentCurrentProgress.alpha = 1f
+                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_solid_primary)
+                binding.commentCurrentProgress.setTextColor(resolveColorAttr(android.R.attr.colorBackground, requireContext()))
+                binding.commentClearFilter.visibility = View.VISIBLE
+            } else {
+                binding.commentCurrentProgress.alpha = 0.6f
+                binding.commentCurrentProgress.setBackgroundResource(R.drawable.btn_transparent_round)
+                binding.commentCurrentProgress.setTextColor(0xFFAAAAAA.toInt())
+                binding.commentClearFilter.visibility = View.GONE
+            }
+            return
+        }
         val progress = userProgress ?: 0
         if (progress <= 0) {
             binding.commentCurrentProgress.visibility = View.GONE
