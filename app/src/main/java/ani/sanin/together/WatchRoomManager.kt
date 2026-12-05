@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.abs
 
@@ -96,7 +97,9 @@ object WatchRoomManager {
 
     init {
         eventCollectorJob = scope.launch {
-            client.events.collect { handleClientEvent(it) }
+            client.events.collect { event ->
+                withContext(Dispatchers.Main) { handleClientEvent(event) }
+            }
         }
     }
 
@@ -273,7 +276,7 @@ object WatchRoomManager {
 
     private fun startSyncTicker() {
         syncTickerJob?.cancel()
-        syncTickerJob = scope.launch {
+        syncTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
                 delay(1500)
                 val bridge = playerBridge ?: continue
