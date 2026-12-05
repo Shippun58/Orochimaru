@@ -2,6 +2,7 @@ package ani.sanin.together
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.method.ScrollingMovementMethod
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -32,6 +33,7 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         WatchRoomManager.init(requireContext())
+        binding.watchSheetChatLog.movementMethod = ScrollingMovementMethod()
 
         binding.watchSheetQuickCreate.setOnClickListener {
             val room = WatchRoomManager.generateRandomRoomName()
@@ -49,17 +51,22 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
             startActivity(Intent(requireContext(), WatchRoomActivity::class.java))
             dismiss()
         }
+        binding.watchSheetAllowControlButton.setOnClickListener { WatchRoomManager.toggleViewerControl() }
+        binding.watchSheetPauseButton.setOnClickListener { WatchRoomManager.pausePlayback() }
+        binding.watchSheetResumeButton.setOnClickListener { WatchRoomManager.resumePlayback() }
         binding.watchSheetShareStream.setOnClickListener {
             if (!WatchRoomManager.shareCurrentPlayerStream()) {
-                snackString("Only public URLs and magnet links can be shared")
+                snackString("Open a public stream in the player first")
             }
         }
         binding.watchSheetPlayShared.setOnClickListener {
             val stream = WatchRoomManager.state.value.sharedStream
             if (stream == null) {
-                snackString("No shared stream")
+                snackString("No shared stream yet")
             } else {
-                WatchRoomPlayerLauncher.play(requireContext(), stream)
+                lifecycleScope.launch {
+                    WatchRoomPlayerLauncher.play(requireContext(), stream)
+                }
                 dismiss()
             }
         }
@@ -77,8 +84,12 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
             binding.watchSheetJoinInput,
             binding.watchSheetJoinButton,
             binding.watchSheetFullPage,
+            binding.watchSheetAllowControlButton,
+            binding.watchSheetPauseButton,
+            binding.watchSheetResumeButton,
             binding.watchSheetShareStream,
             binding.watchSheetPlayShared,
+            binding.watchSheetChatLog,
             binding.watchSheetChatInput,
             binding.watchSheetChatSend,
             binding.watchSheetLeave,
@@ -114,15 +125,31 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
         val active = state.isConnected || state.status == WatchRoomStatus.CONNECTING
         binding.watchSheetSetup.isVisible = !active
         binding.watchSheetConnected.isVisible = active
+        binding.watchSheetAllowControlButton.isVisible = active && state.isPresenter
+        binding.watchSheetAllowControlButton.text = getString(
+            if (state.allowViewerControl) R.string.watch_room_allow_control_on
+            else R.string.watch_room_allow_control,
+        )
+        binding.watchSheetPlaybackControls.isVisible = active && WatchRoomManager.canControlPlayback()
         binding.watchSheetLeave.isVisible = active
+        binding.watchSheetShareStream.isEnabled = WatchRoomManager.canShareCurrentStream()
         binding.watchSheetPlayShared.isEnabled = state.sharedStream != null
         binding.watchSheetStatus.text = buildString {
             append("Room: ${state.room.ifBlank { "—" }}")
             if (state.rttMs > 0) append(" · ${state.rttMs} ms")
             if (state.status == WatchRoomStatus.ERROR) state.errorMessage?.let { append(" · $it") }
         }
-        val presenter = state.participants.filter { it.role == TogetherRole.PRESENTER }.size
-        binding.watchSheetMembers.text = "${state.participants.size} members · $presenter presenters"
+        val presenters = state.participants.count { it.role == TogetherRole.PRESENTER }
+        binding.watchSheetMembers.text = "${state.participants.size} members · $presenters presenters"
+        binding.watchSheetChatLog.text = state.messages.takeLast(30).joinToString("\n") { message ->
+            if (message.isSystem) "[System] ${message.text}" else "${message.sender}: ${message.text}"
+        }.ifBlank { getString(R.string.watch_room_no_messages) }
+        binding.watchSheetChatLog.post {
+            val layout = binding.watchSheetChatLog.layout ?: return@post
+            val scrollAmount = layout.height - binding.watchSheetChatLog.height +
+                binding.watchSheetChatLog.paddingBottom
+            binding.watchSheetChatLog.scrollTo(0, scrollAmount.coerceAtLeast(0))
+        }
     }
 
     override fun onDestroyView() {

@@ -8,8 +8,8 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical"
     android:paddingHorizontal="18dp"
-    android:paddingTop="14dp"
-    android:paddingBottom="20dp">
+    android:paddingTop="12dp"
+    android:paddingBottom="18dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,7 +24,7 @@
             android:contentDescription="@null"
             android:padding="7dp"
             android:src="@drawable/ic_baseline_people_24"
-            app:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorOnSurface" />
 
         <TextView
             android:layout_width="0dp"
@@ -52,7 +52,7 @@
         android:id="@+id/watchSheetSetup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="12dp"
         android:orientation="vertical">
 
         <TextView
@@ -65,18 +65,19 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/watchSheetQuickCreate"
+            style="@style/WatchRoomButton"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="48dp"
             android:layout_marginTop="10dp"
             android:nextFocusDown="@id/watchSheetJoinInput"
             android:text="@string/watch_room_create"
-            app:cornerRadius="16dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_baseline_add_24" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:fontFamily="@font/poppins_semi_bold"
             android:labelFor="@id/watchSheetJoinInput"
             android:text="@string/watch_room_code_label"
@@ -86,7 +87,7 @@
         <EditText
             android:id="@+id/watchSheetJoinInput"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_comment_input"
             android:fontFamily="@font/poppins"
@@ -102,12 +103,13 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/watchSheetJoinButton"
+            style="@style/WatchRoomButton"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
             android:nextFocusUp="@id/watchSheetJoinInput"
             android:text="@string/watch_room_join"
-            app:cornerRadius="16dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_baseline_people_24" />
     </LinearLayout>
 
@@ -115,39 +117,86 @@
         android:id="@+id/watchSheetConnected"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="12dp"
         android:orientation="vertical"
         android:visibility="gone">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/watchSheetFullPage"
+            style="@style/WatchRoomButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
             android:nextFocusDown="@id/watchSheetShareStream"
             android:text="@string/watch_room_full_screen"
-            app:cornerRadius="16dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_round_person_24" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/watchSheetShareStream"
+            android:id="@+id/watchSheetAllowControlButton"
+            style="@style/WatchRoomButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:nextFocusDown="@id/watchSheetShareStream"
+            android:text="@string/watch_room_allow_control"
+            app:cornerRadius="14dp"
+            app:icon="@drawable/ic_round_person_24" />
+
+        <LinearLayout
+            android:id="@+id/watchSheetPlaybackControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/watchSheetPauseButton"
+                style="@style/WatchRoomButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:nextFocusDown="@id/watchSheetChatInput"
+                android:nextFocusRight="@id/watchSheetResumeButton"
+                android:text="@string/pause"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_baseline_pause_24" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/watchSheetResumeButton"
+                style="@style/WatchRoomButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:nextFocusDown="@id/watchSheetChatInput"
+                android:nextFocusLeft="@id/watchSheetPauseButton"
+                android:text="@string/resume"
+                app:cornerRadius="14dp"
+                app:icon="@drawable/ic_baseline_play_arrow_24" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/watchSheetShareStream"
+            style="@style/WatchRoomButton"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
             android:layout_marginTop="8dp"
             android:nextFocusDown="@id/watchSheetPlayShared"
             android:nextFocusUp="@id/watchSheetFullPage"
-            android:text="@string/watch_room_share_stream"
-            app:cornerRadius="16dp"
+            android:text="@string/watch_room_share_current"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_round_share_24" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/watchSheetPlayShared"
+            style="@style/WatchRoomButton"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="46dp"
             android:layout_marginTop="8dp"
             android:nextFocusDown="@id/watchSheetChatInput"
             android:nextFocusUp="@id/watchSheetShareStream"
             android:text="@string/watch_room_play_shared"
-            app:cornerRadius="16dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_baseline_play_arrow_24" />
 
         <TextView
@@ -160,28 +209,33 @@
             android:textColor="?attr/colorOnSurface"
             android:textSize="12sp"
             tools:text="2 members" />
-    </LinearLayout>
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:fontFamily="@font/poppins_semi_bold"
-        android:labelFor="@id/watchSheetChatInput"
-        android:text="@string/watch_room_chat_hint"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="12sp" />
+        <TextView
+            android:id="@+id/watchSheetChatLog"
+            android:layout_width="match_parent"
+            android:layout_height="90dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_comment_input"
+            android:fontFamily="@font/poppins"
+            android:focusable="true"
+            android:nextFocusDown="@id/watchSheetChatInput"
+            android:nextFocusUp="@id/watchSheetPlayShared"
+            android:padding="10dp"
+            android:scrollbars="vertical"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
         <EditText
             android:id="@+id/watchSheetChatInput"
             android:layout_width="0dp"
-            android:layout_height="46dp"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:background="@drawable/bg_comment_input"
             android:hint="@string/watch_room_chat_hint"
@@ -194,23 +248,24 @@
 
         <ImageButton
             android:id="@+id/watchSheetChatSend"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
             android:background="@drawable/bg_count_badge"
             android:contentDescription="@string/watch_room_send"
             android:nextFocusLeft="@id/watchSheetChatInput"
             android:src="@drawable/ic_round_send_24"
-            app:tint="?attr/colorPrimary" />
+            app:tint="?attr/colorOnSurface" />
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/watchSheetLeave"
+        style="@style/WatchRoomButton"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="10dp"
+        android:layout_height="46dp"
+        android:layout_marginTop="8dp"
         android:visibility="gone"
         android:text="@string/watch_room_leave"
-        app:cornerRadius="16dp"
+        app:cornerRadius="14dp"
         app:icon="@drawable/ic_baseline_exit_24"
         app:iconTint="#FFFF5252" />
 </LinearLayout>

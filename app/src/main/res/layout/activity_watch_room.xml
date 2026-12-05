@@ -42,7 +42,7 @@
                 android:contentDescription="@null"
                 android:padding="8dp"
                 android:src="@drawable/ic_baseline_people_24"
-                app:tint="?attr/colorPrimary" />
+                app:tint="?attr/colorOnSurface" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -106,7 +106,7 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp"
                     app:drawableStartCompat="@drawable/ic_baseline_people_24"
-                    app:drawableTint="?attr/colorPrimary" />
+                    app:drawableTint="?attr/colorOnSurface" />
 
                 <TextView
                     android:layout_width="match_parent"
@@ -196,6 +196,7 @@
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
+                        style="@style/WatchRoomButton"
                         android:id="@+id/watchRoomRandomButton"
                         android:layout_width="0dp"
                         android:layout_height="50dp"
@@ -208,6 +209,7 @@
                         app:icon="@drawable/format_link_24" />
 
                     <com.google.android.material.button.MaterialButton
+                        style="@style/WatchRoomButton"
                         android:id="@+id/watchRoomCreateButton"
                         android:layout_width="0dp"
                         android:layout_height="50dp"
@@ -222,6 +224,7 @@
                         app:icon="@drawable/ic_baseline_add_24" />
 
                     <com.google.android.material.button.MaterialButton
+                        style="@style/WatchRoomButton"
                         android:id="@+id/watchRoomJoinButton"
                         android:layout_width="0dp"
                         android:layout_height="50dp"
@@ -266,7 +269,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:fontFamily="@font/poppins_bold"
-                    android:textColor="?attr/colorPrimary"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="18sp"
                     tools:text="sn-abc123" />
 
@@ -281,15 +284,59 @@
                     android:textSize="12sp"
                     tools:text="Viewer · 80 ms" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/watchRoomAllowControlButton"
+                    style="@style/WatchRoomButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="12dp"
+                    android:nextFocusDown="@id/watchRoomPauseButton"
+                    android:text="@string/watch_room_allow_control"
+                    app:cornerRadius="16dp"
+                    app:icon="@drawable/ic_round_person_24" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/watchRoomPauseButton"
+                        style="@style/WatchRoomButton"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:nextFocusDown="@id/watchRoomChatInput"
+                        android:nextFocusRight="@id/watchRoomResumeButton"
+                        android:text="@string/pause"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_pause_circle_filled_24" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/watchRoomResumeButton"
+                        style="@style/WatchRoomButton"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:nextFocusDown="@id/watchRoomChatInput"
+                        android:nextFocusLeft="@id/watchRoomPauseButton"
+                        android:text="@string/resume"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_baseline_play_arrow_24" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/watchRoomReadyButton"
+
                         android:layout_width="0dp"
                         android:layout_height="48dp"
                         android:layout_weight="1"
@@ -309,7 +356,7 @@
                         android:nextFocusLeft="@id/watchRoomReadyButton"
                         android:nextFocusRight="@id/watchRoomShareInviteButton"
                         android:src="@drawable/format_link_24"
-                        app:tint="?attr/colorPrimary" />
+                        app:tint="?attr/colorOnSurface" />
 
                     <ImageButton
                         android:id="@+id/watchRoomShareInviteButton"
@@ -321,7 +368,7 @@
                         android:nextFocusLeft="@id/watchRoomCopyInviteButton"
                         android:nextFocusRight="@id/watchRoomLeaveButton"
                         android:src="@drawable/ic_round_share_24"
-                        app:tint="?attr/colorPrimary" />
+                        app:tint="?attr/colorOnSurface" />
 
                     <ImageButton
                         android:id="@+id/watchRoomLeaveButton"
@@ -331,6 +378,7 @@
                         android:background="@drawable/bg_count_badge"
                         android:contentDescription="@string/watch_room_leave"
                         android:nextFocusLeft="@id/watchRoomShareInviteButton"
+                        android:nextFocusDown="@id/watchRoomPlaySharedButton"
                         android:src="@drawable/ic_baseline_exit_24"
                         app:tint="#FFFF5252" />
                 </LinearLayout>
@@ -382,6 +430,7 @@
                     tools:text="Shared by user" />
 
                 <com.google.android.material.button.MaterialButton
+                        style="@style/WatchRoomButton"
                     android:id="@+id/watchRoomPlaySharedButton"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
@@ -458,6 +507,9 @@
                     android:layout_marginTop="10dp"
                     android:background="@drawable/bg_comment_input"
                     android:fontFamily="@font/poppins"
+                    android:focusable="true"
+                    android:nextFocusDown="@id/watchRoomChatInput"
+                    android:nextFocusUp="@id/watchRoomPlaySharedButton"
                     android:padding="10dp"
                     android:scrollbars="vertical"
                     android:textColor="?attr/colorOnSurface"
@@ -493,7 +545,7 @@
                         android:contentDescription="@string/watch_room_send"
                         android:nextFocusLeft="@id/watchRoomChatInput"
                         android:src="@drawable/ic_round_send_24"
-                        app:tint="?attr/colorPrimary" />
+                        app:tint="?attr/colorOnSurface" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

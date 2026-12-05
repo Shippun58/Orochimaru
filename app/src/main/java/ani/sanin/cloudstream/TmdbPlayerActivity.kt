@@ -5,7 +5,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,8 +14,6 @@ import ani.sanin.databinding.ActivityTmdbPlayerBinding
 import ani.sanin.defaultHeaders
 import ani.sanin.okHttpClient
 import ani.sanin.snackString
-import ani.sanin.together.WatchRoomManager
-import ani.sanin.together.WatchRoomPlayerBridge
 import ani.sanin.util.FocusEffectUtil
 import com.lagradost.nicehttp.ignoreAllSSLErrors
 import java.util.concurrent.TimeUnit
@@ -32,21 +29,6 @@ class TmdbPlayerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTmdbPlayerBinding
     private var player: ExoPlayer? = null
-    private val watchRoomBridge = object : WatchRoomPlayerBridge {
-        override fun isPlayerReady(): Boolean = player != null
-        override fun getCurrentPositionMs(): Long = player?.currentPosition ?: 0L
-        override fun isPlayerPaused(): Boolean = player?.isPlaying != true
-        override fun syncPlay() { player?.play() }
-        override fun syncPause() { player?.pause() }
-        override fun syncSeekTo(positionMs: Long) {
-            player?.seekTo(positionMs.coerceIn(0, player?.duration?.coerceAtLeast(0) ?: 0))
-        }
-        override fun syncPlaybackSpeed(speed: Float) {
-            player?.playbackParameters = PlaybackParameters(speed)
-        }
-        override fun getDefaultPlaybackSpeed(): Float = 1f
-        override fun getCurrentShareableStream(): ani.sanin.together.TogetherStream? = null
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,25 +77,9 @@ class TmdbPlayerActivity : AppCompatActivity() {
                 binding.tmdbPlayerView.player = it
             }
         player = p
-        WatchRoomManager.init(this)
-        WatchRoomManager.attachPlayer(watchRoomBridge, title.orEmpty())
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 binding.tmdbPlayerProgress.isVisible = state == Player.STATE_BUFFERING
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                WatchRoomManager.notifyLocalPlayPause(!isPlaying, p.currentPosition)
-            }
-
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int,
-            ) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
-                    WatchRoomManager.notifyLocalSeek(newPosition.positionMs, !p.isPlaying)
-                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -127,7 +93,6 @@ class TmdbPlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        WatchRoomManager.detachPlayer(watchRoomBridge)
         super.onDestroy()
         player?.release()
         player = null

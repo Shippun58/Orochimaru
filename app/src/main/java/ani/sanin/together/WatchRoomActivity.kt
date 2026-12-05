@@ -52,6 +52,9 @@ class WatchRoomActivity : AppCompatActivity() {
                 true
             } else false
         }
+        binding.watchRoomAllowControlButton.setOnClickListener { WatchRoomManager.toggleViewerControl() }
+        binding.watchRoomPauseButton.setOnClickListener { WatchRoomManager.pausePlayback() }
+        binding.watchRoomResumeButton.setOnClickListener { WatchRoomManager.resumePlayback() }
         binding.watchRoomReadyButton.setOnClickListener { WatchRoomManager.toggleReady() }
         binding.watchRoomCopyInviteButton.setOnClickListener {
             val url = WatchRoomManager.state.value.inviteUrl
@@ -73,7 +76,7 @@ class WatchRoomActivity : AppCompatActivity() {
             if (stream == null) {
                 snackString("No shared stream yet")
             } else {
-                WatchRoomPlayerLauncher.play(this, stream)
+                lifecycleScope.launch { WatchRoomPlayerLauncher.play(this@WatchRoomActivity, stream) }
             }
         }
         binding.watchRoomChatSend.setOnClickListener { submitChat() }
@@ -142,21 +145,35 @@ class WatchRoomActivity : AppCompatActivity() {
         binding.watchRoomActiveCard.isVisible = active
         binding.watchRoomMembersCard.isVisible = state.isConnected
         binding.watchRoomChatCard.isVisible = active
-        binding.watchRoomStreamCard.isVisible = state.isConnected && state.sharedStream != null
+        binding.watchRoomStreamCard.isVisible = state.isConnected
         val statusColor = when (state.status) {
-            WatchRoomStatus.CONNECTED -> getThemeColor(com.google.android.material.R.attr.colorPrimary)
-            WatchRoomStatus.CONNECTING -> getThemeColor(com.google.android.material.R.attr.colorSecondary)
+            WatchRoomStatus.CONNECTED -> getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+            WatchRoomStatus.CONNECTING -> getThemeColor(com.google.android.material.R.attr.colorOnSurface)
             WatchRoomStatus.ERROR -> android.graphics.Color.parseColor("#FF5252")
             WatchRoomStatus.DISCONNECTED -> getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant)
         }
+        val statusTextColor = when (state.status) {
+            WatchRoomStatus.CONNECTED, WatchRoomStatus.CONNECTING ->
+                getThemeColor(com.google.android.material.R.attr.colorSurface)
+            WatchRoomStatus.ERROR -> android.graphics.Color.WHITE
+            WatchRoomStatus.DISCONNECTED ->
+                getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+        }
         binding.watchRoomStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(statusColor)
+        binding.watchRoomStatus.setTextColor(statusTextColor)
         binding.watchRoomStatus.text = when (state.status) {
             WatchRoomStatus.CONNECTED -> getString(R.string.watch_room_connected)
             WatchRoomStatus.CONNECTING -> getString(R.string.watch_room_connecting)
             WatchRoomStatus.ERROR -> getString(R.string.watch_room_error)
             WatchRoomStatus.DISCONNECTED -> getString(R.string.offline)
         }
-        binding.watchRoomStatus.setTextColor(android.graphics.Color.WHITE)
+        binding.watchRoomAllowControlButton.isVisible = state.isPresenter
+        binding.watchRoomAllowControlButton.text = getString(
+            if (state.allowViewerControl) R.string.watch_room_allow_control_on
+            else R.string.watch_room_allow_control,
+        )
+        binding.watchRoomPauseButton.isVisible = WatchRoomManager.canControlPlayback()
+        binding.watchRoomResumeButton.isVisible = WatchRoomManager.canControlPlayback()
         binding.watchRoomActiveName.text = state.room
         val role = if (state.isPresenter) getString(R.string.watch_room_presenter) else getString(R.string.watch_room_viewer)
         val ping = if (state.rttMs > 0) " · ${state.rttMs} ms" else ""
@@ -166,11 +183,13 @@ class WatchRoomActivity : AppCompatActivity() {
         } else {
             getString(R.string.watch_room_not_ready)
         }
-        state.sharedStream?.let { stream ->
-            binding.watchRoomSharedTitle.text = listOf(stream.mediaTitle, stream.episodeLabel)
-                .filter { it.isNotBlank() }.joinToString(" - ")
-            binding.watchRoomSharedMeta.text = "Shared by ${stream.sharedBy ?: "room"}"
-        }
+        val stream = state.sharedStream
+        binding.watchRoomSharedTitle.text = stream?.let {
+            listOf(it.mediaTitle, it.episodeLabel).filter { it.isNotBlank() }.joinToString(" - ")
+        } ?: getString(R.string.watch_room_waiting_stream)
+        binding.watchRoomSharedMeta.text = stream?.let { "Shared by ${it.sharedBy ?: "room"}" }
+            ?: getString(R.string.watch_room_waiting_stream_hint)
+        binding.watchRoomPlaySharedButton.isEnabled = stream != null
         binding.watchRoomMembersList.removeAllViews()
         state.participants.forEach { participant ->
             val roleTag = when (participant.role) {
@@ -192,7 +211,12 @@ class WatchRoomActivity : AppCompatActivity() {
         binding.watchRoomChatLog.text = state.messages.takeLast(30).joinToString("\n") { message ->
             if (message.isSystem) "[System] ${message.text}" else "${message.sender}: ${message.text}"
         }.ifBlank { getString(R.string.watch_room_no_messages) }
-        binding.watchRoomChatLog.post { binding.watchRoomChatLog.scrollTo(0, binding.watchRoomChatLog.height) }
+        binding.watchRoomChatLog.post {
+            val layout = binding.watchRoomChatLog.layout ?: return@post
+            val scrollAmount = layout.height - binding.watchRoomChatLog.height +
+                binding.watchRoomChatLog.paddingBottom
+            binding.watchRoomChatLog.scrollTo(0, scrollAmount.coerceAtLeast(0))
+        }
     }
 
     private fun getThemeColor(attr: Int): Int {
@@ -211,6 +235,9 @@ class WatchRoomActivity : AppCompatActivity() {
             binding.watchRoomRandomButton,
             binding.watchRoomCreateButton,
             binding.watchRoomJoinButton,
+            binding.watchRoomAllowControlButton,
+            binding.watchRoomPauseButton,
+            binding.watchRoomResumeButton,
             binding.watchRoomReadyButton,
             binding.watchRoomCopyInviteButton,
             binding.watchRoomShareInviteButton,

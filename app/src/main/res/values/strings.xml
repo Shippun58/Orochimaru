@@ -30,7 +30,7 @@
     <string name="watch_room_presenter">Presenter</string>
     <string name="watch_room_viewer">Viewer</string>
     <string name="watch_room_members">Members</string>
-    <string name="watch_room_full_screen">Full room</string>
+    <string name="watch_room_full_screen">Watch Together mode</string>
     <string name="watch_room_join_hint">Room code or invite link</string>
     <string name="watch_room_connected">Connected</string>
     <string name="watch_room_connecting">Connecting…</string>
@@ -47,6 +47,11 @@
     <string name="watch_room_controls">Room controls</string>
     <string name="watch_room_shared_media">Shared media</string>
     <string name="watch_room_open_stream">Open stream</string>
+    <string name="watch_room_waiting_stream">Waiting for presenter to share a stream</string>
+    <string name="watch_room_waiting_stream_hint">Presenter should open the video in the player and tap Watch Together</string>
+    <string name="watch_room_share_current">Share current stream</string>
+    <string name="watch_room_allow_control">Allow viewer control: Off</string>
+    <string name="watch_room_allow_control_on">Allow viewer control: On</string>
     <string name="watch_room_room_chat">Room chat</string>
     <string name="offline">Offline</string>
     <string name="back">Back</string>
