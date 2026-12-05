@@ -36,6 +36,18 @@
     <string name="watch_room_connecting">Connecting…</string>
     <string name="watch_room_error">Error</string>
     <string name="watch_room_no_messages">No messages yet.</string>
+    <string name="watch_room_join_header">Join a WatchRoom</string>
+    <string name="watch_room_display_name">Display name</string>
+    <string name="watch_room_display_name_helper">What others see in the room</string>
+    <string name="watch_room_server_advanced">Room server (advanced)</string>
+    <string name="watch_room_server_helper">Leave as default unless your friend uses a custom server</string>
+    <string name="watch_room_code_label">Room code or invite link</string>
+    <string name="watch_room_code_helper">Paste a Sanin or Dantotsu invite link</string>
+    <string name="watch_room_generate">Generate</string>
+    <string name="watch_room_controls">Room controls</string>
+    <string name="watch_room_shared_media">Shared media</string>
+    <string name="watch_room_open_stream">Open stream</string>
+    <string name="watch_room_room_chat">Room chat</string>
     <string name="offline">Offline</string>
     <string name="back">Back</string>
 

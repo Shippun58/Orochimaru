@@ -1,0 +1,508 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/watchRoomRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:baselineAligned="false"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/watchRoomBack"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_count_badge"
+            android:contentDescription="@string/back"
+            android:focusable="true"
+            android:nextFocusRight="@id/watchRoomUsernameInput"
+            android:src="@drawable/ic_round_arrow_back_ios_new_24"
+            app:tint="?attr/colorOnSurface"
+            tools:ignore="ContentDescription" />
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_count_badge"
+            android:contentDescription="@null"
+            android:padding="7dp"
+            android:src="@drawable/ic_baseline_people_24"
+            app:tint="?attr/colorPrimary" />
+
+        <TextView
+            android:id="@+id/watchRoomTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:fontFamily="@font/poppins_bold"
+            android:text="@string/watch_together"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="18sp" />
+
+        <TextView
+            android:id="@+id/watchRoomStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:background="@drawable/bg_count_badge"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:text="@string/offline"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <ScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.92"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingEnd="8dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/watchRoomSetupCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/watch_room_join_header"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:fontFamily="@font/poppins_semi_bold"
+                            android:labelFor="@id/watchRoomUsernameInput"
+                            android:text="@string/watch_room_display_name"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="11sp" />
+
+                        <EditText
+                            android:id="@+id/watchRoomUsernameInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_comment_input"
+                            android:fontFamily="@font/poppins"
+                            android:hint="@string/watch_room_display_name_helper"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:nextFocusDown="@id/watchRoomServerInput"
+                            android:paddingHorizontal="12dp"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textColorHint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="Autofill,TextFields" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:fontFamily="@font/poppins_semi_bold"
+                            android:labelFor="@id/watchRoomServerInput"
+                            android:text="@string/watch_room_server_advanced"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="11sp" />
+
+                        <EditText
+                            android:id="@+id/watchRoomServerInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_comment_input"
+                            android:fontFamily="@font/poppins"
+                            android:hint="@string/watch_room_server_helper"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri"
+                            android:nextFocusDown="@id/watchRoomNameInput"
+                            android:nextFocusUp="@id/watchRoomUsernameInput"
+                            android:paddingHorizontal="12dp"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textColorHint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="Autofill,TextFields" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:fontFamily="@font/poppins_semi_bold"
+                            android:labelFor="@id/watchRoomNameInput"
+                            android:text="@string/watch_room_code_label"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="11sp" />
+
+                        <EditText
+                            android:id="@+id/watchRoomNameInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="4dp"
+                            android:background="@drawable/bg_comment_input"
+                            android:fontFamily="@font/poppins"
+                            android:hint="@string/watch_room_code_helper"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:nextFocusDown="@id/watchRoomRandomButton"
+                            android:nextFocusUp="@id/watchRoomServerInput"
+                            android:paddingHorizontal="12dp"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textColorHint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="Autofill,TextFields" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/watchRoomRandomButton"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:nextFocusRight="@id/watchRoomCreateButton"
+                                android:nextFocusUp="@id/watchRoomNameInput"
+                                android:text="@string/watch_room_generate"
+                                app:cornerRadius="14dp"
+                                app:icon="@drawable/format_link_24" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/watchRoomCreateButton"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:nextFocusLeft="@id/watchRoomRandomButton"
+                                android:nextFocusRight="@id/watchRoomJoinButton"
+                                android:nextFocusUp="@id/watchRoomNameInput"
+                                android:text="@string/watch_room_create"
+                                app:cornerRadius="14dp"
+                                app:icon="@drawable/ic_baseline_add_24" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/watchRoomJoinButton"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:nextFocusLeft="@id/watchRoomCreateButton"
+                                    android:nextFocusUp="@id/watchRoomNameInput"
+                                android:text="@string/watch_room_join"
+                                app:cornerRadius="14dp"
+                                app:icon="@drawable/ic_baseline_people_24" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/watchRoomActiveCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/watch_room_controls"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/watchRoomActiveName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="@font/poppins_bold"
+                            android:textColor="?attr/colorPrimary"
+                            android:textSize="16sp"
+                            tools:text="sn-abc123" />
+
+                        <TextView
+                            android:id="@+id/watchRoomActiveMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:alpha="0.75"
+                            android:fontFamily="@font/poppins"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="11sp"
+                            tools:text="Viewer · 80 ms" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/watchRoomReadyButton"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:nextFocusRight="@id/watchRoomCopyInviteButton"
+                                android:text="@string/watch_room_ready"
+                                app:cornerRadius="14dp"
+                                app:icon="@drawable/ic_baseline_check_24" />
+
+                            <ImageButton
+                                android:id="@+id/watchRoomCopyInviteButton"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_count_badge"
+                                android:contentDescription="@string/watch_room_copy_invite"
+                                android:nextFocusLeft="@id/watchRoomReadyButton"
+                                android:nextFocusRight="@id/watchRoomShareInviteButton"
+                                android:src="@drawable/format_link_24"
+                                app:tint="?attr/colorPrimary" />
+
+                            <ImageButton
+                                android:id="@+id/watchRoomShareInviteButton"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_count_badge"
+                                android:contentDescription="@string/watch_room_share_invite"
+                                android:nextFocusLeft="@id/watchRoomCopyInviteButton"
+                                android:nextFocusRight="@id/watchRoomLeaveButton"
+                                android:src="@drawable/ic_round_share_24"
+                                app:tint="?attr/colorPrimary" />
+
+                            <ImageButton
+                                android:id="@+id/watchRoomLeaveButton"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="6dp"
+                                android:background="@drawable/bg_count_badge"
+                                android:contentDescription="@string/watch_room_leave"
+                                android:nextFocusLeft="@id/watchRoomShareInviteButton"
+                                    android:src="@drawable/ic_baseline_exit_24"
+                                app:tint="#FFFF5252" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/watchRoomStreamCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/watch_room_shared_media"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/watchRoomSharedTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="@font/poppins_bold"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="14sp"
+                            tools:text="Show - Episode 2" />
+
+                        <TextView
+                            android:id="@+id/watchRoomSharedMeta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:alpha="0.75"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="11sp"
+                            tools:text="Shared by user" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/watchRoomPlaySharedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="10dp"
+                            android:nextFocusUp="@id/watchRoomReadyButton"
+                            android:text="@string/watch_room_open_stream"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_baseline_play_arrow_24" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </ScrollView>
+
+        <ScrollView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.08"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="8dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/watchRoomMembersCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/watch_room_members"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
+
+                        <LinearLayout
+                            android:id="@+id/watchRoomMembersList"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/watchRoomChatCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceVariant"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/watch_room_room_chat"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:id="@+id/watchRoomChatLog"
+                            android:layout_width="match_parent"
+                            android:layout_height="240dp"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_comment_input"
+                            android:fontFamily="@font/poppins"
+                            android:padding="10dp"
+                            android:scrollbars="vertical"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="12sp"
+                            tools:text="No messages yet." />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <EditText
+                                android:id="@+id/watchRoomChatInput"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_comment_input"
+                                android:hint="@string/watch_room_chat_hint"
+                                android:importantForAutofill="no"
+                                android:inputType="text"
+                                android:nextFocusLeft="@id/watchRoomLeaveButton"
+                                android:nextFocusRight="@id/watchRoomChatSend"
+                                android:paddingHorizontal="12dp"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textColorHint="?attr/colorOnSurfaceVariant"
+                                tools:ignore="Autofill,TextFields" />
+
+                            <ImageButton
+                                android:id="@+id/watchRoomChatSend"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/bg_count_badge"
+                                android:contentDescription="@string/watch_room_send"
+                                android:nextFocusLeft="@id/watchRoomChatInput"
+                                android:src="@drawable/ic_round_send_24"
+                                app:tint="?attr/colorPrimary" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </ScrollView>
+    </LinearLayout>
+</LinearLayout>

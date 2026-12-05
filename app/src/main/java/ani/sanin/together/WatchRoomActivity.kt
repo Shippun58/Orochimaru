@@ -1,6 +1,7 @@
 package ani.sanin.together
 
 import android.content.Intent
+import android.text.method.ScrollingMovementMethod
 import android.os.Bundle
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
@@ -26,6 +27,7 @@ class WatchRoomActivity : AppCompatActivity() {
         setContentView(binding.root)
         WatchRoomManager.init(this)
 
+        binding.watchRoomChatLog.movementMethod = ScrollingMovementMethod()
         binding.watchRoomUsernameInput.setText(WatchRoomManager.state.value.username)
         binding.watchRoomServerInput.setText(WatchRoomManager.state.value.server)
 
@@ -67,8 +69,12 @@ class WatchRoomActivity : AppCompatActivity() {
         }
         binding.watchRoomLeaveButton.setOnClickListener { WatchRoomManager.leaveRoom() }
         binding.watchRoomPlaySharedButton.setOnClickListener {
-            val stream = WatchRoomManager.state.value.sharedStream ?: return@setOnClickListener
-            snackString("Open the shared stream from the player Watch Room panel")
+            val stream = WatchRoomManager.state.value.sharedStream
+            if (stream == null) {
+                snackString("No shared stream yet")
+            } else {
+                WatchRoomPlayerLauncher.play(this, stream)
+            }
         }
         binding.watchRoomChatSend.setOnClickListener { submitChat() }
         binding.watchRoomChatInput.setOnEditorActionListener { _, actionId, _ ->
@@ -137,13 +143,21 @@ class WatchRoomActivity : AppCompatActivity() {
         binding.watchRoomMembersCard.isVisible = state.isConnected
         binding.watchRoomChatCard.isVisible = active
         binding.watchRoomStreamCard.isVisible = state.isConnected && state.sharedStream != null
+        val statusColor = when (state.status) {
+            WatchRoomStatus.CONNECTED -> getThemeColor(com.google.android.material.R.attr.colorPrimary)
+            WatchRoomStatus.CONNECTING -> getThemeColor(com.google.android.material.R.attr.colorSecondary)
+            WatchRoomStatus.ERROR -> android.graphics.Color.parseColor("#FF5252")
+            WatchRoomStatus.DISCONNECTED -> getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant)
+        }
+        binding.watchRoomStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(statusColor)
         binding.watchRoomStatus.text = when (state.status) {
             WatchRoomStatus.CONNECTED -> getString(R.string.watch_room_connected)
             WatchRoomStatus.CONNECTING -> getString(R.string.watch_room_connecting)
             WatchRoomStatus.ERROR -> getString(R.string.watch_room_error)
             WatchRoomStatus.DISCONNECTED -> getString(R.string.offline)
         }
-        binding.watchRoomActiveName.text = "Room: ${state.room}"
+        binding.watchRoomStatus.setTextColor(android.graphics.Color.WHITE)
+        binding.watchRoomActiveName.text = state.room
         val role = if (state.isPresenter) getString(R.string.watch_room_presenter) else getString(R.string.watch_room_viewer)
         val ping = if (state.rttMs > 0) " · ${state.rttMs} ms" else ""
         binding.watchRoomActiveMeta.text = "$role$ping"
