@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.mal.MAL
 import ani.sanin.settings.saving.PrefManager
+import ani.sanin.snackString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +44,7 @@ data class WatchRoomState(
     val participants: List<SyncplayParticipant> = emptyList(),
     val messages: List<WatchRoomMessage> = emptyList(),
     val sharedStream: TogetherStream? = null,
+    val sharedStreams: List<TogetherStream> = emptyList(),
     val presenterName: String? = null,
     val localStreamName: String? = null,
     val errorMessage: String? = null,
@@ -73,6 +75,8 @@ object WatchRoomManager {
     private val client = SyncplayClient()
     private val localTagId = UUID.randomUUID().toString().replace("-", "").take(8)
     private var lastStreamId = ""
+    private var lastParticipantCount = 0
+    private var lastParticipantNames = emptySet<String>()
 
     private val _state = MutableStateFlow(
         WatchRoomState(
@@ -141,6 +145,8 @@ object WatchRoomManager {
         val cleanServer = TogetherLink.normalizeServer(server)
         val cleanUser = username.trim().ifBlank { loadDefaultUsername() }
         manualDisconnect = false
+        lastParticipantCount = 0
+        lastParticipantNames = emptySet()
         reconnectJob?.cancel()
         reconnectJob = null
         lastConnect = Triple(cleanRoom, cleanServer, cleanUser)
@@ -163,6 +169,7 @@ object WatchRoomManager {
                     ),
                 ),
                 sharedStream = null,
+                sharedStreams = emptyList(),
                 presenterName = if (role == TogetherRole.PRESENTER) cleanUser else null,
                 errorMessage = null,
             )
@@ -188,6 +195,7 @@ object WatchRoomManager {
                 status = WatchRoomStatus.DISCONNECTED,
                 participants = emptyList(),
                 sharedStream = null,
+                sharedStreams = emptyList(),
                 presenterName = null,
                 allowViewerControl = false,
                 errorMessage = null,
@@ -261,6 +269,9 @@ object WatchRoomManager {
             it.copy(
                 role = TogetherRole.PRESENTER,
                 sharedStream = safe,
+                sharedStreams = (_state.value.sharedStreams + safe)
+                    .distinctBy { it.sharedById ?: it.videoUrl }
+                    .takeLast(12),
                 presenterName = _state.value.username,
                 localStreamName = "${safe.mediaTitle} ${safe.episodeLabel}".trim(),
             )
@@ -432,7 +443,20 @@ object WatchRoomManager {
                 appendSystemMessage("Error: ${event.message}")
             }
 
-            is SyncplayEvent.UsersChanged -> _state.update { it.copy(participants = event.participants) }
+            is SyncplayEvent.UsersChanged -> {
+                val previous = lastParticipantCount
+                val previousNames = lastParticipantNames
+                val currentNames = event.participants.map { it.username }.toSet()
+                lastParticipantCount = event.participants.size
+                lastParticipantNames = currentNames
+                _state.update { it.copy(participants = event.participants) }
+                val joined = event.participants.firstOrNull { it.username !in previousNames }
+                if (_state.value.isPresenter && previous > 0 && event.participants.size > previous) {
+                    val message = "${joined?.username ?: "A viewer"} joined the WatchRoom"
+                    appendSystemMessage(message)
+                    snackString(message)
+                }
+            }
 
             is SyncplayEvent.ChatReceived -> _state.update {
                 it.copy(
@@ -459,7 +483,10 @@ object WatchRoomManager {
                     _state.update {
                         it.copy(
                             sharedStream = stream,
-                            presenterName = stream.sharedBy ?: event.sender,
+                            sharedStreams = (it.sharedStreams + stream)
+                                .distinctBy { item -> item.sharedById ?: item.videoUrl }
+                                .takeLast(12),
+                            presenterName = it.presenterName ?: stream.sharedBy ?: event.sender,
                         )
                     }
                     if (event.sender != _state.value.username) {
@@ -480,7 +507,11 @@ object WatchRoomManager {
             }
 
             payload == "A:1" || payload == "A:0" -> {
-                if (event.sender == _state.value.presenterName || _state.value.isPresenter) {
+                val fromPresenter = event.sender == _state.value.presenterName ||
+                    _state.value.participants.any {
+                        it.username == event.sender && it.role == TogetherRole.PRESENTER
+                    }
+                if (fromPresenter || _state.value.isPresenter) {
                     _state.update { it.copy(allowViewerControl = payload == "A:1") }
                 }
             }

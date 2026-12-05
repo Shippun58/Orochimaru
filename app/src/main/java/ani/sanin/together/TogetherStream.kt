@@ -13,7 +13,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.net.InetAddress
 import java.net.URI
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -45,7 +44,7 @@ data class TogetherStream(
 ) {
     companion object {
         const val WIRE_PREFIX = "~dt1|"
-        private const val CHUNK_SIZE = 180
+        private const val CHUNK_SIZE = 100
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
         private val sensitiveHeaders = setOf(
             "authorization", "cookie", "set-cookie", "proxy-authorization", "api-key", "token",
@@ -65,11 +64,21 @@ data class TogetherStream(
             if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local")) {
                 return false
             }
-            val address = runCatching { InetAddress.getByName(host) }.getOrNull()
-            if (address != null && (address.isLoopbackAddress || address.isSiteLocalAddress || address.isLinkLocalAddress)) {
-                return false
-            }
+            if (isPrivateOrLocalHost(host)) return false
             return true
+        }
+
+        private fun isPrivateOrLocalHost(host: String): Boolean {
+            if (host == "localhost" || host.endsWith(".local") || host == "::1") return true
+            val ipv4 = host.split('.').mapNotNull { it.toIntOrNull() }
+            if (ipv4.size == 4 && ipv4.all { it in 0..255 }) {
+                if (ipv4[0] == 10 || ipv4[0] == 127) return true
+                if (ipv4[0] == 169 && ipv4[1] == 254) return true
+                if (ipv4[0] == 172 && ipv4[1] in 16..31) return true
+                if (ipv4[0] == 192 && ipv4[1] == 168) return true
+            }
+            val lower = host.lowercase()
+            return lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:")
         }
 
         fun encodeSidebandChunks(streamId: String, payload: String): List<String> {

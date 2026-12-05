@@ -97,8 +97,8 @@ class SyncplayClient {
         val (host, port) = TogetherLink.parseHostPort(server)
         serverHost = host
         serverPort = port
-        currentRoom = room.trim()
-        currentUsername = username.trim().ifBlank { "Sanin-${UUID.randomUUID().toString().take(4)}" }
+        currentRoom = room.trim().take(35)
+        currentUsername = username.trim().take(16).ifBlank { "Sanin-${UUID.randomUUID().toString().take(4)}" }
         val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope = newScope
         newScope.launch {
@@ -232,14 +232,14 @@ class SyncplayClient {
     }
 
     fun sendChat(message: String) {
-        val clean = message.trim()
+        val clean = message.trim().take(150)
         if (clean.isBlank()) return
         sendLine(buildJsonObject { put("Chat", JsonPrimitive(clean)) })
     }
 
     fun sendSideband(streamId: String, payload: String) {
         TogetherStream.encodeSidebandChunks(streamId, payload).forEach { chunk ->
-            sendLine(buildJsonObject { put("Chat", JsonPrimitive(chunk)) })
+            sendChat(chunk)
         }
     }
 
