@@ -6,6 +6,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.TextView
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
 import androidx.fragment.app.Fragment
@@ -14,7 +15,6 @@ import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
-import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
@@ -109,18 +109,25 @@ class AnimeSourcePreferencesFragment : Fragment() {
 
     private fun rebuild() {
         val currentBinding = binding ?: return
-        val sections = mutableListOf<SubscreenBuilder.Section>()
-        preferenceScreen?.let { sections.addAll(convertGroup(it, "$displayTitle preferences")) }
-        sections.add(dataCacheSection())
+        val entries = mutableListOf<SubscreenBuilder.Entry>()
+        preferenceScreen?.let { collectEntries(it, entries) }
+        entries.addAll(dataCacheEntries())
         val previousFocusKey = currentBinding.root.findFocus()?.let { focusKey(it) }
-        SubscreenBuilder.build(
-            requireContext(),
-            currentBinding.subscreenContent,
-            sections,
-            onFocusChainChanged = { applyDynamicFocusChain(currentBinding.root) },
-        )
+        SubscreenBuilder.buildCards(requireContext(), currentBinding.subscreenContent, entries)
         applyDynamicFocusChain(currentBinding.root)
         restoreFocus(currentBinding.root, previousFocusKey)
+    }
+
+    private fun collectEntries(group: PreferenceGroup, output: MutableList<SubscreenBuilder.Entry>) {
+        for (index in 0 until group.preferenceCount) {
+            val preference = group.getPreference(index) ?: continue
+            if (!preference.isVisible) continue
+            if (preference is PreferenceGroup) {
+                collectEntries(preference, output)
+            } else {
+                preference.toEntry()?.let { output.add(it) }
+            }
+        }
     }
 
     private fun focusKey(view: View): String? {
@@ -170,63 +177,6 @@ class AnimeSourcePreferencesFragment : Fragment() {
             }
         }
     }
-
-    private fun convertGroup(
-        group: PreferenceGroup,
-        fallbackTitle: String,
-    ): List<SubscreenBuilder.Section> {
-        val sections = mutableListOf<SubscreenBuilder.Section>()
-        val looseEntries = mutableListOf<SubscreenBuilder.Entry>()
-
-        for (index in 0 until group.preferenceCount) {
-            val preference = group.getPreference(index) ?: continue
-            when (preference) {
-                is PreferenceCategory -> {
-                    val entries = directEntries(preference)
-                    if (entries.isNotEmpty()) {
-                        sections.add(
-                            SubscreenBuilder.Section(
-                                title = preference.title?.toString()?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                                iconRes = R.drawable.ic_baseline_tune_24,
-                                desc = preference.summary?.toString(),
-                                entries = entries,
-                                defaultExpanded = true,
-                            ),
-                        )
-                    }
-                }
-
-                is PreferenceScreen -> sections.addAll(convertGroup(preference, fallbackTitle))
-
-                else -> preference.toEntry()?.let { looseEntries.add(it) }
-            }
-        }
-
-        if (looseEntries.isNotEmpty()) {
-            sections.add(
-                0,
-                SubscreenBuilder.Section(
-                    title = fallbackTitle,
-                    iconRes = R.drawable.ic_extension,
-                    entries = looseEntries,
-                    defaultExpanded = true,
-                ),
-            )
-        }
-        return sections
-    }
-
-    private fun directEntries(group: PreferenceGroup): List<SubscreenBuilder.Entry> =
-        buildList {
-            for (index in 0 until group.preferenceCount) {
-                val preference = group.getPreference(index) ?: continue
-                if (preference is PreferenceGroup) {
-                    addAll(convertGroup(preference, preference.title?.toString() ?: "Preferences").flatMap { it.entries })
-                } else {
-                    preference.toEntry()?.let { add(it) }
-                }
-            }
-        }
 
     private fun Preference.toEntry(): SubscreenBuilder.Entry? {
         val entryTitle = title?.toString()?.takeIf { it.isNotBlank() } ?: key ?: return null
@@ -362,50 +312,44 @@ class AnimeSourcePreferencesFragment : Fragment() {
             .show()
     }
 
-    private fun dataCacheSection(): SubscreenBuilder.Section {
+    private fun dataCacheEntries(): List<SubscreenBuilder.Entry> {
         val name = source?.name?.takeIf { it.isNotBlank() } ?: "this source"
-        return SubscreenBuilder.Section(
-            title = "Data & cache",
-            iconRes = R.drawable.ic_baseline_storage_24,
-            desc = "Source cookies and temporary files",
-            defaultExpanded = true,
-            entries = listOf(
-                SubscreenBuilder.Entry(
-                    title = "Clear cache & cookies",
-                    desc = "Delete saved cookies, Cloudflare tokens and temporary cache",
-                    iconRes = R.drawable.ic_round_delete_24,
-                    onClick = {
-                        confirmAction(
-                            "Clear cache & cookies",
-                            "Delete saved cookies, Cloudflare tokens and temporary cache for $name?",
-                        ) {
-                            clearSourceCookies()
-                            clearCache()
-                        }
-                    },
-                ),
-                SubscreenBuilder.Entry(
-                    title = "Clear cookies",
-                    desc = "Delete saved cookies and Cloudflare tokens",
-                    iconRes = R.drawable.monke_cookie,
-                    onClick = {
-                        confirmAction(
-                            "Clear cookies",
-                            "Delete saved cookies and Cloudflare tokens for $name?",
-                        ) { clearSourceCookies() }
-                    },
-                ),
-                SubscreenBuilder.Entry(
-                    title = "Clear cache",
-                    desc = "Delete temporary network and image cache",
-                    iconRes = R.drawable.ic_baseline_storage_24,
-                    onClick = {
-                        confirmAction(
-                            "Clear cache",
-                            "Delete temporary network and image cache?",
-                        ) { clearCache() }
-                    },
-                ),
+        return listOf(
+            SubscreenBuilder.Entry(
+                title = "Clear cache & cookies",
+                desc = "Delete saved cookies, Cloudflare tokens and temporary cache",
+                iconRes = R.drawable.ic_round_delete_24,
+                onClick = {
+                    confirmAction(
+                        "Clear cache & cookies",
+                        "Delete saved cookies, Cloudflare tokens and temporary cache for $name?",
+                    ) {
+                        clearSourceCookies()
+                        clearCache()
+                    }
+                },
+            ),
+            SubscreenBuilder.Entry(
+                title = "Clear cookies",
+                desc = "Delete saved cookies and Cloudflare tokens",
+                iconRes = R.drawable.ic_cookie_24,
+                onClick = {
+                    confirmAction(
+                        "Clear cookies",
+                        "Delete saved cookies and Cloudflare tokens for $name?",
+                    ) { clearSourceCookies() }
+                },
+            ),
+            SubscreenBuilder.Entry(
+                title = "Clear cache",
+                desc = "Delete temporary network and image cache",
+                iconRes = R.drawable.ic_baseline_storage_24,
+                onClick = {
+                    confirmAction(
+                        "Clear cache",
+                        "Delete temporary network and image cache?",
+                    ) { clearCache() }
+                },
             ),
         )
     }
