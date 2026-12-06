@@ -65,7 +65,6 @@ class WatchRoomActivity : AppCompatActivity() {
                 true
             } else false
         }
-        binding.watchRoomAllowControlButton.setOnClickListener { WatchRoomManager.toggleViewerControl() }
         binding.watchRoomPauseButton.setOnClickListener { WatchRoomManager.pausePlayback() }
         binding.watchRoomResumeButton.setOnClickListener { WatchRoomManager.resumePlayback() }
         binding.watchRoomReadyButton.setOnClickListener { WatchRoomManager.toggleReady() }
@@ -198,18 +197,13 @@ class WatchRoomActivity : AppCompatActivity() {
             WatchRoomStatus.ERROR -> getString(R.string.watch_room_error)
             WatchRoomStatus.DISCONNECTED -> getString(R.string.offline)
         }
-        binding.watchRoomAllowControlButton.isVisible = state.isPresenter
-        binding.watchRoomAllowControlButton.text = getString(
-            if (state.allowViewerControl) R.string.watch_room_allow_control_on
-            else R.string.watch_room_allow_control,
-        )
         binding.watchRoomPauseButton.isVisible = WatchRoomManager.canControlPlayback()
         binding.watchRoomResumeButton.isVisible = WatchRoomManager.canControlPlayback()
         updateFocusChain(state)
         binding.watchRoomActiveName.text = state.room
-        val role = if (state.isPresenter) getString(R.string.watch_room_presenter) else getString(R.string.watch_room_viewer)
+        val watching = state.streamSessions.values.flatMap { it.watchers }.toSet().size
         val ping = if (state.rttMs > 0) " · ${state.rttMs} ms" else ""
-        binding.watchRoomActiveMeta.text = "$role$ping"
+        binding.watchRoomActiveMeta.text = "${state.participants.size} members · $watching watching$ping"
         binding.watchRoomReadyButton.text = if (state.isReady) {
             getString(R.string.watch_room_ready)
         } else {
@@ -219,9 +213,19 @@ class WatchRoomActivity : AppCompatActivity() {
         binding.watchRoomSharedTitle.text = stream?.let {
             listOf(it.mediaTitle, it.episodeLabel).filter { it.isNotBlank() }.joinToString(" - ")
         } ?: getString(R.string.watch_room_waiting_stream)
-        binding.watchRoomSharedMeta.text = stream?.let { "Shared by ${it.sharedBy ?: "room"}" }
-            ?: getString(R.string.watch_room_waiting_stream_hint)
-        binding.watchRoomPlaySharedButton.isEnabled = stream != null
+        val streamId = stream?.let { ani.sanin.together.WatchRoomManager.streamIdOf(it) }
+        val session = streamId?.let { state.streamSessions[it] }
+        val watchers = session?.watchers?.size ?: 0
+        val position = session?.positionMs?.let { formatWatchTime(it) }
+        binding.watchRoomSharedMeta.text = stream?.let {
+            listOfNotNull(
+                "Shared by ${it.sharedBy ?: "room"}",
+                "$watchers watching",
+                position?.let { time -> "at $time" },
+            ).joinToString(" · ")
+        } ?: getString(R.string.watch_room_waiting_stream_hint)
+        binding.watchRoomPlaySharedButton.isEnabled =
+            state.sharedStreams.isNotEmpty() || state.sharedStream != null
         binding.watchRoomMembersList.removeAllViews()
         state.participants.forEach { participant ->
             val roleTag = when (participant.role) {
@@ -251,6 +255,18 @@ class WatchRoomActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatWatchTime(ms: Long): String {
+        val total = (ms / 1000L).coerceAtLeast(0L)
+        val hours = total / 3600L
+        val minutes = (total % 3600L) / 60L
+        val seconds = total % 60L
+        return if (hours > 0) {
+            String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
     private fun getThemeColor(attr: Int): Int {
         val typed = obtainStyledAttributes(intArrayOf(attr))
         val color = typed.getColor(0, android.graphics.Color.WHITE)
@@ -261,26 +277,15 @@ class WatchRoomActivity : AppCompatActivity() {
     private fun updateFocusChain(state: WatchRoomState) {
         val active = state.isConnected || state.status == WatchRoomStatus.CONNECTING
         val controlsVisible = active && WatchRoomManager.canControlPlayback()
-        val allowVisible = active && state.isPresenter
-        val firstControl = when {
-            allowVisible -> R.id.watchRoomAllowControlButton
-            controlsVisible -> R.id.watchRoomPauseButton
-            else -> R.id.watchRoomReadyButton
-        }
-        binding.watchRoomAllowControlButton.nextFocusUpId = R.id.watchRoomActiveName
-        binding.watchRoomAllowControlButton.nextFocusDownId =
-            if (controlsVisible) R.id.watchRoomPauseButton else R.id.watchRoomReadyButton
-        binding.watchRoomPauseButton.nextFocusUpId =
-            if (allowVisible) R.id.watchRoomAllowControlButton else R.id.watchRoomActiveName
+        val firstControl = if (controlsVisible) R.id.watchRoomPauseButton else R.id.watchRoomReadyButton
+        binding.watchRoomPauseButton.nextFocusUpId = R.id.watchRoomActiveName
         binding.watchRoomPauseButton.nextFocusDownId = R.id.watchRoomReadyButton
         binding.watchRoomPauseButton.nextFocusRightId = R.id.watchRoomResumeButton
-        binding.watchRoomResumeButton.nextFocusUpId = binding.watchRoomPauseButton.nextFocusUpId
+        binding.watchRoomResumeButton.nextFocusUpId = R.id.watchRoomActiveName
         binding.watchRoomResumeButton.nextFocusDownId = R.id.watchRoomReadyButton
         binding.watchRoomResumeButton.nextFocusLeftId = R.id.watchRoomPauseButton
         binding.watchRoomReadyButton.nextFocusUpId =
-            if (controlsVisible) R.id.watchRoomResumeButton
-            else if (allowVisible) R.id.watchRoomAllowControlButton
-            else R.id.watchRoomActiveName
+            if (controlsVisible) R.id.watchRoomResumeButton else R.id.watchRoomActiveName
         binding.watchRoomReadyButton.nextFocusDownId = R.id.watchRoomPlaySharedButton
         binding.watchRoomPlaySharedButton.nextFocusUpId = R.id.watchRoomReadyButton
         binding.watchRoomPlaySharedButton.nextFocusDownId = R.id.watchRoomChatInput
@@ -303,7 +308,6 @@ class WatchRoomActivity : AppCompatActivity() {
             binding.watchRoomRandomButton,
             binding.watchRoomCreateButton,
             binding.watchRoomJoinButton,
-            binding.watchRoomAllowControlButton,
             binding.watchRoomPauseButton,
             binding.watchRoomResumeButton,
             binding.watchRoomReadyButton,

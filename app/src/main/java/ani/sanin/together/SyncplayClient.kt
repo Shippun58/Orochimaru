@@ -378,8 +378,9 @@ class SyncplayClient {
 
     private fun parseRoleTag(filename: String?): Pair<TogetherRole, String>? {
         if (filename.isNullOrBlank()) return null
-        val match = Regex("""\[sn\|([ph])\|([a-fA-F0-9]+)]""").find(filename) ?: return null
-        val role = if (match.groupValues[1] == "p") TogetherRole.PRESENTER else TogetherRole.VIEWER
+        val match = Regex("""\[(?:sn|dt)\|([phvg])\|([a-fA-F0-9]+)]""").find(filename) ?: return null
+        val presenter = match.groupValues[1] in setOf("p", "h")
+        val role = if (presenter) TogetherRole.PRESENTER else TogetherRole.VIEWER
         return role to match.groupValues[2]
     }
 

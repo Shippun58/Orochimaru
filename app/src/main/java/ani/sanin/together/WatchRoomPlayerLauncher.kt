@@ -19,6 +19,7 @@ object WatchRoomPlayerLauncher {
             return
         }
 
+        WatchRoomManager.startWatching(stream)
         val mediaId = (stream.videoUrl.hashCode() % 1_000_000).let { if (it < 0) -it + 1 else it + 1 }
         val title = listOf(stream.mediaTitle, stream.episodeLabel)
             .filter { it.isNotBlank() }.joinToString(" - ")

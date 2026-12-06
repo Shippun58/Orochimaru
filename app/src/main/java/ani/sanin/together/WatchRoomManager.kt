@@ -32,6 +32,13 @@ data class WatchRoomMessage(
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
+data class StreamPlaybackState(
+    val positionMs: Long = 0L,
+    val paused: Boolean = true,
+    val updatedAtMs: Long = System.currentTimeMillis(),
+    val watchers: Set<String> = emptySet(),
+)
+
 data class WatchRoomState(
     val status: WatchRoomStatus = WatchRoomStatus.DISCONNECTED,
     val room: String = "",
@@ -39,18 +46,17 @@ data class WatchRoomState(
     val username: String = "",
     val role: TogetherRole = TogetherRole.VIEWER,
     val isReady: Boolean = true,
-    val allowViewerControl: Boolean = false,
     val rttMs: Int = 0,
     val participants: List<SyncplayParticipant> = emptyList(),
     val messages: List<WatchRoomMessage> = emptyList(),
     val sharedStream: TogetherStream? = null,
     val sharedStreams: List<TogetherStream> = emptyList(),
-    val presenterName: String? = null,
+    val streamSessions: Map<String, StreamPlaybackState> = emptyMap(),
+    val watchingStreamId: String? = null,
     val localStreamName: String? = null,
     val errorMessage: String? = null,
 ) {
     val isConnected: Boolean get() = status == WatchRoomStatus.CONNECTED
-    val isPresenter: Boolean get() = role == TogetherRole.PRESENTER
     val inviteUrl: String get() = if (room.isNotBlank()) TogetherLink.createUrl(room, server) else ""
 }
 
@@ -70,13 +76,12 @@ object WatchRoomManager {
     private const val PREF_SERVER = "together_last_server"
     private const val PREF_USERNAME = "together_last_username"
     private const val SUPPRESS_SYNC_MS = 1200L
+    private const val SYNC_INTERVAL_MS = 1000L
+    private const val RETRY_COUNT = 12
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val client = SyncplayClient()
     private val localTagId = UUID.randomUUID().toString().replace("-", "").take(8)
-    private var lastStreamId = ""
-    private var lastParticipantCount = 0
-    private var lastParticipantNames = emptySet<String>()
 
     private val _state = MutableStateFlow(
         WatchRoomState(
@@ -91,6 +96,7 @@ object WatchRoomManager {
     private var eventCollectorJob: Job? = null
     private var syncTickerJob: Job? = null
     private var reconnectJob: Job? = null
+    private var applyStateJob: Job? = null
     private var suppressOutgoingUntilMs = 0L
     private var speedChanged = false
     private var lastConnect: Triple<String, String, String>? = null
@@ -145,8 +151,6 @@ object WatchRoomManager {
         val cleanServer = TogetherLink.normalizeServer(server)
         val cleanUser = username.trim().ifBlank { loadDefaultUsername() }
         manualDisconnect = false
-        lastParticipantCount = 0
-        lastParticipantNames = emptySet()
         reconnectJob?.cancel()
         reconnectJob = null
         lastConnect = Triple(cleanRoom, cleanServer, cleanUser)
@@ -159,7 +163,6 @@ object WatchRoomManager {
                 server = cleanServer,
                 username = cleanUser,
                 role = role,
-                allowViewerControl = false,
                 participants = emptyList(),
                 messages = listOf(
                     WatchRoomMessage(
@@ -170,7 +173,8 @@ object WatchRoomManager {
                 ),
                 sharedStream = null,
                 sharedStreams = emptyList(),
-                presenterName = if (role == TogetherRole.PRESENTER) cleanUser else null,
+                streamSessions = emptyMap(),
+                watchingStreamId = null,
                 errorMessage = null,
             )
         }
@@ -180,13 +184,11 @@ object WatchRoomManager {
 
     fun leaveRoom() {
         manualDisconnect = true
+        stopWatching(showSnack = false)
         reconnectJob?.cancel()
         reconnectJob = null
         syncTickerJob?.cancel()
         syncTickerJob = null
-        if (_state.value.isPresenter && _state.value.isConnected) {
-            client.sendSideband(lastStreamId.ifBlank { "room" }, "X:close")
-        }
         client.disconnect()
         appContext?.stopService(Intent(appContext, WatchRoomService::class.java))
         lastConnect = null
@@ -196,17 +198,16 @@ object WatchRoomManager {
                 participants = emptyList(),
                 sharedStream = null,
                 sharedStreams = emptyList(),
-                presenterName = null,
-                allowViewerControl = false,
+                streamSessions = emptyMap(),
+                watchingStreamId = null,
                 errorMessage = null,
             )
         }
     }
 
     fun toggleReady() {
-        val current = _state.value
-        if (!current.isConnected) return
-        val next = !current.isReady
+        if (!_state.value.isConnected) return
+        val next = !_state.value.isReady
         _state.update { it.copy(isReady = next) }
         client.sendReady(next)
     }
@@ -216,33 +217,7 @@ object WatchRoomManager {
         client.sendChat(message)
     }
 
-    fun canControlPlayback(): Boolean =
-        _state.value.isConnected && (_state.value.isPresenter || _state.value.allowViewerControl)
-
-    fun toggleViewerControl() {
-        if (!_state.value.isConnected || !_state.value.isPresenter) return
-        val next = !_state.value.allowViewerControl
-        _state.update { it.copy(allowViewerControl = next) }
-        client.sendSideband(localTagId, "A:${if (next) "1" else "0"}")
-    }
-
-    fun pausePlayback() {
-        if (!canControlPlayback()) return
-        if (_state.value.isPresenter) {
-            scope.launch(Dispatchers.Main) { playerBridge?.syncPause() }
-        } else {
-            client.sendSideband(localTagId, "R:pause")
-        }
-    }
-
-    fun resumePlayback() {
-        if (!canControlPlayback()) return
-        if (_state.value.isPresenter) {
-            scope.launch(Dispatchers.Main) { playerBridge?.syncPlay() }
-        } else {
-            client.sendSideband(localTagId, "R:resume")
-        }
-    }
+    fun canControlPlayback(): Boolean = _state.value.isConnected
 
     fun canShareCurrentStream(): Boolean {
         val stream = playerBridge?.getCurrentShareableStream() ?: return false
@@ -258,8 +233,7 @@ object WatchRoomManager {
         if (!_state.value.isConnected) return false
         if (!TogetherStream.isValidShareUrl(stream.videoUrl)) return false
         val payload = TogetherStream.serializeStreamPayload(stream)
-        val streamId = UUID.randomUUID().toString().replace("-", "").take(6)
-        lastStreamId = streamId
+        val streamId = streamIdOf(stream)
         val safe = stream.copy(
             headers = TogetherStream.safeHeaders(stream.headers),
             sharedBy = _state.value.username,
@@ -267,73 +241,183 @@ object WatchRoomManager {
         )
         _state.update {
             it.copy(
-                role = TogetherRole.PRESENTER,
                 sharedStream = safe,
-                sharedStreams = (_state.value.sharedStreams + safe)
-                    .distinctBy { it.sharedById ?: it.videoUrl }
+                sharedStreams = (it.sharedStreams + safe)
+                    .distinctBy { item -> streamIdOf(item) }
                     .takeLast(12),
-                presenterName = _state.value.username,
                 localStreamName = "${safe.mediaTitle} ${safe.episodeLabel}".trim(),
             )
         }
         updateFileMetadata("${safe.mediaTitle} - ${safe.episodeLabel}")
         client.sendSideband(streamId, payload)
-        appendSystemMessage("Shared stream: ${safe.mediaTitle} (${safe.episodeLabel})")
+        val title = "${safe.mediaTitle} ${safe.episodeLabel}".trim()
+        appendSystemMessage("Shared stream: $title")
+        snackString("Stream shared: $title")
         return true
+    }
+
+    fun startWatching(stream: TogetherStream) {
+        val id = streamIdOf(stream)
+        if (_state.value.watchingStreamId == id) return
+        stopWatching(showSnack = false)
+        val session = sessionOf(id)
+        _state.update { it.copy(watchingStreamId = id) }
+        updateSession(id, watcher = _state.value.username)
+        val title = listOf(stream.mediaTitle, stream.episodeLabel)
+            .filter { it.isNotBlank() }.joinToString(" - ")
+            .ifBlank { "stream" }
+        appendSystemMessage("Joined $title")
+        snackString("Joined $title")
+        sendWatchSideband(id, "ASK")
+        sendWatchSideband(id, "JOIN:${session.positionMs}:${session.paused.toInt()}")
+    }
+
+    fun stopWatching(showSnack: Boolean = true) {
+        val id = _state.value.watchingStreamId ?: return
+        val bridge = playerBridge
+        if (bridge != null && bridge.isPlayerReady()) {
+            updateSession(id, bridge.getCurrentPositionMs(), bridge.isPlayerPaused())
+        }
+        sendWatchSideband(id, "LEAVE")
+        updateSession(id, watcher = _state.value.username, removeWatcher = true)
+        _state.update { it.copy(watchingStreamId = null) }
+        if (showSnack) snackString("Left stream")
     }
 
     fun attachPlayer(bridge: WatchRoomPlayerBridge, initialLabel: String? = null) {
         playerBridge = bridge
-        val current = _state.value
         if (!initialLabel.isNullOrBlank()) _state.update { it.copy(localStreamName = initialLabel) }
-        if (current.isConnected) {
-            updateFileMetadata(initialLabel ?: current.localStreamName ?: "Sanin Player")
-            startSyncTicker()
-            if (current.isPresenter) {
-                bridge.getCurrentShareableStream()?.let {
-                    if (TogetherStream.isValidShareUrl(it.videoUrl)) publishSharedStream(it)
-                }
-            }
+        if (!_state.value.isConnected) return
+        updateFileMetadata(initialLabel ?: _state.value.localStreamName ?: "Sanin Player")
+        startSyncTicker()
+        val id = _state.value.watchingStreamId
+        if (id != null) {
+            sendWatchSideband(id, "ASK")
+            applyStoredStateToPlayer(forceSeek = true)
         }
     }
 
     fun detachPlayer(bridge: WatchRoomPlayerBridge) {
         if (playerBridge !== bridge) return
+        stopWatching(showSnack = false)
         playerBridge = null
         syncTickerJob?.cancel()
         syncTickerJob = null
+        applyStateJob?.cancel()
+        applyStateJob = null
         if (_state.value.isConnected) updateFileMetadata("Browsing Sanin")
     }
 
     fun notifyLocalPlayPause(paused: Boolean, positionMs: Long) {
         if (!_state.value.isConnected || System.currentTimeMillis() < suppressOutgoingUntilMs) return
-        val state = _state.value
-        if (!state.isPresenter && !state.allowViewerControl) return
-        if (!state.isPresenter) {
-            client.sendSideband(localTagId, if (paused) "R:pause" else "R:resume")
-            return
-        }
-        client.sendState(
-            positionSec = (positionMs / 1000.0).coerceAtLeast(0.0),
-            paused = paused,
-            doSeek = false,
-            clientRttSec = state.rttMs / 1000.0,
-        )
+        val id = _state.value.watchingStreamId ?: return
+        val position = positionMs.coerceAtLeast(0L)
+        updateSession(id, position, paused)
+        sendWatchSideband(id, "PLAY:${position}:${paused.toInt()}")
     }
 
     fun notifyLocalSeek(positionMs: Long, paused: Boolean) {
         if (!_state.value.isConnected || System.currentTimeMillis() < suppressOutgoingUntilMs) return
-        val state = _state.value
-        if (!state.isPresenter && !state.allowViewerControl) return
-        if (!state.isPresenter) {
-            client.sendSideband(localTagId, "R:seek:${(positionMs / 1000.0).coerceAtLeast(0.0)}")
-            return
+        val id = _state.value.watchingStreamId ?: return
+        val position = positionMs.coerceAtLeast(0L)
+        updateSession(id, position, paused)
+        sendWatchSideband(id, "PLAY:${position}:${paused.toInt()}")
+    }
+
+    fun pausePlayback() {
+        setLocalPlayback(paused = true)
+    }
+
+    fun resumePlayback() {
+        setLocalPlayback(paused = false)
+    }
+
+    private fun setLocalPlayback(paused: Boolean) {
+        val bridge = playerBridge ?: return
+        scope.launch(Dispatchers.Main) {
+            if (!bridge.isPlayerReady()) return@launch
+            if (bridge.isPlayerPaused() == paused) return@launch
+            suppressOutgoingUntilMs = System.currentTimeMillis() + SUPPRESS_SYNC_MS
+            if (paused) bridge.syncPause() else bridge.syncPlay()
+            val position = bridge.getCurrentPositionMs().coerceAtLeast(0L)
+            val id = _state.value.watchingStreamId
+            if (id != null) {
+                updateSession(id, position, paused)
+                sendWatchSideband(id, "PLAY:${position}:${paused.toInt()}")
+            }
         }
-        client.sendState(
-            positionSec = (positionMs / 1000.0).coerceAtLeast(0.0),
-            paused = paused,
-            doSeek = true,
-            clientRttSec = state.rttMs / 1000.0,
+    }
+
+    fun streamIdOf(stream: TogetherStream): String =
+        stream.sharedById ?: abs(stream.videoUrl.hashCode()).toString().take(6)
+
+    private fun sessionOf(id: String): StreamPlaybackState =
+        _state.value.streamSessions[id] ?: StreamPlaybackState()
+
+    private fun Boolean.toInt(): Int = if (this) 1 else 0
+
+    private fun updateSession(
+        id: String,
+        positionMs: Long? = null,
+        paused: Boolean? = null,
+        watcher: String? = null,
+        removeWatcher: Boolean = false,
+    ) {
+        _state.update { state ->
+            val current = state.streamSessions[id] ?: StreamPlaybackState()
+            val watchers = when {
+                watcher == null -> current.watchers
+                removeWatcher -> current.watchers - watcher
+                else -> current.watchers + watcher
+            }
+            val updated = current.copy(
+                positionMs = positionMs ?: current.positionMs,
+                paused = paused ?: current.paused,
+                updatedAtMs = System.currentTimeMillis(),
+                watchers = watchers,
+            )
+            state.copy(streamSessions = state.streamSessions + (id to updated))
+        }
+    }
+
+    private fun sendWatchSideband(streamId: String, command: String) {
+        if (!_state.value.isConnected) return
+        client.sendSideband(streamId, command)
+    }
+
+    private fun applyStoredStateToPlayer(forceSeek: Boolean) {
+        applyStateJob?.cancel()
+        applyStateJob = scope.launch(Dispatchers.Main) {
+            val id = _state.value.watchingStreamId ?: return@launch
+            repeat(RETRY_COUNT) { attempt ->
+                val bridge = playerBridge
+                val session = sessionOf(id)
+                if (bridge != null && bridge.isPlayerReady()) {
+                    applyStreamStateToPlayer(bridge, session.positionMs, session.paused, forceSeek)
+                    return@launch
+                }
+                if (attempt == RETRY_COUNT - 1) snackString("Waiting for player to load")
+                delay(250)
+            }
+        }
+    }
+
+    private fun applyStreamStateToPlayer(
+        bridge: WatchRoomPlayerBridge,
+        positionMs: Long,
+        paused: Boolean,
+        forceSeek: Boolean,
+    ) {
+        suppressOutgoingUntilMs = System.currentTimeMillis() + SUPPRESS_SYNC_MS
+        if (paused != bridge.isPlayerPaused()) {
+            if (paused) bridge.syncPause() else bridge.syncPlay()
+        }
+        applyRemotePosition(
+            bridge = bridge,
+            remoteSec = positionMs / 1000.0,
+            remotePaused = paused,
+            doSeek = false,
+            forceSeek = forceSeek,
         )
     }
 
@@ -341,22 +425,27 @@ object WatchRoomManager {
         syncTickerJob?.cancel()
         syncTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {
-                delay(1500)
+                delay(SYNC_INTERVAL_MS)
                 val bridge = playerBridge ?: continue
-                if (!_state.value.isConnected || !bridge.isPlayerReady()) continue
-                if (!_state.value.isPresenter && _state.value.presenterName != null) continue
+                val state = _state.value
+                if (!state.isConnected || !bridge.isPlayerReady()) continue
+                val position = bridge.getCurrentPositionMs().coerceAtLeast(0L)
+                val paused = bridge.isPlayerPaused()
                 client.sendState(
-                    positionSec = bridge.getCurrentPositionMs() / 1000.0,
-                    paused = bridge.isPlayerPaused(),
-                    clientRttSec = _state.value.rttMs / 1000.0,
+                    positionSec = position / 1000.0,
+                    paused = paused,
+                    clientRttSec = state.rttMs / 1000.0,
                 )
+                val id = state.watchingStreamId ?: continue
+                updateSession(id, position, paused)
+                sendWatchSideband(id, "PLAY:${position}:${paused.toInt()}")
             }
         }
     }
 
     private fun updateFileMetadata(label: String) {
         if (!_state.value.isConnected) return
-        val roleCode = if (_state.value.isPresenter) "p" else "v"
+        val roleCode = if (_state.value.role == TogetherRole.PRESENTER) "p" else "v"
         client.sendSetFile("${label.take(220)} [sn|$roleCode|$localTagId]")
     }
 
@@ -405,18 +494,16 @@ object WatchRoomManager {
                 }
                 appendSystemMessage("Joined room '${event.room}' as ${event.username}")
                 client.sendReady(_state.value.isReady, manuallyInitiated = false)
-                if (_state.value.isPresenter) {
-                    _state.update { it.copy(presenterName = _state.value.username) }
-                    playerBridge?.getCurrentShareableStream()?.let {
-                        if (TogetherStream.isValidShareUrl(it.videoUrl)) publishSharedStream(it)
-                    }
-                }
                 val label = playerBridge?.getCurrentShareableStream()?.let {
                     "${it.mediaTitle} - ${it.episodeLabel}"
                 } ?: _state.value.localStreamName ?: "Sanin Player"
                 updateFileMetadata(label)
                 if (playerBridge != null) startSyncTicker()
-                if (!_state.value.isPresenter) client.sendSideband(localTagId, "W:$localTagId")
+                val id = _state.value.watchingStreamId
+                if (id != null) {
+                    sendWatchSideband(id, "ASK")
+                    sendWatchSideband(id, "JOIN:${sessionOf(id).positionMs}:${sessionOf(id).paused.toInt()}")
+                }
             }
 
             is SyncplayEvent.Disconnected -> {
@@ -426,6 +513,7 @@ object WatchRoomManager {
                     it.copy(
                         status = WatchRoomStatus.DISCONNECTED,
                         participants = emptyList(),
+                        watchingStreamId = null,
                         errorMessage = event.reason,
                     )
                 }
@@ -444,18 +532,7 @@ object WatchRoomManager {
             }
 
             is SyncplayEvent.UsersChanged -> {
-                val previous = lastParticipantCount
-                val previousNames = lastParticipantNames
-                val currentNames = event.participants.map { it.username }.toSet()
-                lastParticipantCount = event.participants.size
-                lastParticipantNames = currentNames
                 _state.update { it.copy(participants = event.participants) }
-                val joined = event.participants.firstOrNull { it.username !in previousNames }
-                if (_state.value.isPresenter && previous > 0 && event.participants.size > previous) {
-                    val message = "${joined?.username ?: "A viewer"} joined the WatchRoom"
-                    appendSystemMessage(message)
-                    snackString(message)
-                }
             }
 
             is SyncplayEvent.ChatReceived -> _state.update {
@@ -466,102 +543,81 @@ object WatchRoomManager {
             }
 
             is SyncplayEvent.SidebandReceived -> handleSidebandPayload(event)
-            is SyncplayEvent.StateUpdate -> handleRemoteState(event)
+            is SyncplayEvent.StateUpdate -> {
+                if (event.serverRttMs > 0) _state.update { it.copy(rttMs = event.serverRttMs) }
+            }
         }
     }
 
     private fun handleSidebandPayload(event: SyncplayEvent.SidebandReceived) {
         val payload = event.payload
-        when {
-            payload.startsWith("S:") -> {
-                val stream = TogetherStream.deserializeStreamPayload(
-                    payload,
-                    sharedBy = event.sender,
-                    sharedById = event.streamId,
-                )
-                if (stream != null) {
-                    _state.update {
-                        it.copy(
-                            sharedStream = stream,
-                            sharedStreams = (it.sharedStreams + stream)
-                                .distinctBy { item -> item.sharedById ?: item.videoUrl }
-                                .takeLast(12),
-                            presenterName = it.presenterName ?: stream.sharedBy ?: event.sender,
-                        )
-                    }
-                    if (event.sender != _state.value.username) {
-                        appendSystemMessage("${event.sender} shared: ${stream.mediaTitle} (${stream.episodeLabel})")
-                    }
+        if (payload.startsWith("S:")) {
+            val stream = TogetherStream.deserializeStreamPayload(
+                payload,
+                sharedBy = event.sender,
+                sharedById = event.streamId,
+            )
+            if (stream != null) {
+                _state.update {
+                    it.copy(
+                        sharedStream = stream,
+                        sharedStreams = (it.sharedStreams + stream)
+                            .distinctBy { item -> streamIdOf(item) }
+                            .takeLast(12),
+                    )
+                }
+                if (event.sender != _state.value.username) {
+                    val title = "${stream.mediaTitle} ${stream.episodeLabel}".trim()
+                    appendSystemMessage("${event.sender} shared: $title")
+                    snackString("${event.sender} shared a stream")
+                }
+            }
+            return
+        }
+
+        val parts = payload.split(':')
+        when (parts.firstOrNull()) {
+            "ASK" -> {
+                if (_state.value.watchingStreamId == event.streamId) broadcastCurrentState(event.streamId)
+            }
+
+            "JOIN" -> {
+                val position = parts.getOrNull(1)?.toLongOrNull() ?: sessionOf(event.streamId).positionMs
+                val paused = parts.getOrNull(2)?.toIntOrNull() == 1
+                updateSession(event.streamId, position, paused, watcher = event.sender)
+                if (event.sender != _state.value.username) {
+                    snackString("${event.sender} joined the stream")
+                }
+                if (_state.value.watchingStreamId == event.streamId) broadcastCurrentState(event.streamId)
+            }
+
+            "LEAVE" -> {
+                updateSession(event.streamId, watcher = event.sender, removeWatcher = true)
+                if (event.sender != _state.value.username) {
+                    snackString("${event.sender} left the stream")
                 }
             }
 
-            payload.startsWith("W:") -> {
-                if (_state.value.isPresenter) {
-                    playerBridge?.getCurrentShareableStream()?.let { publishSharedStream(it) }
-                        ?: _state.value.sharedStream?.let { publishSharedStream(it) }
-                }
-            }
-
-            payload == "X:close" -> {
-                if (event.sender != _state.value.username) appendSystemMessage("Presenter closed the WatchRoom")
-            }
-
-            payload == "A:1" || payload == "A:0" -> {
-                val fromPresenter = event.sender == _state.value.presenterName ||
-                    _state.value.participants.any {
-                        it.username == event.sender && it.role == TogetherRole.PRESENTER
-                    }
-                if (fromPresenter || _state.value.isPresenter) {
-                    _state.update { it.copy(allowViewerControl = payload == "A:1") }
-                }
-            }
-
-            payload == "R:pause" -> {
+            "PLAY" -> {
+                val position = parts.getOrNull(1)?.toLongOrNull() ?: return
+                val paused = parts.getOrNull(2)?.toIntOrNull() == 1
+                updateSession(event.streamId, position, paused, watcher = event.sender)
+                if (_state.value.watchingStreamId != event.streamId) return
+                if (event.sender == _state.value.username) return
                 val bridge = playerBridge ?: return
-                if (_state.value.isPresenter && _state.value.allowViewerControl &&
-                    bridge.isPlayerReady() && !bridge.isPlayerPaused()
-                ) {
-                    scope.launch(Dispatchers.Main) { bridge.syncPause() }
-                }
+                if (!bridge.isPlayerReady()) return
+                applyStreamStateToPlayer(bridge, position, paused, forceSeek = false)
             }
-
-            payload == "R:resume" -> {
-                val bridge = playerBridge ?: return
-                if (_state.value.isPresenter && _state.value.allowViewerControl &&
-                    bridge.isPlayerReady() && bridge.isPlayerPaused()
-                ) {
-                    scope.launch(Dispatchers.Main) { bridge.syncPlay() }
-                }
-            }
-
-            payload.startsWith("R:seek:") -> {
-                val bridge = playerBridge ?: return
-                val target = payload.removePrefix("R:seek:").toDoubleOrNull() ?: return
-                if (_state.value.isPresenter && _state.value.allowViewerControl && bridge.isPlayerReady()) {
-                    scope.launch(Dispatchers.Main) {
-                        bridge.syncSeekTo((target * 1000.0).toLong().coerceAtLeast(0L))
-                    }
-                }
-            }
-
         }
     }
 
-    private fun handleRemoteState(update: SyncplayEvent.StateUpdate) {
-        if (update.serverRttMs > 0) _state.update { it.copy(rttMs = update.serverRttMs) }
-        val state = _state.value
+    private fun broadcastCurrentState(streamId: String) {
         val bridge = playerBridge ?: return
         if (!bridge.isPlayerReady()) return
-        if (update.setBy == state.username) return
-        if (state.presenterName != null && update.setBy != state.presenterName) return
-        if (update.hasClientIgnoring || update.hasServerIgnoring) return
-        scope.launch(Dispatchers.Main) {
-            suppressOutgoingUntilMs = System.currentTimeMillis() + SUPPRESS_SYNC_MS
-            if (update.paused != null && update.paused != bridge.isPlayerPaused()) {
-                if (update.paused) bridge.syncPause() else bridge.syncPlay()
-            }
-            update.positionSec?.let { applyRemotePosition(bridge, it, update.paused, update.doSeek) }
-        }
+        val position = bridge.getCurrentPositionMs().coerceAtLeast(0L)
+        val paused = bridge.isPlayerPaused()
+        updateSession(streamId, position, paused)
+        sendWatchSideband(streamId, "PLAY:${position}:${paused.toInt()}")
     }
 
     private fun applyRemotePosition(
@@ -569,13 +625,14 @@ object WatchRoomManager {
         remoteSec: Double,
         remotePaused: Boolean?,
         doSeek: Boolean,
+        forceSeek: Boolean = false,
     ) {
         val compensated = if (remotePaused == false) remoteSec + _state.value.rttMs / 2000.0 else remoteSec
         val targetMs = (compensated * 1000.0).toLong().coerceAtLeast(0L)
         val localMs = bridge.getCurrentPositionMs()
         val difference = abs(targetMs - localMs)
         when {
-            doSeek || difference > 2500L -> {
+            forceSeek || doSeek || difference > 2500L -> {
                 resetSpeed(bridge)
                 bridge.syncSeekTo(targetMs)
             }

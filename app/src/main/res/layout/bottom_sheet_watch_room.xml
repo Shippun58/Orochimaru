@@ -141,19 +141,6 @@
             app:cornerRadius="14dp"
             app:icon="@drawable/ic_round_person_24" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/watchSheetAllowControlButton"
-            style="@style/WatchRoomButton"
-            android:focusable="true"
-            android:clickable="true"
-            android:layout_width="match_parent"
-            android:layout_height="46dp"
-            android:layout_marginTop="8dp"
-            android:nextFocusDown="@id/watchSheetShareStream"
-            android:text="@string/watch_room_allow_control"
-            app:cornerRadius="14dp"
-            app:icon="@drawable/ic_round_person_24" />
-
         <LinearLayout
             android:id="@+id/watchSheetPlaybackControls"
             android:layout_width="match_parent"

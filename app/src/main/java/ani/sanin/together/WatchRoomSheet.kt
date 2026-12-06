@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 class WatchRoomSheet : BottomSheetDialogFragment() {
     private var _binding: BottomSheetWatchRoomBinding? = null
     private val binding get() = _binding!!
+    private var inPlayer = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -34,6 +35,7 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        inPlayer = arguments?.getBoolean(ARG_IN_PLAYER, false) == true
         WatchRoomManager.init(requireContext())
         binding.watchSheetChatLog.movementMethod = ScrollingMovementMethod()
         dialog?.window?.let { TvKeyboardUtil.retainWindowFocus(it) }
@@ -58,7 +60,6 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
             startActivity(Intent(requireContext(), WatchRoomActivity::class.java))
             dismiss()
         }
-        binding.watchSheetAllowControlButton.setOnClickListener { WatchRoomManager.toggleViewerControl() }
         binding.watchSheetPauseButton.setOnClickListener { WatchRoomManager.pausePlayback() }
         binding.watchSheetResumeButton.setOnClickListener { WatchRoomManager.resumePlayback() }
         binding.watchSheetShareStream.setOnClickListener {
@@ -110,7 +111,6 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
             binding.watchSheetJoinInput,
             binding.watchSheetJoinButton,
             binding.watchSheetFullPage,
-            binding.watchSheetAllowControlButton,
             binding.watchSheetPauseButton,
             binding.watchSheetResumeButton,
             binding.watchSheetShareStream,
@@ -152,33 +152,26 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
     private fun updateFocusChain(state: WatchRoomState) {
         val active = state.isConnected || state.status == WatchRoomStatus.CONNECTING
         val controlsVisible = active && WatchRoomManager.canControlPlayback()
-        val allowVisible = active && state.isPresenter
 
         binding.watchSheetFullPage.nextFocusDownId =
-            if (allowVisible) R.id.watchSheetAllowControlButton
-            else if (controlsVisible) R.id.watchSheetPauseButton
-            else R.id.watchSheetShareStream
-
-        binding.watchSheetAllowControlButton.nextFocusUpId = R.id.watchSheetFullPage
-        binding.watchSheetAllowControlButton.nextFocusDownId =
             if (controlsVisible) R.id.watchSheetPauseButton else R.id.watchSheetShareStream
 
-        val controlsUp = if (allowVisible) R.id.watchSheetAllowControlButton else R.id.watchSheetFullPage
-        binding.watchSheetPauseButton.nextFocusUpId = controlsUp
+        binding.watchSheetPauseButton.nextFocusUpId = R.id.watchSheetFullPage
         binding.watchSheetPauseButton.nextFocusDownId = R.id.watchSheetShareStream
         binding.watchSheetPauseButton.nextFocusRightId = R.id.watchSheetResumeButton
-        binding.watchSheetResumeButton.nextFocusUpId = controlsUp
+        binding.watchSheetResumeButton.nextFocusUpId = R.id.watchSheetFullPage
         binding.watchSheetResumeButton.nextFocusDownId = R.id.watchSheetShareStream
         binding.watchSheetResumeButton.nextFocusLeftId = R.id.watchSheetPauseButton
 
         binding.watchSheetShareStream.nextFocusUpId =
-            if (controlsVisible) R.id.watchSheetResumeButton
-            else if (allowVisible) R.id.watchSheetAllowControlButton
-            else R.id.watchSheetFullPage
-        binding.watchSheetShareStream.nextFocusDownId = R.id.watchSheetPlayShared
+            if (controlsVisible) R.id.watchSheetResumeButton else R.id.watchSheetFullPage
+        val playSharedVisible = binding.watchSheetPlayShared.isVisible
+        binding.watchSheetShareStream.nextFocusDownId =
+            if (playSharedVisible) R.id.watchSheetPlayShared else R.id.watchSheetChatLog
         binding.watchSheetPlayShared.nextFocusUpId = R.id.watchSheetShareStream
         binding.watchSheetPlayShared.nextFocusDownId = R.id.watchSheetChatLog
-        binding.watchSheetChatLog.nextFocusUpId = R.id.watchSheetPlayShared
+        binding.watchSheetChatLog.nextFocusUpId =
+            if (playSharedVisible) R.id.watchSheetPlayShared else R.id.watchSheetShareStream
         binding.watchSheetChatLog.nextFocusDownId = R.id.watchSheetChatInput
         binding.watchSheetChatInput.nextFocusUpId = R.id.watchSheetChatLog
         binding.watchSheetChatSend.nextFocusUpId = R.id.watchSheetChatLog
@@ -188,7 +181,6 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
         if (focused != null && !focused.isVisible) {
             val target = when {
                 !active -> binding.watchSheetQuickCreate
-                allowVisible -> binding.watchSheetAllowControlButton
                 controlsVisible -> binding.watchSheetPauseButton
                 else -> binding.watchSheetFullPage
             }
@@ -207,23 +199,20 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
         val active = state.isConnected || state.status == WatchRoomStatus.CONNECTING
         binding.watchSheetSetup.isVisible = !active
         binding.watchSheetConnected.isVisible = active
-        binding.watchSheetAllowControlButton.isVisible = active && state.isPresenter
-        binding.watchSheetAllowControlButton.text = getString(
-            if (state.allowViewerControl) R.string.watch_room_allow_control_on
-            else R.string.watch_room_allow_control,
-        )
         binding.watchSheetPlaybackControls.isVisible = active && WatchRoomManager.canControlPlayback()
         binding.watchSheetLeave.isVisible = active
         updateFocusChain(state)
         binding.watchSheetShareStream.isEnabled = WatchRoomManager.canShareCurrentStream()
-        binding.watchSheetPlayShared.isEnabled = state.sharedStream != null
+        binding.watchSheetPlayShared.isVisible = !inPlayer &&
+            (state.sharedStreams.isNotEmpty() || state.sharedStream != null)
+        val watching = state.streamSessions.values.flatMap { it.watchers }.toSet().size
         binding.watchSheetStatus.text = buildString {
             append("Room: ${state.room.ifBlank { "—" }}")
+            append(" · $watching watching")
             if (state.rttMs > 0) append(" · ${state.rttMs} ms")
             if (state.status == WatchRoomStatus.ERROR) state.errorMessage?.let { append(" · $it") }
         }
-        val presenters = state.participants.count { it.role == TogetherRole.PRESENTER }
-        binding.watchSheetMembers.text = "${state.participants.size} members · $presenters presenters"
+        binding.watchSheetMembers.text = "${state.participants.size} members · $watching watching streams"
         binding.watchSheetChatLog.text = state.messages.takeLast(30).joinToString("\n") { message ->
             if (message.isSystem) "[System] ${message.text}" else "${message.sender}: ${message.text}"
         }.ifBlank { getString(R.string.watch_room_no_messages) }
@@ -233,6 +222,10 @@ class WatchRoomSheet : BottomSheetDialogFragment() {
                 binding.watchSheetChatLog.paddingBottom
             binding.watchSheetChatLog.scrollTo(0, scrollAmount.coerceAtLeast(0))
         }
+    }
+
+    companion object {
+        const val ARG_IN_PLAYER = "in_player"
     }
 
     override fun onDestroyView() {

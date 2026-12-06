@@ -719,7 +719,9 @@ class ExoplayerView :
         exoWatchTogether = playerView.findViewById(R.id.exo_watch_together)
         exoWatchTogether.setOnClickListener {
             WatchRoomManager.init(this)
-            WatchRoomSheet().show(supportFragmentManager, "watchRoom")
+            WatchRoomSheet().apply {
+                arguments = Bundle().apply { putBoolean(WatchRoomSheet.ARG_IN_PLAYER, true) }
+            }.show(supportFragmentManager, "watchRoom")
         }
         exoSubtitle = playerView.findViewById(R.id.exo_sub)
         exoAudioTrack = playerView.findViewById(R.id.exo_audio)
