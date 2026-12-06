@@ -68,6 +68,7 @@ object SubscreenBuilder {
         container: LinearLayout,
         sections: List<Section>,
         clear: Boolean = true,
+        onFocusChainChanged: (() -> Unit)? = null,
     ) {
         val inflater = LayoutInflater.from(context)
         if (clear) container.removeAllViews()
@@ -306,7 +307,8 @@ object SubscreenBuilder {
                     if (isExpanding) 180f else 0f,
                 ).apply { duration = if (AnimUtils.enabled(ani.sanin.settings.saving.PrefName.XpandableAnimations)) 250 else 0; interpolator = AccelerateDecelerateInterpolator(); start() }
 
-                if (isExpanding) AnimUtils.rollExpand(items) else AnimUtils.rollCollapse(items)
+                if (isExpanding) AnimUtils.rollExpand(items) else AnimUtils.rollCollapse(items) { onFocusChainChanged?.invoke() }
+                if (isExpanding) onFocusChainChanged?.invoke()
             }
 
             header.setSafeOnClickListener { toggle() }

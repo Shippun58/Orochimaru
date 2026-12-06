@@ -25,8 +25,12 @@ object AnimUtils {
             .start()
     }
 
-    fun rollCollapse(items: View) {
-        if (!enabled()) { items.visibility = View.GONE; return }
+    fun rollCollapse(items: View, onEnd: (() -> Unit)? = null) {
+        if (!enabled()) {
+            items.visibility = View.GONE
+            onEnd?.invoke()
+            return
+        }
         val d = items.resources.displayMetrics.density
         val slideH = items.height.toFloat().coerceAtLeast(12f * d)
         items.animate()
@@ -36,6 +40,7 @@ object AnimUtils {
             .withEndAction {
                 items.visibility = View.GONE
                 items.translationY = 0f
+                onEnd?.invoke()
             }.start()
     }
 

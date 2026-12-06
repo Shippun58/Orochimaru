@@ -2,21 +2,32 @@ package ani.sanin.others.webview
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ImageButton
+import android.widget.ProgressBar
 import android.widget.Toast
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
 import ani.sanin.R
 import ani.sanin.connections.comments.AnikotoAuth
 import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
+import com.google.android.material.button.MaterialButton
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.system.getSerializableExtraCompat
 import uy.kohesive.injekt.Injekt
@@ -24,6 +35,9 @@ import uy.kohesive.injekt.api.get
 
 class CookieCatcher : AppCompatActivity() {
     private lateinit var webView: WebView
+    private lateinit var cookieUrl: TextView
+    private lateinit var cookieProgress: ProgressBar
+    private lateinit var cookieCursor: DpadCursorOverlay
     private lateinit var startUrl: String
     private var captureSession = false
     private var didInject = false
@@ -107,16 +121,49 @@ class CookieCatcher : AppCompatActivity() {
             if (packageName != process) WebView.setDataDirectorySuffix(process)
         }
         setContentView(R.layout.activity_cookie_catcher)
-        FocusEffectUtil.applyFocusListener(findViewById(android.R.id.content))
 
         webView = findViewById(R.id.cookieWebview)
-        webView.addJavascriptInterface(SessionBridge(), "AnikotoBridge")
-        findViewById<android.view.View>(R.id.cookieDone).setOnClickListener {
+        cookieUrl = findViewById(R.id.cookieUrl)
+        cookieProgress = findViewById(R.id.cookieProgress)
+        cookieCursor = findViewById(R.id.cookieCursor)
+        cookieUrl.text = startUrl
+
+        val logo = findViewById<ImageButton>(R.id.cookieLogo)
+        val syncButton = findViewById<MaterialButton>(R.id.cookieSync)
+        val doneButton = findViewById<MaterialButton>(R.id.cookieDone)
+
+        logo.setOnClickListener { finish() }
+        syncButton.setOnClickListener { syncCookies(manual = true) }
+        doneButton.setOnClickListener {
             reloadTried = false
-            captureAnikotoSession(notify = true) { signedIn ->
-                if (signedIn) finish()
+            if (captureSession) {
+                captureAnikotoSession(notify = true) { signedIn ->
+                    if (signedIn) {
+                        flushCookies()
+                        finish()
+                    }
+                }
+            } else {
+                flushCookies()
+                toast("Cookies synced")
+                finish()
             }
         }
+
+        FocusEffectUtil.applyFocusListener(logo)
+        FocusEffectUtil.applyFocusListener(syncButton, cornerRadiusPx = 14f * resources.displayMetrics.density)
+        FocusEffectUtil.applyFocusListener(doneButton, cornerRadiusPx = 14f * resources.displayMetrics.density)
+        FocusEffectUtil.applyFocusListener(webView, cornerRadiusPx = 12f * resources.displayMetrics.density)
+        wireFocusChain(logo, syncButton, webView, doneButton)
+
+        val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+            cookieCursor.attach(webView)
+            findViewById<TextView>(R.id.cookieHint).text =
+                "Cookies sync automatically. D-pad moves the pointer, center taps."
+        }
+
+        webView.addJavascriptInterface(SessionBridge(), "AnikotoBridge")
 
         val cookies: CookieManager? = Injekt.get<NetworkHelper>().cookieJar.manager
         cookies?.setAcceptThirdPartyCookies(webView, true)
@@ -126,7 +173,12 @@ class CookieCatcher : AppCompatActivity() {
             settings.databaseEnabled = true
             settings.domStorageEnabled = true
         }
-        WebView.setWebContentsDebuggingEnabled(true)
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                cookieProgress.isVisible = newProgress in 1..99
+                cookieProgress.progress = newProgress
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
             override fun onReceivedHttpError(
                 view: WebView?,
@@ -141,6 +193,8 @@ class CookieCatcher : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 super.onPageFinished(view, finishedUrl)
+                cookieProgress.isVisible = false
+                cookieUrl.text = finishedUrl?.takeIf { it.isNotBlank() } ?: startUrl
                 view?.evaluateJavascript(loginLoggerJs, null)
                 if (!didInject && injectJs.isNotBlank() &&
                     (finishedUrl == startUrl || finishedUrl == "$startUrl/")
@@ -156,11 +210,45 @@ class CookieCatcher : AppCompatActivity() {
                         captureAnikotoSession(pendingNotify, pendingCallback)
                     }, 600)
                 }
-                cookies?.flush()
+                flushCookies()
             }
         }
 
         webView.loadUrl(startUrl, headers)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (cookieCursor.onDpadKey(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun wireFocusChain(vararg views: View) {
+        views.forEachIndexed { index, view ->
+            if (view.id == View.NO_ID) view.id = View.generateViewId()
+            view.nextFocusUpId = if (index > 0) views[index - 1].id else view.id
+            view.nextFocusDownId = if (index < views.lastIndex) views[index + 1].id else view.id
+            view.nextFocusLeftId = view.id
+            view.nextFocusRightId = view.id
+        }
+    }
+
+    private fun flushCookies() {
+        val currentUrl = webView.url ?: startUrl
+        val cookieHeader = CookieManager.getInstance().getCookie(currentUrl).orEmpty()
+        val count = cookieHeader.split(';').count { it.contains('=') }
+        Injekt.get<NetworkHelper>().cookieJar.flush()
+        Logger.log("COOKIE_BRIDGE: flushed $count cookies for $currentUrl")
+    }
+
+    private fun syncCookies(manual: Boolean) {
+        if (captureSession) {
+            captureAnikotoSession(notify = manual) { ok ->
+                if (manual) toast(if (ok) "Cookies synced" else "Sync failed")
+            }
+            return
+        }
+        flushCookies()
+        if (manual) toast("Cookies synced")
     }
 
     private fun captureAnikotoSession(
@@ -256,6 +344,7 @@ class CookieCatcher : AppCompatActivity() {
         AnikotoAuth.applyCookieString(CookieManager.getInstance().getCookie(currentUrl).orEmpty())
         AnikotoAuth.saveUserId(user)
         if (token.isNotBlank()) AnikotoAuth.saveCsrf(token) else AnikotoAuth.saveCsrf("")
+        flushCookies()
         if (pendingNotify) toast("Signed in to Anikoto")
         pendingCallback?.invoke(true)
         pendingCallback = null

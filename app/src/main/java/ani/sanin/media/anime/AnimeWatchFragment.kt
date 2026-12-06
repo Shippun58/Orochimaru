@@ -714,7 +714,9 @@ class AnimeWatchFragment : Fragment() {
         }
         requireActivity().runOnUiThread {
             val fragment = AnimeSourcePreferencesFragment().getInstance(
-                { screen -> parser.setupPreferenceScreen(screen) }
+                setup = { screen -> parser.setupPreferenceScreen(screen) },
+                baseUrl = parser.baseUrl,
+                title = parser.name
             ) {
                 changeUIVisibility(true)
                 loadEpisodes(media.selected!!.sourceIndex, true)
