@@ -17,7 +17,10 @@ import ani.sanin.R
 import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.customAlertDialog
+import com.google.android.flexbox.AlignItems
+import com.google.android.flexbox.FlexWrap
 import com.google.android.flexbox.FlexboxLayout
+import com.google.android.flexbox.JustifyContent
 import kotlin.math.roundToInt
 
 object AccentSwatches {
@@ -50,9 +53,9 @@ object AccentSwatches {
         val onSurface = themeColor(context, com.google.android.material.R.attr.colorOnSurface)
         val circles = mutableListOf<View>()
         val row = FlexboxLayout(context).apply {
-            flexWrap = FlexboxLayout.FLEX_WRAP_WRAP
-            justifyContent = FlexboxLayout.JUSTIFY_CONTENT_FLEX_START
-            alignItems = FlexboxLayout.ALIGN_ITEMS_CENTER
+            flexWrap = FlexWrap.WRAP
+            justifyContent = JustifyContent.FLEX_START
+            alignItems = AlignItems.CENTER
             setPadding(4.dp(context), 4.dp(context), 4.dp(context), 4.dp(context))
         }
 
@@ -328,7 +331,7 @@ object AccentSwatches {
 
         refreshGradients()
 
-        customAlertDialog()
+        context.customAlertDialog()
             .setTitle("Custom Color")
             .setCustomView(dialogView)
             .setPosButton("Apply") {
