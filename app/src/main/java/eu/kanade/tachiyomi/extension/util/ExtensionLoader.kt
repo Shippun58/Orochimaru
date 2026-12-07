@@ -1,12 +1,16 @@
 package eu.kanade.tachiyomi.extension.util
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
 import ani.sanin.connections.crashlytics.CrashlyticsInterface
 import ani.sanin.media.MediaType
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
 import ani.sanin.util.Logger
 import dalvik.system.PathClassLoader
 import eu.kanade.domain.source.service.SourcePreferences
@@ -22,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import java.io.File
 import java.util.Locale
 
 internal object ExtensionLoader {
@@ -57,16 +62,148 @@ internal object ExtensionLoader {
         }
 
         val extPkgs = installedPkgs.filter { isPackageAnExtension(MediaType.ANIME, it) }
+        val results = mutableListOf<AnimeLoadResult>()
 
-        if (extPkgs.isEmpty()) return emptyList()
+        if (PrefManager.getVal<Boolean>(PrefName.InternalAnimeExtensions)) {
+            results.addAll(loadInternalAnimeExtensions(context))
+        }
 
-        return runBlocking {
-            val deferred = extPkgs.map {
-                async { loadAnimeExtension(context, it.packageName, it) }
+        if (extPkgs.isNotEmpty()) {
+            val installedResults = runBlocking {
+                val deferred = extPkgs.map {
+                    async { loadAnimeExtension(context, it.packageName, it) }
+                }
+                deferred.map { it.await() }
             }
-            deferred.map { it.await() }
+            val internalPkgs = results.mapNotNull { result ->
+                when (result) {
+                    is AnimeLoadResult.Success -> result.extension.pkgName
+                    is AnimeLoadResult.Untrusted -> result.extension.pkgName
+                    else -> null
+                }
+            }.toSet()
+            results.addAll(installedResults.filterNot { result ->
+                when (result) {
+                    is AnimeLoadResult.Success -> result.extension.pkgName in internalPkgs
+                    is AnimeLoadResult.Untrusted -> result.extension.pkgName in internalPkgs
+                    else -> false
+                }
+            })
+        }
+
+        return results.distinctBy { result ->
+            when (result) {
+                is AnimeLoadResult.Success -> result.extension.pkgName
+                is AnimeLoadResult.Untrusted -> result.extension.pkgName
+                AnimeLoadResult.Error -> result.toString()
+            }
         }
     }
+
+    private fun loadInternalAnimeExtensions(context: Context): List<AnimeLoadResult> {
+        val dir = internalAnimeExtensionDir(context)
+        val apks = dir.listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() == "apk" }
+            ?: return emptyList()
+
+        return runBlocking {
+            apks.map { apk ->
+                async { loadInternalAnimeExtension(context, apk) }
+            }.map { it.await() }
+        }
+    }
+
+    private fun loadInternalAnimeExtension(context: Context, apk: File): AnimeLoadResult {
+        val pkgManager = context.packageManager
+        val pkgInfo = pkgManager.getPackageArchiveInfo(apk.absolutePath, PACKAGE_FLAGS)
+            ?: return AnimeLoadResult.Error
+        val appInfo = pkgInfo.applicationInfo ?: return AnimeLoadResult.Error
+        appInfo.fixBasePaths(apk.absolutePath)
+        if (!isPackageAnExtension(MediaType.ANIME, pkgInfo)) return AnimeLoadResult.Error
+
+        val versionName = pkgInfo.versionName
+        if (versionName.isNullOrEmpty()) return AnimeLoadResult.Error
+
+        val rawLib = appInfo.metaData?.get("tachiyomix.extensionLib")
+            ?: appInfo.metaData?.get("tachiyomi.animeextensionLib")
+            ?: appInfo.metaData?.get("aniyomi.animeextensionLib")
+        val libVersion = when (rawLib) {
+            is Number -> rawLib.toDouble().takeUnless { it == 0.0 }
+            is String -> rawLib.toDoubleOrNull()
+            else -> null
+        } ?: versionName.substringBeforeLast('.').toDoubleOrNull()
+        val majorLibVersion = libVersion?.toInt()
+        if (libVersion == null || majorLibVersion == null || majorLibVersion < ANIME_LIB_VERSION_MIN || majorLibVersion > ANIME_LIB_VERSION_MAX) {
+            return AnimeLoadResult.Error
+        }
+
+        val metaData = appInfo.metaData ?: return AnimeLoadResult.Error
+        val isNsfw = metaData.getInt("$ANIME_PACKAGE$XX_METADATA_NSFW") == 1
+        if (!loadNsfwSource && isNsfw) return AnimeLoadResult.Error
+
+        val classLoader = try {
+            PathClassLoader(apk.absolutePath, null, context.classLoader)
+        } catch (e: Throwable) {
+            Logger.log("Internal extension load error: ${pkgInfo.packageName}")
+            Injekt.get<CrashlyticsInterface>().logException(e)
+            return AnimeLoadResult.Error
+        }
+
+        val sourceClasses = metaData.getString("$ANIME_PACKAGE$XX_METADATA_SOURCE_CLASS")
+            ?.split(";")
+            ?: return AnimeLoadResult.Error
+        val sources = sourceClasses.flatMap { sourceClass ->
+            val resolved = sourceClass.trim().let {
+                if (it.startsWith(".")) pkgInfo.packageName + it else it
+            }
+            try {
+                when (val obj = Class.forName(resolved, false, classLoader).getDeclaredConstructor().newInstance()) {
+                    is AnimeSource -> listOf(obj)
+                    is AnimeSourceFactory -> obj.createSources()
+                    else -> return AnimeLoadResult.Error
+                }
+            } catch (e: Throwable) {
+                Logger.log("Internal extension load error: ${pkgInfo.packageName} ($resolved)")
+                return AnimeLoadResult.Error
+            }
+        }
+
+        val langs = sources.filterIsInstance<AnimeCatalogueSource>().map { it.lang }.toSet()
+        val lang = when (langs.size) {
+            0 -> ""
+            1 -> langs.first()
+            else -> "all"
+        }
+        val extension = AnimeExtension.Installed(
+            name = runCatching { pkgManager.getApplicationLabel(appInfo).toString() }.getOrNull()
+                ?.substringAfter("Aniyomi: ")?.takeIf { it.isNotBlank() }
+                ?: pkgInfo.packageName.substringAfterLast('.'),
+            pkgName = pkgInfo.packageName,
+            versionName = versionName,
+            versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo),
+            libVersion = libVersion,
+            lang = lang,
+            isNsfw = isNsfw,
+            hasReadme = metaData.getInt("$ANIME_PACKAGE$XX_METADATA_HAS_README", 0) == 1,
+            hasChangelog = metaData.getInt("$ANIME_PACKAGE$XX_METADATA_HAS_CHANGELOG", 0) == 1,
+            sources = sources,
+            pkgFactory = metaData.getString("$ANIME_PACKAGE$XX_METADATA_SOURCE_FACTORY"),
+            isUnofficial = true,
+            icon = runCatching { appInfo.loadIcon(pkgManager) }.getOrNull(),
+        )
+        return AnimeLoadResult.Success(extension)
+    }
+
+    private fun ApplicationInfo.fixBasePaths(path: String) {
+        if (sourceDir == null) sourceDir = path
+        if (publicSourceDir == null) publicSourceDir = path
+    }
+
+    fun internalAnimeExtensionDir(context: Context): File =
+        File(context.filesDir, "anime_exts").apply { mkdirs() }
+
+    fun internalAnimeExtensionFile(context: Context, pkgName: String): File =
+        File(internalAnimeExtensionDir(context), "$pkgName.apk")
 
     fun loadAnimeExtensionFromPkgName(context: Context, pkgName: String): AnimeLoadResult {
         val pkgInfo = try {

@@ -15,6 +15,7 @@ import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.lifecycleScope
 import ani.sanin.R
 import ani.sanin.databinding.ActivityPlayerSettingsBinding
 import ani.sanin.databinding.ItemSubtitlePreviewBinding
@@ -36,6 +37,9 @@ import ani.sanin.util.customAlertDialog
 import com.google.android.material.slider.Slider
 import com.google.android.material.slider.Slider.OnChangeListener
 import com.google.android.material.tabs.TabLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 class PlayerSettingsActivity :
@@ -316,7 +320,9 @@ class PlayerSettingsActivity :
         val allLanguages = arrayOf("en","ar","pt","es","id","fr","ru","zh","ja","tr","it","de","pl","th","vi","ko")
         val allFullLanguages = arrayOf("English","Arabic","Portuguese","Spanish","Indonesian","French","Russian","Chinese","Japanese","Turkish","Italian","German","Polish","Thai","Vietnamese","Korean")
         val subLanguages = arrayOf("Albanian","Arabic","Bosnian","Bulgarian","Chinese","Croatian","Czech","Danish","Dutch","English","Estonian","Finnish","French","Georgian","German","Greek","Hebrew","Hindi","Indonesian","Irish","Italian","Japanese","Korean","Lithuanian","Luxembourgish","Macedonian","Mongolian","Norwegian","Polish","Portuguese","Punjabi","Romanian","Russian","Serbian","Slovak","Slovenian","Spanish","Turkish","Ukrainian","Urdu","Vietnamese")
-        val fonts = arrayOf("Poppins Semi Bold","Poppins Bold","Poppins","Poppins Thin","Century Gothic","Levenim MT Bold","Blocky")
+        val fontEntries = FontManager.allFonts(this)
+        val fonts = fontEntries.map { it.label }.toTypedArray()
+        val subtitleFontIndex = fontEntries.indexOfFirst { it.key == FontManager.currentSubtitleKey() }.coerceAtLeast(0)
         val typesOutline = arrayOf("Outline", "Shine", "Drop Shadow", "None")
 
         val subtitlesEnabled = PrefManager.getVal<Boolean>(PrefName.Subtitles)
@@ -430,10 +436,27 @@ class PlayerSettingsActivity :
                     choice = SubscreenBuilder.Choice(
                         title = getString(R.string.subtitle_font),
                         options = fonts,
-                        currentIndex = PrefManager.getVal<Int>(PrefName.Font),
-                    ) {
-                        PrefManager.setVal(PrefName.Font, it)
-                        updateSubPreview()
+                        currentIndex = subtitleFontIndex,
+                    ) { index ->
+                        val entry = fontEntries.getOrNull(index)
+                        if (entry == null) {
+                            snackString("Font not found")
+                        } else {
+                            lifecycleScope.launch {
+                                val ready = withContext(Dispatchers.IO) {
+                                    FontManager.ensureDownloaded(this@PlayerSettingsActivity, entry)
+                                }
+                                if (ready) {
+                                    PrefManager.setVal(PrefName.SubtitleFont, entry.key)
+                                    withContext(Dispatchers.Main) {
+                                        updateSubPreview()
+                                        snackString("Subtitle font: ${entry.label}")
+                                    }
+                                } else {
+                                    withContext(Dispatchers.Main) { snackString("Failed to load ${entry.label}") }
+                                }
+                            }
+                        }
                     },
                 ),
                 SubscreenBuilder.Entry(
@@ -776,16 +799,9 @@ class PlayerSettingsActivity :
 
         pv.subtitleTestWindow.setBackgroundColor(PrefManager.getVal<Int>(PrefName.SubWindow))
         pv.subtitleTestText.textSize = PrefManager.getVal<Int>(PrefName.FontSize).toFloat()
-        pv.subtitleTestText.typeface = when (PrefManager.getVal<Int>(PrefName.Font)) {
-            0 -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-            1 -> ResourcesCompat.getFont(this, R.font.poppins_bold)
-            2 -> ResourcesCompat.getFont(this, R.font.poppins)
-            3 -> ResourcesCompat.getFont(this, R.font.poppins_thin)
-            4 -> ResourcesCompat.getFont(this, R.font.century_gothic_regular)
-            5 -> ResourcesCompat.getFont(this, R.font.levenim_mt_bold)
-            6 -> ResourcesCompat.getFont(this, R.font.blocky)
-            else -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-        }
+        pv.subtitleTestText.typeface = FontManager.typefaceFor(this, FontManager.currentSubtitleKey())
+            ?: ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
+        pv.subtitleTestText.tag = "no_font_override"
         pv.subtitleTestText.setTextColor(PrefManager.getVal<Int>(PrefName.PrimaryColor))
         pv.subtitleTestText.setBackgroundColor(
             PrefManager.getVal<Int>(PrefName.SubBackground)

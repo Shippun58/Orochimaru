@@ -17,6 +17,7 @@ enum class PrefName(val data: Pref) {
     SharedUserID(Pref(Location.General, Boolean::class, true)),
 
     NSFWExtension(Pref(Location.General, Boolean::class, true)),
+    InternalAnimeExtensions(Pref(Location.General, Boolean::class, false)),
     IncludeAdultDiscovery(Pref(Location.General, Boolean::class, false)),
     ContinueMedia(Pref(Location.General, Boolean::class, true)),
     SearchSources(Pref(Location.General, Boolean::class, false)),
@@ -35,6 +36,9 @@ enum class PrefName(val data: Pref) {
     SubscriptionPromptAtEnd(Pref(Location.General, Boolean::class, true)),
     CheckUpdate(Pref(Location.General, Boolean::class, true)),
     VerboseLogging(Pref(Location.General, Boolean::class, false)),
+    EnableDoh(Pref(Location.General, Boolean::class, false)),
+    VerifyTlsCertificates(Pref(Location.General, Boolean::class, true)),
+    CustomDohUrl(Pref(Location.General, String::class, "")),
     DohProvider(Pref(Location.General, Int::class, 0)),
     HidePrivate(Pref(Location.General, Boolean::class, false)),
 
@@ -224,6 +228,7 @@ enum class PrefName(val data: Pref) {
     KeyboardMode(Pref(Location.UI, Int::class, -1)),
 
     UIScale(Pref(Location.UI, Float::class, 0.75f)),
+    AppFont(Pref(Location.UI, String::class, "poppins")),
 
     AccentColor(Pref(Location.UI, Int::class, 0)),
 
@@ -293,6 +298,7 @@ enum class PrefName(val data: Pref) {
     SubStroke(Pref(Location.Player, Float::class, 8f)),
     SubBottomMargin(Pref(Location.Player, Float::class, 1f)),
     Font(Pref(Location.Player, Int::class, 0)),
+    SubtitleFont(Pref(Location.Player, String::class, "")),
     FontSize(Pref(Location.Player, Int::class, 26)),
     Locale(Pref(Location.Player, Int::class, 2)),
     TimeStampsEnabled(Pref(Location.Player, Boolean::class, true)),

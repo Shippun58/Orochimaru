@@ -15,11 +15,14 @@ import androidx.core.net.toUri
 import ani.sanin.R
 import ani.sanin.media.MediaType
 import ani.sanin.media.Type
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
 import ani.sanin.toast
 import ani.sanin.util.Logger
 import com.jakewharton.rxrelay.PublishRelay
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.installer.Installer
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import rx.Observable
@@ -105,6 +108,10 @@ class ExtensionInstaller(private val context: Context) {
     }
 
     fun installApk(type: Type, downloadId: Long, uri: Uri) {
+        if (type == MediaType.ANIME && PrefManager.getVal<Boolean>(PrefName.InternalAnimeExtensions)) {
+            installInternalAnimeApk(downloadId, uri)
+            return
+        }
         when (val installer = extensionInstaller.get()) {
             BasePreferences.ExtensionInstaller.LEGACY -> {
                 val intent = Intent(context, ExtensionInstallActivity::class.java)
@@ -135,6 +142,31 @@ class ExtensionInstaller(private val context: Context) {
         }
     }
 
+    private fun installInternalAnimeApk(downloadId: Long, uri: Uri) {
+        val pkgName = activeDownloads.entries.firstOrNull { it.value == downloadId }?.key
+        if (pkgName == null) {
+            Logger.log("Internal install failed: missing package name")
+            updateInstallStep(downloadId, InstallStep.Error)
+            return
+        }
+
+        runCatching {
+            val target = ExtensionLoader.internalAnimeExtensionFile(context, pkgName)
+            val temp = File(target.parentFile, "${target.name}.tmp")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("Cannot read downloaded APK")
+            if (target.exists() && !target.delete()) error("Cannot replace existing extension")
+            if (!temp.renameTo(target)) error("Cannot finalize extension APK")
+            Injekt.get<AnimeExtensionManager>().refreshInstalledExtensions()
+            ani.sanin.parsers.AnimeSources.refreshPluginSources()
+            updateInstallStep(downloadId, InstallStep.Installed)
+        }.onFailure { error ->
+            Logger.log(error)
+            updateInstallStep(downloadId, InstallStep.Error)
+        }
+    }
+
     fun cancelInstall(pkgName: String) {
         val downloadId = activeDownloads.remove(pkgName) ?: return
         downloadManager.remove(downloadId)
@@ -142,6 +174,15 @@ class ExtensionInstaller(private val context: Context) {
     }
 
     fun uninstallApk(pkgName: String) {
+        if (PrefManager.getVal<Boolean>(PrefName.InternalAnimeExtensions)) {
+            val internalFile = ExtensionLoader.internalAnimeExtensionFile(context, pkgName)
+            if (internalFile.exists() && internalFile.delete()) {
+                Injekt.get<AnimeExtensionManager>().refreshInstalledExtensions()
+                ani.sanin.parsers.AnimeSources.refreshPluginSources()
+                return
+            }
+        }
+
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             Intent(Intent.ACTION_DELETE).setData("package:$pkgName".toUri())
         else

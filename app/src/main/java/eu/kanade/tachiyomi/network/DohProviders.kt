@@ -172,3 +172,11 @@ fun OkHttpClient.Builder.dohLibreDNS() = dns(
         )
         .build()
 )
+
+fun OkHttpClient.Builder.dohCustom(url: String) = runCatching {
+    dns(
+        DnsOverHttps.Builder().client(build())
+            .url(url.toHttpUrl())
+            .build(),
+    )
+}

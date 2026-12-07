@@ -16,16 +16,20 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.lifecycleScope
 import ani.sanin.R
 import ani.sanin.databinding.ActivitySettingsSubscreenBinding
 import ani.sanin.initActivity
 import ani.sanin.navBarHeight
 import ani.sanin.restartApp
+import ani.sanin.snackString
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
@@ -34,10 +38,28 @@ import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsAppearanceActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsSubscreenBinding
+
+    private val fontPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val name = withContext(Dispatchers.IO) {
+                FontManager.importFont(this@SettingsAppearanceActivity, uri)
+            }
+            if (name != null) {
+                snackString("Font loaded. Open App Font to select it.")
+                rebuildSubscreen()
+            } else {
+                snackString("Failed to import font")
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,15 +102,10 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                         desc = "Deep black or dark surface style",
                         onClick = { ctx -> showOledBackgroundDialog() },
                     ),
-                    SubscreenBuilder.Entry(
-                        title = "Accent Tint",
-                        desc = "App-wide color accent",
-                        iconRes = R.drawable.ic_set_theme,
-                        onClick = { showAccentColorPicker() },
-                    ),
                 ),
             ),
         ))
+            addAccentTintSection(binding.subscreenContent)
             addHomeScreenSection(binding.subscreenContent)
             SubscreenBuilder.build(this, binding.subscreenContent, listOf(
             SubscreenBuilder.Section(
@@ -350,6 +367,19 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 "Interface", R.drawable.ic_set_theme,
                 entries = listOf(
                     SubscreenBuilder.Entry(
+                        title = "App Font",
+                        desc = FontManager.allFonts(this).firstOrNull { it.key == FontManager.currentAppKey() }?.label
+                            ?: "Sanin (Poppins)",
+                        iconRes = R.drawable.ic_set_theme,
+                        onClick = { showAppFontDialog() },
+                    ),
+                    SubscreenBuilder.Entry(
+                        title = "Import Custom Font",
+                        desc = "Load a .ttf or .otf font into the library",
+                        iconRes = R.drawable.ic_set_theme,
+                        onClick = { fontPicker.launch("*/*") },
+                    ),
+                    SubscreenBuilder.Entry(
                         title = "UI Scale",
                         desc = "Resize all interface elements",
                         iconRes = R.drawable.ic_set_theme,
@@ -370,8 +400,141 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                     ),
                 ),
             ),
-        ), clear = false) }
+        ), clear = false)
+            applyAppearanceFocusChain()
+        }
         buildSections?.invoke()
+    }
+
+    private fun showAppFontDialog() {
+        val scroll = ScrollView(this).apply {
+            setPadding(16, 8, 16, 8)
+            isFocusable = false
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val focusables = mutableListOf<View>()
+        val current = FontManager.currentAppKey()
+        val primary = TypedValue().also {
+            theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, it, true)
+        }.data
+
+        FontManager.allFonts(this).forEach { entry ->
+            val downloaded = FontManager.isDownloaded(this, entry)
+            val selected = entry.key == current
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                isFocusable = true
+                setPadding(16, 14, 16, 14)
+                setOnClickListener {
+                    if (downloaded) {
+                        PrefManager.setVal(PrefName.AppFont, entry.key)
+                        FontManager.applyToActivity(this@SettingsAppearanceActivity)
+                        snackString("App font: ${entry.label}")
+                        rebuildSubscreen()
+                    } else {
+                        lifecycleScope.launch {
+                            snackString("Downloading ${entry.label}...")
+                            val ok = withContext(Dispatchers.IO) {
+                                FontManager.ensureDownloaded(this@SettingsAppearanceActivity, entry)
+                            }
+                            if (ok) {
+                                PrefManager.setVal(PrefName.AppFont, entry.key)
+                                FontManager.applyToActivity(this@SettingsAppearanceActivity)
+                                withContext(Dispatchers.Main) {
+                                    snackString("App font: ${entry.label}")
+                                    rebuildSubscreen()
+                                }
+                            } else {
+                                withContext(Dispatchers.Main) { snackString("Failed to download ${entry.label}") }
+                            }
+                        }
+                    }
+                }
+            }
+            focusables.add(row)
+
+            val texts = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            texts.addView(TextView(this).apply {
+                text = entry.label
+                textSize = 15f
+                setTextColor(primary)
+                typeface = FontManager.typefaceFor(this@SettingsAppearanceActivity, entry)
+            })
+            texts.addView(TextView(this).apply {
+                text = when {
+                    selected -> "Selected"
+                    !downloaded -> "Tap to download"
+                    entry.custom -> "Custom font • long-press to remove"
+                    entry.files.isNotEmpty() -> "Downloaded • long-press to remove"
+                    else -> "Built-in"
+                }
+                textSize = 11f
+                alpha = 0.65f
+            })
+            row.addView(texts)
+
+            if (selected) {
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_check)
+                    setColorFilter(primary)
+                })
+            }
+            if (entry.custom || entry.files.isNotEmpty()) {
+                row.setOnLongClickListener {
+                    customAlertDialog().apply {
+                        setTitle("Remove Font")
+                        setMessage("Remove ${entry.label} from the font library?")
+                        setPosButton("Remove") {
+                            FontManager.deleteFont(this@SettingsAppearanceActivity, entry)
+                            snackString("Removed ${entry.label}")
+                            rebuildSubscreen()
+                        }
+                        setNegButton("Cancel", null)
+                        show()
+                    }
+                    true
+                }
+            }
+            list.addView(row)
+        }
+
+        FontManager.wireFocus(focusables)
+        scroll.addView(list)
+        customAlertDialog()
+            .setTitle("App Font")
+            .setCustomView(scroll)
+            .setPosButton("Close", null)
+            .show()
+    }
+
+    private fun applyAppearanceFocusChain() {
+        val focusables = mutableListOf<View>()
+        collectAppearanceFocusables(binding.root, focusables)
+        focusables.forEachIndexed { index, view ->
+            if (view.id == View.NO_ID) view.id = View.generateViewId()
+            view.nextFocusUpId = if (index > 0) focusables[index - 1].id else view.id
+            view.nextFocusDownId = if (index < focusables.lastIndex) focusables[index + 1].id else view.id
+        }
+    }
+
+    private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {
+        if (view.visibility != View.VISIBLE || !view.isEnabled) return
+        if (view is MaterialSwitch || view is Slider) {
+            view.isFocusable = false
+            return
+        }
+        if (view.isFocusable) output.add(view)
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                collectAppearanceFocusables(view.getChildAt(index), output)
+            }
+        }
     }
 
     private var buildSections: (() -> Unit)? = null
@@ -714,15 +877,48 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             values.indices.minByOrNull { idx -> kotlin.math.abs(values[idx] - current) } ?: 0
         ) { idx -> onSelect(values[idx]) }
 
-    private fun showAccentColorPicker() {
-        val labels = arrayOf("Sanin", "Ocean", "Blood", "Lime", "Sun", "Kurama", "Saikou", "Indigo", "Monochrome")
-        customAlertDialog().apply {
-            setTitle("Accent Tint")
-            singleChoiceItems(labels, PrefManager.getVal<Int>(PrefName.AccentColor)) { idx ->
-                PrefManager.setVal(PrefName.AccentColor, idx); restartApp()
-            }
-            show()
-        }
+    private fun addAccentTintSection(container: LinearLayout) {
+        val inflater = layoutInflater
+        val sectionView = inflater.inflate(R.layout.item_settings_section, container, false)
+        val header = sectionView.findViewById<LinearLayout>(R.id.sectionHeader)
+        val title = sectionView.findViewById<TextView>(R.id.sectionTitle)
+        val desc = sectionView.findViewById<TextView>(R.id.sectionDesc)
+        val items = sectionView.findViewById<LinearLayout>(R.id.sectionItems)
+        val chevron = sectionView.findViewById<ImageView>(R.id.sectionChevron)
+
+        sectionView.findViewById<ImageView>(R.id.sectionIcon).setImageResource(R.drawable.ic_set_theme)
+        title.text = "Accent Tint"
+        desc.text = "Sanin's built-in accent colors"
+        desc.visibility = View.VISIBLE
+        chevron.visibility = View.GONE
+        header.isFocusable = false
+        header.setOnClickListener(null)
+        items.visibility = View.VISIBLE
+
+        val selected = PrefManager.getVal<Int>(PrefName.AccentColor).coerceIn(0, 8)
+        val useCustom = PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)
+        val customColor = PrefManager.getVal<Int>(PrefName.CustomThemeInt)
+        val swatchHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        AccentSwatches.add(
+            this,
+            swatchHost,
+            selected,
+            useCustom,
+            customColor,
+            onSelect = { index ->
+                PrefManager.setVal(PrefName.AccentColor, index)
+                PrefManager.setVal(PrefName.UseCustomTheme, false)
+                restartApp()
+            },
+            onCustom = { color ->
+                PrefManager.setVal(PrefName.AccentColor, 0)
+                PrefManager.setVal(PrefName.CustomThemeInt, color)
+                PrefManager.setVal(PrefName.UseCustomTheme, true)
+                restartApp()
+            },
+        )
+        items.addView(swatchHost)
+        container.addView(sectionView)
     }
 
     private val paletteColors = intArrayOf(

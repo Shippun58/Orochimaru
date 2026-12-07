@@ -7,6 +7,7 @@ import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.util.Logger
 import com.lagradost.nicehttp.Requests
+import com.lagradost.nicehttp.ignoreAllSSLErrors
 import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.IgnoreGzipInterceptor
 import eu.kanade.tachiyomi.network.interceptor.RetryInterceptor
@@ -76,10 +77,15 @@ private fun setupSocks5Proxy() {
                     maxSize = 5L * 1024 * 1024,
                 ),
             )
-            .addInterceptor(UncaughtExceptionInterceptor())
-            .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
-            .addNetworkInterceptor(IgnoreGzipInterceptor())
-            .addNetworkInterceptor(BrotliInterceptor)
+             .addInterceptor(UncaughtExceptionInterceptor())
+             .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
+             .addNetworkInterceptor(IgnoreGzipInterceptor())
+             .addNetworkInterceptor(BrotliInterceptor)
+
+        if (!PrefManager.getVal<Boolean>(PrefName.VerifyTlsCertificates)) {
+            builder.ignoreAllSSLErrors()
+        }
+
 
         class ConsoleLogger : HttpLoggingInterceptor.Logger {
             override fun log(message: String) {
@@ -100,20 +106,28 @@ private fun setupSocks5Proxy() {
 
         builder.addInterceptor(RetryInterceptor())
 
-        when (PrefManager.getVal<Int>(PrefName.DohProvider)) {
-            PREF_DOH_CLOUDFLARE -> builder.dohCloudflare()
-            PREF_DOH_GOOGLE -> builder.dohGoogle()
-            PREF_DOH_ADGUARD -> builder.dohAdGuard()
-            PREF_DOH_QUAD9 -> builder.dohQuad9()
-            PREF_DOH_ALIDNS -> builder.dohAliDNS()
-            PREF_DOH_DNSPOD -> builder.dohDNSPod()
-            PREF_DOH_360 -> builder.doh360()
-            PREF_DOH_QUAD101 -> builder.dohQuad101()
-            PREF_DOH_MULLVAD -> builder.dohMullvad()
-            PREF_DOH_CONTROLD -> builder.dohControlD()
-            PREF_DOH_NJALLA -> builder.dohNajalla()
-            PREF_DOH_SHECAN -> builder.dohShecan()
-            PREF_DOH_LIBREDNS -> builder.dohLibreDNS()
+        if (PrefManager.getVal<Boolean>(PrefName.EnableDoh)) {
+            val customDoh = PrefManager.getVal<String>(PrefName.CustomDohUrl).trim()
+            if (customDoh.isNotEmpty()) {
+                builder.dohCustom(customDoh)
+            } else {
+                when (PrefManager.getVal<Int>(PrefName.DohProvider)) {
+                    PREF_DOH_CLOUDFLARE -> builder.dohCloudflare()
+                    PREF_DOH_GOOGLE -> builder.dohGoogle()
+                    PREF_DOH_ADGUARD -> builder.dohAdGuard()
+                    PREF_DOH_QUAD9 -> builder.dohQuad9()
+                    PREF_DOH_ALIDNS -> builder.dohAliDNS()
+                    PREF_DOH_DNSPOD -> builder.dohDNSPod()
+                    PREF_DOH_360 -> builder.doh360()
+                    PREF_DOH_QUAD101 -> builder.dohQuad101()
+                    PREF_DOH_MULLVAD -> builder.dohMullvad()
+                    PREF_DOH_CONTROLD -> builder.dohControlD()
+                    PREF_DOH_NJALLA -> builder.dohNajalla()
+                    PREF_DOH_SHECAN -> builder.dohShecan()
+                    PREF_DOH_LIBREDNS -> builder.dohLibreDNS()
+                    else -> builder.dohCloudflare()
+                }
+            }
         }
       builder.build()
      }

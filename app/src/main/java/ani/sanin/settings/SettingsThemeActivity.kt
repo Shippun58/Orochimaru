@@ -1,6 +1,7 @@
 package ani.sanin.settings
 
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -45,11 +46,6 @@ class SettingsThemeActivity : AppCompatActivity() {
             FocusEffectUtil.applyFocusListener(themeSettingsBack)
 
             val themeModes = arrayOf("Light", "Dark")
-            val accentColors = arrayOf(
-                0 to "Sanin", 1 to "Ocean", 2 to "Blood", 3 to "Lime",
-                4 to "Sun", 5 to "Kurama", 6 to "Saikou", 7 to "Indigo",
-                8 to "Monochrome"
-            )
 
             settingsRecyclerView.adapter = SettingsAdapter(
                 arrayListOf(
@@ -75,18 +71,35 @@ class SettingsThemeActivity : AppCompatActivity() {
                     ),
                     Settings(
                         type = 1,
-                        name = "Accent Color",
-                        desc = "Choose your app accent color",
+                        name = "Accent Tint",
+                        desc = "Sanin's built-in accent colors",
                         icon = R.drawable.ic_palette,
-                        onClick = {
-                            customAlertDialog().apply {
-                                setTitle("Accent Color")
-                                val labels = accentColors.map { it.second }.toTypedArray()
-                                singleChoiceItems(labels, PrefManager.getVal<Int>(PrefName.AccentColor)) { index ->
-                                    PrefManager.setVal(PrefName.AccentColor, accentColors[index].first)
+                        isActivity = false,
+                        attach = { b ->
+                            b.settingsLayout.isFocusable = false
+                            b.settingsLayout.setOnClickListener(null)
+                            b.settingsLayout.setOnFocusChangeListener(null)
+                            val circles = AccentSwatches.add(
+                                this@SettingsThemeActivity,
+                                b.attachView,
+                                PrefManager.getVal<Int>(PrefName.AccentColor).coerceIn(0, 8),
+                                PrefManager.getVal<Boolean>(PrefName.UseCustomTheme),
+                                PrefManager.getVal<Int>(PrefName.CustomThemeInt),
+                                onSelect = { index ->
+                                    PrefManager.setVal(PrefName.AccentColor, index)
+                                    PrefManager.setVal(PrefName.UseCustomTheme, false)
                                     restartApp()
-                                }
-                                show()
+                                },
+                                onCustom = { color ->
+                                    PrefManager.setVal(PrefName.AccentColor, 0)
+                                    PrefManager.setVal(PrefName.CustomThemeInt, color)
+                                    PrefManager.setVal(PrefName.UseCustomTheme, true)
+                                    restartApp()
+                                },
+                            )
+                            circles.firstOrNull()?.let { first ->
+                                themeSettingsBack.nextFocusDownId = first.id
+                                first.nextFocusUpId = themeSettingsBack.id
                             }
                         },
                     ),

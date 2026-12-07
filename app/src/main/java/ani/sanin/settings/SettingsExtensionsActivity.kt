@@ -9,14 +9,14 @@ import ani.sanin.databinding.ActivitySettingsSubscreenBinding
 import ani.sanin.initActivity
 import ani.sanin.media.MediaType
 import ani.sanin.navBarHeight
-import ani.sanin.restartApp
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
-import ani.sanin.util.customAlertDialog
 import ani.sanin.util.FocusEffectUtil
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import ani.sanin.parsers.AnimeSources
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -68,52 +68,19 @@ class SettingsExtensionsActivity : AppCompatActivity() {
             ),
 
             SubscreenBuilder.Section(
-                "Proxy",
-                R.drawable.swap_horizontal_circle_24,
-                entries = listOf(
-                    SubscreenBuilder.Entry(
-                        title = getString(R.string.user_agent),
-                        desc = getString(R.string.user_agent_desc),
-                        iconRes = R.drawable.ic_round_video_settings_24,
-                        onClick = { ctx ->
-                            val dialogView = ani.sanin.databinding.DialogUserAgentBinding.inflate(layoutInflater)
-                            val editText = dialogView.userAgentTextBox
-                            editText.setText(PrefManager.getVal<String>(PrefName.DefaultUserAgent))
-                            ctx.customAlertDialog().apply {
-                                setTitle(R.string.user_agent)
-                                setCustomView(dialogView.root)
-                                setPosButton(R.string.ok) {
-                                    PrefManager.setVal(PrefName.DefaultUserAgent, editText.text.toString())
-                                }
-                                setNeutralButton(R.string.reset) {
-                                    PrefManager.removeVal(PrefName.DefaultUserAgent)
-                                    editText.setText("")
-                                }
-                                setNegButton(R.string.cancel)
-                            }.show()
-                        },
-                    ),
-                    SubscreenBuilder.Entry(
-                        title = getString(R.string.proxy),
-                        desc = getString(R.string.proxy_desc),
-                        iconRes = R.drawable.swap_horizontal_circle_24,
-                        switch = PrefManager.getVal<Boolean>(PrefName.EnableSocks5Proxy) to {
-                            PrefManager.setVal(PrefName.EnableSocks5Proxy, it); restartApp()
-                        },
-                    ),
-                    SubscreenBuilder.Entry(
-                        title = getString(R.string.proxy_setup),
-                        desc = getString(R.string.proxy_setup_desc),
-                        iconRes = R.drawable.lan_24,
-                        onClick = { ProxyDialogFragment().show(supportFragmentManager, "dialog") },
-                    ),
-                ),
-            ),
-
-            SubscreenBuilder.Section(
                 "Preferences",
                 R.drawable.ic_round_new_releases_24,
                 entries = listOf(
+                    SubscreenBuilder.Entry(
+                        title = "Internal Anime Extensions",
+                        desc = "Install anime extensions only to Sanin, without Android Package Manager",
+                        iconRes = R.drawable.ic_baseline_extension_24,
+                        switch = PrefManager.getVal<Boolean>(PrefName.InternalAnimeExtensions) to { enabled ->
+                            PrefManager.setVal(PrefName.InternalAnimeExtensions, enabled)
+                            Injekt.get<AnimeExtensionManager>().refreshInstalledExtensions()
+                            AnimeSources.refreshPluginSources()
+                        },
+                    ),
                     SubscreenBuilder.Entry(
                         title = getString(R.string.force_legacy_installer),
                         desc = getString(R.string.force_legacy_installer_desc),

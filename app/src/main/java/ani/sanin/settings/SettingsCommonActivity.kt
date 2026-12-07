@@ -74,26 +74,84 @@ class SettingsCommonActivity : AppCompatActivity() {
         binding.subscreenSubtitle.text = "Connection, behavior & backup"
         binding.subscreenIcon.setImageResource(R.drawable.ic_set_dns)
 
+        val dohEnabled = PrefManager.getVal<Boolean>(PrefName.EnableDoh)
+        val dnsIndex = PrefManager.getVal<Int>(PrefName.DohProvider).coerceIn(0, dnsNames.lastIndex)
+        val customDoh = PrefManager.getVal<String>(PrefName.CustomDohUrl).trim()
+        val dnsLabel = if (customDoh.isNotEmpty()) {
+            customDoh
+        } else if (dnsIndex == 0) {
+            "Cloudflare (default)"
+        } else {
+            dnsNames[dnsIndex]
+        }
+
         SubscreenBuilder.build(this, binding.subscreenContent, listOf(
             SubscreenBuilder.Section("Connection", R.drawable.ic_set_dns, entries = listOf(
-                SubscreenBuilder.Entry(
-                    title = "DNS Provider",
-                    desc = dnsNames[PrefManager.getVal<Int>(PrefName.DohProvider)],
-                    iconRes = R.drawable.ic_set_dns,
-                    choice = SubscreenBuilder.Choice(
-                        title = "DNS Provider",
-                        options = dnsNames,
-                        currentIndex = PrefManager.getVal<Int>(PrefName.DohProvider),
-                    ) { idx ->
-                        PrefManager.setVal(PrefName.DohProvider, idx)
-                        restartApp()
-                    },
-                ),
                 SubscreenBuilder.Entry(
                     title = "User Agent",
                     desc = "Custom HTTP identity string",
                     iconRes = R.drawable.ic_set_user_agent,
                     onClick = { showUserAgentDialog() },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "Verify TLS Certificates",
+                    desc = "Keep HTTPS certificate validation enabled",
+                    iconRes = R.drawable.ic_shield,
+                    switch = PrefManager.getVal<Boolean>(PrefName.VerifyTlsCertificates) to {
+                        PrefManager.setVal(PrefName.VerifyTlsCertificates, it)
+                        restartApp()
+                    },
+                ),
+            )),
+
+            SubscreenBuilder.Section("DNS", R.drawable.ic_set_dns, entries = listOf(
+                SubscreenBuilder.Entry(
+                    title = "DNS over HTTPS",
+                    desc = if (dohEnabled) dnsLabel else "System DNS (default)",
+                    iconRes = R.drawable.ic_set_dns,
+                    switch = dohEnabled to {
+                        PrefManager.setVal(PrefName.EnableDoh, it)
+                        restartApp()
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "DNS Provider",
+                    desc = dnsLabel,
+                    iconRes = R.drawable.ic_round_dns_24,
+                    isEnabled = dohEnabled,
+                    choice = SubscreenBuilder.Choice(
+                        title = "DNS Provider",
+                        options = dnsNames.drop(1).toTypedArray(),
+                        currentIndex = (dnsIndex - 1).coerceAtLeast(0),
+                    ) { idx ->
+                        PrefManager.setVal(PrefName.DohProvider, idx + 1)
+                        PrefManager.removeVal(PrefName.CustomDohUrl)
+                        restartApp()
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "Custom DoH URL",
+                    desc = customDoh.ifEmpty { "Optional custom DNS-over-HTTPS endpoint" },
+                    iconRes = R.drawable.ic_round_dns_24,
+                    isEnabled = dohEnabled,
+                    onClick = { showCustomDohDialog() },
+                ),
+            )),
+
+            SubscreenBuilder.Section("Proxy", R.drawable.swap_horizontal_circle_24, entries = listOf(
+                SubscreenBuilder.Entry(
+                    title = getString(R.string.proxy),
+                    desc = getString(R.string.proxy_desc),
+                    iconRes = R.drawable.swap_horizontal_circle_24,
+                    switch = PrefManager.getVal<Boolean>(PrefName.EnableSocks5Proxy) to {
+                        PrefManager.setVal(PrefName.EnableSocks5Proxy, it); restartApp()
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = getString(R.string.proxy_setup),
+                    desc = getString(R.string.proxy_setup_desc),
+                    iconRes = R.drawable.lan_24,
+                    onClick = { ProxyDialogFragment().show(supportFragmentManager, "dialog") },
                 ),
             )),
 
@@ -113,6 +171,26 @@ class SettingsCommonActivity : AppCompatActivity() {
             )),
 
         ))
+    }
+
+    private fun showCustomDohDialog() {
+        val dialogView = DialogUserAgentBinding.inflate(layoutInflater)
+        TvKeyboardUtil.setupTvInput(dialogView.userAgentTextBox)
+        dialogView.userAgentTextBox.setText(PrefManager.getVal<String>(PrefName.CustomDohUrl))
+        dialogView.userAgentTextBox.hint = "https://cloudflare-dns.com/dns-query"
+        customAlertDialog().apply {
+            setTitle("Custom DoH URL")
+            setCustomView(dialogView.root)
+            setPosButton(R.string.ok) {
+                PrefManager.setVal(PrefName.CustomDohUrl, dialogView.userAgentTextBox.text?.toString()?.trim().orEmpty())
+                restartApp()
+            }
+            setNeutralButton(R.string.reset) {
+                PrefManager.removeVal(PrefName.CustomDohUrl)
+                restartApp()
+            }
+            setNegButton(R.string.cancel)
+        }.show()
     }
 
     private fun showUserAgentDialog() {

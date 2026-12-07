@@ -64,6 +64,7 @@ class App : Application() {
             }
         }
         PrefManager.init(this)
+        ani.sanin.settings.FontManager.migrateLegacySubtitleFont()
         Injekt.importModule(AppModule(this))
         Injekt.importModule(PreferenceModule(this))
         initializeNetwork()

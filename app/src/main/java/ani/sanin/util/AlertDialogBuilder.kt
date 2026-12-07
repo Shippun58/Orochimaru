@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.ListView
 import android.widget.ListAdapter
 import ani.sanin.R
+import ani.sanin.settings.FontManager
 
 class AlertDialogBuilder(private val context: Context) {
     private var title: String? = null
@@ -254,6 +255,11 @@ class AlertDialogBuilder(private val context: Context) {
             }
         }
         dialog.show()
+        FontManager.typefaceFor(context, FontManager.currentAppKey())?.let { typeface ->
+            dialog.window?.decorView?.let { root ->
+                root.post { FontManager.applyToView(root, typeface) }
+            }
+        }
 
         if (adapter != null) {
             dialog.listView?.let { lv ->

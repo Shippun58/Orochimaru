@@ -120,6 +120,7 @@ object SubscreenBuilder {
                 container.addView(spacer(context))
             }
         }
+        applyCurrentFont(context)
     }
 
     fun buildCards(
@@ -136,6 +137,19 @@ object SubscreenBuilder {
             inflateEntry(context, inflater, card, entry)
             container.addView(card)
             if (index < entries.lastIndex) container.addView(spacer(context))
+        }
+        applyCurrentFont(context)
+    }
+
+    private fun applyCurrentFont(context: Context) {
+        val typeface = FontManager.typefaceFor(context, FontManager.currentAppKey()) ?: return
+        var ctx = context
+        while (ctx is android.content.ContextWrapper) {
+            if (ctx is android.app.Activity) {
+                FontManager.applyToView(ctx.window.decorView, typeface)
+                return
+            }
+            ctx = ctx.baseContext
         }
     }
 

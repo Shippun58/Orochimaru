@@ -162,6 +162,11 @@ class AnimeExtensionManager(
         updatePendingUpdatesCount()
     }
 
+    fun refreshInstalledExtensions() {
+        initAnimeExtensions()
+        updatedInstalledAnimeExtensionsStatuses(_availableAnimeExtensionsFlow.value)
+    }
+
     fun installExtension(extension: AnimeExtension.Available): Observable<InstallStep> {
         return installer.downloadAndInstall(
             api.getAnimeApkUrl(extension), extension.pkgName,

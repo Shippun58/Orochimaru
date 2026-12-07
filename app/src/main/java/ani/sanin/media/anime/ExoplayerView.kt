@@ -174,6 +174,7 @@ import ani.sanin.parsers.Video
 import ani.sanin.parsers.VideoExtractor
 import ani.sanin.parsers.DrmInfo
 import ani.sanin.parsers.VideoType
+import ani.sanin.settings.FontManager
 import ani.sanin.settings.PlayerSettingsActivity
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -533,20 +534,12 @@ class ExoplayerView :
 
         val subWindow = PrefManager.getVal<Int>(PrefName.SubWindow)
 
-        val font =
-            when (PrefManager.getVal<Int>(PrefName.Font)) {
-                0 -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-                1 -> ResourcesCompat.getFont(this, R.font.poppins_bold)
-                2 -> ResourcesCompat.getFont(this, R.font.poppins)
-                3 -> ResourcesCompat.getFont(this, R.font.poppins_thin)
-                4 -> ResourcesCompat.getFont(this, R.font.century_gothic_regular)
-                5 -> ResourcesCompat.getFont(this, R.font.levenim_mt_bold)
-                6 -> ResourcesCompat.getFont(this, R.font.blocky)
-                else -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-            }
+        val font = FontManager.typefaceFor(this, FontManager.currentSubtitleKey())
+            ?: ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
         val fontSize = PrefManager.getVal<Int>(PrefName.FontSize).toFloat()
 
         playerView.subtitleView?.let { subtitles ->
+            subtitles.tag = "no_font_override"
             subtitles.setApplyEmbeddedStyles(false)
             subtitles.setApplyEmbeddedFontSizes(false)
 
@@ -583,18 +576,10 @@ class ExoplayerView :
 
         val fontSize = PrefManager.getVal<Int>(PrefName.FontSize).toFloat()
 
-        val font =
-            when (PrefManager.getVal<Int>(PrefName.Font)) {
-                0 -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-                1 -> ResourcesCompat.getFont(this, R.font.poppins_bold)
-                2 -> ResourcesCompat.getFont(this, R.font.poppins)
-                3 -> ResourcesCompat.getFont(this, R.font.poppins_thin)
-                4 -> ResourcesCompat.getFont(this, R.font.century_gothic_regular)
-                5 -> ResourcesCompat.getFont(this, R.font.levenim_mt_bold)
-                6 -> ResourcesCompat.getFont(this, R.font.blocky)
-                else -> ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
-            }
+        val font = FontManager.typefaceFor(this, FontManager.currentSubtitleKey())
+            ?: ResourcesCompat.getFont(this, R.font.poppins_semi_bold)
 
+        textView.tag = "no_font_override"
         textView.setBackgroundColor(subBackground)
         textView.setTextColor(primaryColor)
         textView.typeface = font

@@ -311,6 +311,7 @@ fun initActivity(a: Activity) {
             }
         }
     if (a !is MainActivity) a.setNavigationTheme()
+    ani.sanin.settings.FontManager.applyToActivity(a)
 }
 
 fun Activity.hideSystemBars() {
