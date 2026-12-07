@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
+import java.util.WeakHashMap
 import java.net.URL
 
 object FontManager {

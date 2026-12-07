@@ -107,7 +107,8 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         ))
             addAccentTintSection(binding.subscreenContent)
             addHomeScreenSection(binding.subscreenContent)
-            val uiScaleValues = floatArrayOf(0.55f, 0.65f, 0.75f, 0.85f, 1f, 1.15f, 1.25f)
+
+        val uiScaleValues = floatArrayOf(0.55f, 0.65f, 0.75f, 0.85f, 1f, 1.15f, 1.25f)
         val uiScaleLabels = arrayOf("0.55x", "0.65x", "0.75x", "0.85x", "1.0x Default", "1.15x", "1.25x")
         val uiScaleDefaultIndex = uiScaleValues.indexOf(1f).coerceAtLeast(0)
 
