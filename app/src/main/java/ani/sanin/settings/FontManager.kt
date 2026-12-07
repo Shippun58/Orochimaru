@@ -7,8 +7,10 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
+import ani.sanin.App
 import ani.sanin.R
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -16,10 +18,17 @@ import ani.sanin.util.FocusEffectUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 
 object FontManager {
+    private data class AppliedFont(val key: String, val style: Int, val applied: Typeface)
+    private val appliedFonts = WeakHashMap<View, AppliedFont>()
+    private val windowObservers = WeakHashMap<View, WeakReference<ViewTreeObserver.OnGlobalLayoutListener>>()
+    private var cachedKey: String? = null
+    private var cachedTypeface: Typeface? = null
+
     data class FontEntry(
         val key: String,
         val label: String,
@@ -55,7 +64,7 @@ object FontManager {
     private val anymexFonts = listOf(
         FontEntry(
             "Linotte",
-            "Linotte (AnyMex)",
+            "Linotte",
             files = listOf(
                 "Linotte-Regular.otf" to "https://raw.githubusercontent.com/RyanYuuki/AnymeX/main/assets/fonts/Linotte-Regular.otf",
                 "Linotte-SemiBold.otf" to "https://raw.githubusercontent.com/RyanYuuki/AnymeX/main/assets/fonts/Linotte-SemiBold.otf",
@@ -64,12 +73,12 @@ object FontManager {
         ),
         FontEntry(
             "Outfit",
-            "Outfit (AnyMex)",
+            "Outfit",
             files = listOf("Outfit.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/outfit/Outfit%5Bwght%5D.ttf"),
         ),
         FontEntry(
             "SF Pro",
-            "SF Pro (AnyMex)",
+            "SF Pro",
             files = listOf(
                 "SF-Pro-Display-Regular.otf" to "https://raw.githubusercontent.com/sahibjotsaggu/San-Francisco-Pro-Fonts/master/SF-Pro-Display-Regular.otf",
                 "SF-Pro-Display-Medium.otf" to "https://raw.githubusercontent.com/sahibjotsaggu/San-Francisco-Pro-Fonts/master/SF-Pro-Display-Medium.otf",
@@ -79,32 +88,32 @@ object FontManager {
         ),
         FontEntry(
             "Inter",
-            "Inter (AnyMex)",
+            "Inter",
             files = listOf("Inter.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"),
         ),
         FontEntry(
             "Montserrat",
-            "Montserrat (AnyMex)",
+            "Montserrat",
             files = listOf("Montserrat.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"),
         ),
         FontEntry(
             "Lato",
-            "Lato (AnyMex)",
+            "Lato",
             files = listOf("Lato-Regular.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Regular.ttf"),
         ),
         FontEntry(
             "Lexend",
-            "Lexend (AnyMex)",
+            "Lexend",
             files = listOf("Lexend.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/lexend/Lexend%5Bwght%5D.ttf"),
         ),
         FontEntry(
             "Ubuntu",
-            "Ubuntu (AnyMex)",
+            "Ubuntu",
             files = listOf("Ubuntu-Regular.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ufl/ubuntu/Ubuntu-Regular.ttf"),
         ),
         FontEntry(
             "JetBrains Mono",
-            "JetBrains Mono (AnyMex)",
+            "JetBrains Mono",
             files = listOf("JetBrainsMono.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"),
         ),
     )
@@ -134,8 +143,12 @@ object FontManager {
         allFonts(context).map { it.label }.toTypedArray()
 
     fun typefaceFor(context: Context, key: String): Typeface? {
-        val entry = allFonts(context).firstOrNull { it.key == key } ?: return null
-        return typefaceFor(context, entry)
+        if (cachedKey == key) return cachedTypeface
+        val entry = allFonts(context).firstOrNull { it.key == key }
+        val result = entry?.let { typefaceFor(context, it) }
+        cachedKey = key
+        cachedTypeface = result
+        return result
     }
 
     fun typefaceFor(context: Context, entry: FontEntry): Typeface? = runCatching {
@@ -156,22 +169,57 @@ object FontManager {
         }
     }.getOrNull()
 
+    fun invalidate() {
+        cachedKey = null
+        cachedTypeface = null
+        appliedFonts.clear()
+        App.currentActivity()?.let { applyToActivity(it) }
+    }
+
     fun applyToActivity(activity: Activity) {
-        val typeface = typefaceFor(activity, currentAppKey()) ?: return
+        observeWindow(activity.window)
+        val key = currentAppKey()
+        val typeface = typefaceFor(activity, key) ?: return
         activity.window.decorView.post {
-            applyToView(activity.window.decorView, typeface)
+            applyToView(activity.window.decorView, typeface, key)
         }
     }
 
+    fun observeWindow(window: android.view.Window?) {
+        val decor = window?.decorView ?: return
+        if (windowObservers.containsKey(decor)) return
+        val listener = ViewTreeObserver.OnGlobalLayoutListener {
+            val key = currentAppKey()
+            val typeface = typefaceFor(decor.context, key) ?: return@OnGlobalLayoutListener
+            applyToView(decor, typeface, key)
+        }
+        decor.viewTreeObserver.addOnGlobalLayoutListener(listener)
+        windowObservers[decor] = WeakReference(listener)
+    }
+
+    fun stopObserving(window: android.view.Window?) {
+        val decor = window?.decorView ?: return
+        val listener = windowObservers.remove(decor)?.get() ?: return
+        decor.viewTreeObserver.removeOnGlobalLayoutListener(listener)
+    }
+
     fun applyToView(view: View, typeface: Typeface) {
+        applyToView(view, typeface, currentAppKey())
+    }
+
+    private fun applyToView(view: View, typeface: Typeface, key: String) {
         if (view.tag == "no_font_override") return
         if (view is TextView && view.text?.toString().orEmpty().all { it.code in 0xE000..0xF8FF }.not()) {
             val style = runCatching { view.typeface?.style ?: Typeface.NORMAL }.getOrDefault(Typeface.NORMAL)
-            view.typeface = runCatching { Typeface.create(typeface, style) }.getOrDefault(typeface)
+            val stamp = AppliedFont(key, style, typeface)
+            if (appliedFonts[view] != stamp) {
+                appliedFonts[view] = stamp
+                view.typeface = runCatching { Typeface.create(typeface, style) }.getOrDefault(typeface)
+            }
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) {
-                applyToView(view.getChildAt(index), typeface)
+                applyToView(view.getChildAt(index), typeface, key)
             }
         }
     }
@@ -218,6 +266,7 @@ object FontManager {
         val baseName = display.substringBeforeLast('.').sanitize().ifBlank {
             "font_${System.currentTimeMillis()}"
         }
+        withContext(Dispatchers.Main) { invalidate() }
         runCatching {
             val dir = customDir(context)
             dir.mkdirs()
@@ -245,6 +294,7 @@ object FontManager {
                 downloadDir(context, entry.key).deleteRecursively()
             }
         }.getOrDefault(false)
+        if (deleted) invalidate()
         if (deleted && currentAppKey() == entry.key) {
             PrefManager.setVal(PrefName.AppFont, "poppins")
         }

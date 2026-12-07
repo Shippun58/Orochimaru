@@ -163,6 +163,17 @@ class App : Application() {
         override fun onActivityCreated(p0: Activity, p1: Bundle?) {
             lastActivity = p0.javaClass.simpleName
             TvKeyboardUtil.retainWindowFocus(p0.window)
+            ani.sanin.settings.FontManager.observeWindow(p0.window)
+            (p0 as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager?.registerFragmentLifecycleCallbacks(
+                object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                    override fun onFragmentStarted(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment) {
+                        (f as? androidx.fragment.app.DialogFragment)?.dialog?.window?.let {
+                            ani.sanin.settings.FontManager.observeWindow(it)
+                        }
+                    }
+                },
+                true,
+            )
         }
 
         override fun onActivityStarted(p0: Activity) {
@@ -179,6 +190,7 @@ class App : Application() {
         override fun onActivityStopped(p0: Activity) {}
         override fun onActivitySaveInstanceState(p0: Activity, p1: Bundle) {}
         override fun onActivityDestroyed(p0: Activity) {
+            ani.sanin.settings.FontManager.stopObserving(p0.window)
             if (CommonActivity.activity === p0) {
                 CommonActivity.setActivityInstance(null)
             }

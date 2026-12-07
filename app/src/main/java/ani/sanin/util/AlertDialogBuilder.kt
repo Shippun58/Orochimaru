@@ -255,11 +255,7 @@ class AlertDialogBuilder(private val context: Context) {
             }
         }
         dialog.show()
-        FontManager.typefaceFor(context, FontManager.currentAppKey())?.let { typeface ->
-            dialog.window?.decorView?.let { root ->
-                root.post { FontManager.applyToView(root, typeface) }
-            }
-        }
+        FontManager.observeWindow(dialog.window)
 
         if (adapter != null) {
             dialog.listView?.let { lv ->

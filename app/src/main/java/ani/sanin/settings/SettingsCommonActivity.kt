@@ -225,6 +225,7 @@ class SettingsCommonActivity : AppCompatActivity() {
         if (!isExporting) dialogView.subtitle.text = getString(R.string.enter_password_to_decrypt_file)
         dialog.window?.apply { setDimAmount(0.8f); TvKeyboardUtil.retainWindowFocus(this) }
         dialog.show()
+        FontManager.observeWindow(dialog.window)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { handleOk() }
     }
 }

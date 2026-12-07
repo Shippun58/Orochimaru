@@ -475,6 +475,7 @@ open class BottomSheetDialogFragment :
 
         dialog?.window?.let { window ->
             WindowCompat.setDecorFitsSystemWindows(window, false)
+            ani.sanin.settings.FontManager.observeWindow(window)
 
             val controller = WindowInsetsControllerCompat(window, window.decorView)
 

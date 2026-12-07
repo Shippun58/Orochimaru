@@ -108,8 +108,14 @@ object AccentSwatches {
                 }
                 addView(circle)
                 addView(TextView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { gravity = android.view.Gravity.CENTER }
                     text = swatch.name
                     textSize = 11f
+                    gravity = android.view.Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
                     isSingleLine = true
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(

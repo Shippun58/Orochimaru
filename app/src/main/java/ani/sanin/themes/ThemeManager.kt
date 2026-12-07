@@ -30,38 +30,20 @@ class ThemeManager(private val context: Activity) {
         val useMaterial: Boolean = PrefManager.getVal(PrefName.UseMaterialYou)
         val accentColorIndex: Int = PrefManager.getVal(PrefName.AccentColor)
 
-        val effectiveCustom = if (accentColorIndex > 0) {
-            accentColorToInt(accentColorIndex)
-        } else if (useCustomTheme) {
+        val effectiveCustom = if (useCustomTheme) {
             customTheme
+        } else if (accentColorIndex > 0) {
+            accentColorToInt(accentColorIndex)
         } else {
             null
         }
 
-        if (useSource) {
-            val returnedEarly = applyDynamicColors(
-                useMaterial,
-                context,
-                useOLED,
-                fromImage,
-                useCustom = effectiveCustom
-            )
-            if (!returnedEarly && effectiveCustom == null) return
-        } else if (accentColorIndex > 0 && !useCustomTheme) {
-
-        } else if (useCustomTheme) {
-            val returnedEarly =
-                applyDynamicColors(useMaterial, context, useOLED, useCustom = effectiveCustom)
-            if (!returnedEarly && effectiveCustom == null) return
-        } else {
-            val returnedEarly = applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
-            if (!returnedEarly) return
-        }
         val theme: String = if (accentColorIndex > 0 && !useSource && !useCustomTheme) {
             accentColorToTheme(accentColorIndex)
         } else {
             PrefManager.getVal(PrefName.Theme)
         }
+        val useDynamicTheme = useSource || useCustomTheme || useMaterial
 
         val themeToApply = when (theme) {
             "SANIN" -> if (useOLED) R.style.Theme_Sanin_SaninOLED else R.style.Theme_Sanin_Sanin
@@ -85,6 +67,28 @@ class ThemeManager(private val context: Activity) {
         window.statusBarColor = 0x00000000
         context.setTheme(themeToApply)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+
+        if (!useDynamicTheme) return
+
+        when {
+            useSource -> applyDynamicColors(
+                useMaterial,
+                context,
+                useOLED,
+                fromImage,
+                useCustom = effectiveCustom,
+            )
+
+            accentColorIndex > 0 && !useCustomTheme -> Unit
+            useCustomTheme -> applyDynamicColors(
+                useMaterial,
+                context,
+                useOLED,
+                useCustom = effectiveCustom,
+            )
+
+            else -> applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
+        }
 
         if (oledMode == 2 || oledMode == 3 || oledMode == 4) {
             val tv = TypedValue()

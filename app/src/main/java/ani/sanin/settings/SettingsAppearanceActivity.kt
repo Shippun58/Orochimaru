@@ -107,7 +107,11 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         ))
             addAccentTintSection(binding.subscreenContent)
             addHomeScreenSection(binding.subscreenContent)
-            SubscreenBuilder.build(this, binding.subscreenContent, listOf(
+            val uiScaleValues = floatArrayOf(0.55f, 0.65f, 0.75f, 0.85f, 1f, 1.15f, 1.25f)
+        val uiScaleLabels = arrayOf("0.55x", "0.65x", "0.75x", "0.85x", "1.0x Default", "1.15x", "1.25x")
+        val uiScaleDefaultIndex = uiScaleValues.indexOf(1f).coerceAtLeast(0)
+
+        SubscreenBuilder.build(this, binding.subscreenContent, listOf(
             SubscreenBuilder.Section(
                 "Card Design", R.drawable.ic_set_cards,
                 entries = listOf(
@@ -385,11 +389,10 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                         iconRes = R.drawable.ic_set_theme,
                         choice = SubscreenBuilder.Choice(
                             title = "UI Scale",
-                            options = arrayOf("0.75x", "0.85x", "1.0x Default", "1.15x", "1.25x"),
-                            currentIndex = when (PrefManager.getVal<Float>(PrefName.UIScale)) {
-                                0.75f -> 0; 0.85f -> 1; 1.15f -> 3; 1.25f -> 4; else -> 2
-                            },
-                        ) { idx -> PrefManager.setVal(PrefName.UIScale, floatArrayOf(0.75f, 0.85f, 1f, 1.15f, 1.25f)[idx]) },
+                            options = uiScaleLabels,
+                            currentIndex = uiScaleValues.indexOf(PrefManager.getVal<Float>(PrefName.UIScale))
+                                .takeIf { it >= 0 } ?: uiScaleDefaultIndex,
+                        ) { idx -> PrefManager.setVal(PrefName.UIScale, uiScaleValues[idx]) },
                     ),
                     SubscreenBuilder.Entry(
                         title = "Use Clearlogo in Posters",
@@ -431,6 +434,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 setOnClickListener {
                     if (downloaded) {
                         PrefManager.setVal(PrefName.AppFont, entry.key)
+                        FontManager.invalidate()
                         FontManager.applyToActivity(this@SettingsAppearanceActivity)
                         snackString("App font: ${entry.label}")
                         rebuildSubscreen()
@@ -958,6 +962,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this).setTitle(title).setView(grid)
             .setNegativeButton("Cancel", null).show().also { dialog ->
+                FontManager.observeWindow(dialog.window)
                 for (i in 0 until grid.childCount) {
                     grid.getChildAt(i).setOnClickListener {
                         PrefManager.setVal(pref, paletteColors[i]); dialog.dismiss()
