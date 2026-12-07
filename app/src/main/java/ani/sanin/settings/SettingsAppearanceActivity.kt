@@ -110,7 +110,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
         val uiScaleValues = floatArrayOf(0.55f, 0.65f, 0.75f, 0.85f, 1f, 1.15f, 1.25f)
         val uiScaleLabels = arrayOf("0.55x", "0.65x", "0.75x", "0.85x", "1.0x Default", "1.15x", "1.25x")
-        val uiScaleDefaultIndex = uiScaleValues.indexOf(1f).coerceAtLeast(0)
+        val uiScaleDefaultIndex = uiScaleValues.indexOfFirst { it == 1f }.coerceAtLeast(0)
 
         SubscreenBuilder.build(this, binding.subscreenContent, listOf(
             SubscreenBuilder.Section(
@@ -391,8 +391,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                         choice = SubscreenBuilder.Choice(
                             title = "UI Scale",
                             options = uiScaleLabels,
-                            currentIndex = uiScaleValues.indexOf(PrefManager.getVal<Float>(PrefName.UIScale))
-                                .takeIf { it >= 0 } ?: uiScaleDefaultIndex,
+                            currentIndex = uiScaleValues.indexOfFirst {
+                                it == PrefManager.getVal<Float>(PrefName.UIScale)
+                            }.takeIf { it >= 0 } ?: uiScaleDefaultIndex,
                         ) { idx -> PrefManager.setVal(PrefName.UIScale, uiScaleValues[idx]) },
                     ),
                     SubscreenBuilder.Entry(
