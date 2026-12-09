@@ -15,27 +15,6 @@
         <item name="colorSurfaceVariant">@color/nav_bg</item>
     </style>
 
-    <style name="AppTheme.AmoledPure" parent="">
-        <item name="android:colorBackground">@color/darkest_Black</item>
-        <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/darkest_Black</item>
-        <item name="colorSurfaceContainerLowest">@color/darkest_Black</item>
-        <item name="colorSurfaceContainerLow">@color/darkest_Black</item>
-        <item name="colorSurfaceContainer">@color/darkest_Black</item>
-        <item name="colorSurfaceContainerHigh">@color/darkest_Black</item>
-        <item name="colorSurfaceContainerHighest">@color/darkest_Black</item>
-        <item name="colorPrimaryContainer">@color/nav_bg</item>
-        <item name="colorOnPrimaryContainer">@color/bg_white</item>
-        <item name="colorSecondaryContainer">@color/nav_bg</item>
-        <item name="colorOnSecondaryContainer">@color/bg_white</item>
-        <item name="colorTertiaryContainer">@color/nav_bg</item>
-        <item name="colorOnTertiaryContainer">@color/bg_white</item>
-        <item name="colorErrorContainer">@color/nav_bg</item>
-        <item name="colorOnErrorContainer">@color/bg_white</item>
-        <item name="colorOutline">@color/nav_bg</item>
-        <item name="colorOutlineVariant">@color/darkest_Black</item>
-    </style>
-
     <style name="Suffix">
         <item name="android:height">54dp</item>
         <item name="android:fontFamily">@font/poppins_bold</item>

@@ -2,6 +2,7 @@ package ani.sanin.settings
 
 import android.content.Context
 import android.graphics.Color
+import android.os.Build
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.KeyEvent
@@ -21,6 +22,8 @@ import com.google.android.flexbox.AlignItems
 import com.google.android.flexbox.FlexWrap
 import com.google.android.flexbox.FlexboxLayout
 import com.google.android.flexbox.JustifyContent
+import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.SchemeContent
 import kotlin.math.roundToInt
 
 object AccentSwatches {
@@ -66,7 +69,7 @@ object AccentSwatches {
             } else {
                 !useCustom && swatch.value == selected
             }
-            val color = if (swatch.value == CUSTOM) customColor else swatch.color
+            val color = if (swatch.value == CUSTOM) themeAccent(context, customColor) else swatch.color
             val checkColor = contrastColor(color)
 
             val circle = ImageButton(context).apply {
@@ -238,7 +241,9 @@ object AccentSwatches {
         dialogView.addView(hex)
 
         fun refreshPreview() {
-            (preview.background as? android.graphics.drawable.GradientDrawable)?.setColor(currentColor)
+            (preview.background as? android.graphics.drawable.GradientDrawable)?.setColor(
+                themeAccent(context, currentColor),
+            )
         }
 
         fun refreshGradients() {
@@ -361,6 +366,19 @@ object AccentSwatches {
     private fun hexOf(color: Int): String {
         val value = color and 0x00FFFFFF
         return "#" + value.toString(16).padStart(6, '0').uppercase()
+    }
+
+    private fun themeAccent(context: Context, seed: Int): Int {
+        val isDark = (context.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val contrast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            (context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager)
+                ?.contrast?.toDouble() ?: 0.0
+        } else {
+            0.0
+        }
+        return SchemeContent(Hct.fromInt(seed), isDark, contrast).primary
     }
 
     private fun contrastColor(color: Int): Int {

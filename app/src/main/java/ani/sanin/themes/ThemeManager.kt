@@ -20,7 +20,6 @@ import com.google.android.material.color.DynamicColorsOptions
 
 class ThemeManager(private val context: Activity) {
     fun applyTheme(fromImage: Bitmap? = null) {
-        applyUIScale()
         val darkTheme = isDarkThemeActive(context)
         val oledMode: Int = if (darkTheme) PrefManager.getVal(PrefName.OledMode) else 0
         val useOLED = oledMode >= 1
@@ -68,7 +67,10 @@ class ThemeManager(private val context: Activity) {
         context.setTheme(themeToApply)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
 
-        if (!useDynamicTheme) return
+        if (!useDynamicTheme) {
+            applyUIScale()
+            return
+        }
 
         when {
             useSource -> applyDynamicColors(
@@ -91,7 +93,7 @@ class ThemeManager(private val context: Activity) {
         }
 
         if (useOLED) {
-            context.theme.applyStyle(R.style.AppTheme_AmoledPure, true)
+            context.theme.applyStyle(R.style.AppTheme_Amoled, true)
         }
 
         if (oledMode == 2 || oledMode == 3 || oledMode == 4) {
@@ -103,6 +105,8 @@ class ThemeManager(private val context: Activity) {
         } else {
             OledBackgroundManager.remove(context)
         }
+
+        applyUIScale()
     }
 
     private fun applyUIScale() {
