@@ -90,6 +90,10 @@ class ThemeManager(private val context: Activity) {
             else -> applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
         }
 
+        if (useOLED) {
+            context.theme.applyStyle(R.style.AppTheme_AmoledPure, true)
+        }
+
         if (oledMode == 2 || oledMode == 3 || oledMode == 4) {
             val tv = TypedValue()
             context.theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, tv, true)
