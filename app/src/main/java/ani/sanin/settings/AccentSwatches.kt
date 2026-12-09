@@ -23,6 +23,7 @@ import com.google.android.flexbox.FlexWrap
 import com.google.android.flexbox.FlexboxLayout
 import com.google.android.flexbox.JustifyContent
 import com.google.android.material.color.utilities.Hct
+import com.google.android.material.color.utilities.MaterialDynamicColors
 import com.google.android.material.color.utilities.SchemeContent
 import kotlin.math.roundToInt
 
@@ -378,7 +379,8 @@ object AccentSwatches {
         } else {
             0.0
         }
-        return SchemeContent(Hct.fromInt(seed), isDark, contrast).primary
+        val scheme = SchemeContent(Hct.fromInt(seed), isDark, contrast)
+        return MaterialDynamicColors().primary().getArgb(scheme)
     }
 
     private fun contrastColor(color: Int): Int {
