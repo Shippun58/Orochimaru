@@ -94,6 +94,7 @@
 -dontwarn androidx.lifecycle.**
 -keep class com.google.android.material.bottomsheet.** { *; }
 -keep class com.google.android.material.dialog.** { *; }
+-keep class com.google.android.material.color.ColorResourcesLoaderCreator { *; }
 -dontwarn com.google.android.material.**
 
 

@@ -72,24 +72,32 @@ class ThemeManager(private val context: Activity) {
             return
         }
 
-        when {
-            useSource -> applyDynamicColors(
-                useMaterial,
-                context,
-                useOLED,
-                fromImage,
-                useCustom = effectiveCustom,
-            )
+        val exactApplied = if (useCustomTheme && !useSource) {
+            CustomAccent.apply(context, customTheme, darkTheme)
+        } else {
+            CustomAccent.clear()
+            false
+        }
+        if (!exactApplied) {
+            when {
+                useSource -> applyDynamicColors(
+                    useMaterial,
+                    context,
+                    useOLED,
+                    fromImage,
+                    useCustom = effectiveCustom,
+                )
 
-            accentColorIndex > 0 && !useCustomTheme -> Unit
-            useCustomTheme -> applyDynamicColors(
-                useMaterial,
-                context,
-                useOLED,
-                useCustom = effectiveCustom,
-            )
+                accentColorIndex > 0 && !useCustomTheme -> Unit
+                useCustomTheme -> applyDynamicColors(
+                    useMaterial,
+                    context,
+                    useOLED,
+                    useCustom = effectiveCustom,
+                )
 
-            else -> applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
+                else -> applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
+            }
         }
 
         if (useOLED) {
