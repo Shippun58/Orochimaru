@@ -73,7 +73,7 @@ class ThemeManager(private val context: Activity) {
         }
 
         val exactApplied = if (useCustomTheme && !useSource) {
-            CustomAccent.apply(context, customTheme, darkTheme)
+            CustomAccent.apply(context, customTheme, darkTheme, useOLED)
         } else {
             CustomAccent.clear()
             false

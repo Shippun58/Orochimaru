@@ -158,10 +158,13 @@ class App : Application() {
 
     private fun applyCustomTheme(activity: Activity) {
         if (PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)) {
+            val dark = CustomAccent.isDark(activity)
+            val oledMode = if (dark) PrefManager.getVal<Int>(PrefName.OledMode) else 0
             CustomAccent.apply(
                 activity,
                 PrefManager.getVal<Int>(PrefName.CustomThemeInt),
-                CustomAccent.isDark(activity),
+                dark,
+                oledMode >= 1,
             )
         } else {
             CustomAccent.clear()
