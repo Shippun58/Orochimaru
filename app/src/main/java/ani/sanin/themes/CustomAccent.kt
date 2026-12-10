@@ -3,6 +3,7 @@ package ani.sanin.themes
 import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.content.res.loader.ResourcesLoader
 import android.graphics.Color
@@ -12,14 +13,21 @@ import com.google.android.material.color.MaterialColorUtilitiesHelper
 import com.google.android.material.color.ThemeUtils
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.SchemeContent
+import java.util.WeakHashMap
 
 object CustomAccent {
-    private var attached: Pair<Resources, ResourcesLoader>? = null
+    private data class Attachment(
+        val loader: ResourcesLoader,
+        val seed: Int,
+        val isDark: Boolean,
+    )
+
+    private val attached = WeakHashMap<Resources, Attachment>()
 
     fun clear() {
         synchronized(this) {
-            attached?.let { (resources, loader) -> resources.removeLoaders(loader) }
-            attached = null
+            attached.forEach { (resources, attachment) -> resources.removeLoaders(attachment.loader) }
+            attached.clear()
         }
     }
 
@@ -27,6 +35,13 @@ object CustomAccent {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
 
         val primary = seed or 0xFF000000.toInt()
+        val resources = activity.resources
+        val existing = synchronized(this) { attached[resources] }
+        if (existing != null && existing.seed == primary && existing.isDark == isDark) {
+            applyOverlay(activity)
+            return true
+        }
+
         val scheme = SchemeContent(Hct.fromInt(primary), isDark, contrast(activity))
         val colors = MaterialColorUtilitiesHelper
             .createColorResourcesIdsToColorValues(scheme)
@@ -41,15 +56,23 @@ object CustomAccent {
 
         val loader = createLoader(activity, colors) ?: return false
         synchronized(this) {
-            attached?.let { (resources, previous) -> resources.removeLoaders(previous) }
-            activity.resources.addLoaders(loader)
-            attached = activity.resources to loader
+            attached[resources]?.let { resources.removeLoaders(it.loader) }
+            resources.addLoaders(loader)
+            attached[resources] = Attachment(loader, primary, isDark)
         }
+        applyOverlay(activity)
+        return true
+    }
+
+    fun isDark(activity: Activity): Boolean =
+        (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private fun applyOverlay(activity: Activity) {
         ThemeUtils.applyThemeOverlay(
             activity,
             MaterialR.style.ThemeOverlay_Material3_PersonalizedColors,
         )
-        return true
     }
 
     private fun createLoader(context: Context, colors: Map<Int, Int>): ResourcesLoader? = try {

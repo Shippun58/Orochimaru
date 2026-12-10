@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import ani.sanin.aniyomi.anime.custom.AppModule
@@ -16,6 +17,8 @@ import ani.sanin.parsers.AnimeSources
 import ani.sanin.settings.SettingsActivity
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
+import ani.sanin.themes.CustomAccent
+import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FinalExceptionHandler
 import ani.sanin.util.LogcatBuffer
 import ani.sanin.util.Logger
@@ -148,6 +151,24 @@ class App : Application() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        mFTActivityLifecycleCallbacks.currentActivity?.let(::applyCustomTheme)
+    }
+
+    private fun applyCustomTheme(activity: Activity) {
+        if (PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)) {
+            CustomAccent.apply(
+                activity,
+                PrefManager.getVal<Int>(PrefName.CustomThemeInt),
+                CustomAccent.isDark(activity),
+            )
+        } else {
+            CustomAccent.clear()
+        }
+        ThemeManager.applyUIScale(activity)
+    }
+
     private fun setupNotificationChannels() {
         try {
             Notifications.createChannels(this)
@@ -162,6 +183,7 @@ class App : Application() {
         var lastActivity: String? = null
         override fun onActivityCreated(p0: Activity, p1: Bundle?) {
             lastActivity = p0.javaClass.simpleName
+            applyCustomTheme(p0)
             TvKeyboardUtil.retainWindowFocus(p0.window)
             ani.sanin.settings.FontManager.observeWindow(p0.window)
             (p0 as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager?.registerFragmentLifecycleCallbacks(
@@ -182,7 +204,7 @@ class App : Application() {
 
         override fun onActivityResumed(p0: Activity) {
             currentActivity = p0
-
+            applyCustomTheme(p0)
             CommonActivity.setActivityInstance(p0)
         }
 
