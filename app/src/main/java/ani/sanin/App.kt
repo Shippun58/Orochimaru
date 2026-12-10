@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
 import ani.sanin.aniyomi.anime.custom.AppModule
 import ani.sanin.aniyomi.anime.custom.PreferenceModule
 import ani.sanin.connections.comments.CommentsAPI
@@ -18,6 +19,7 @@ import ani.sanin.settings.SettingsActivity
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.themes.CustomAccent
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FinalExceptionHandler
 import ani.sanin.util.LogcatBuffer
@@ -157,9 +159,9 @@ class App : Application() {
     }
 
     private fun applyCustomTheme(activity: Activity) {
+        val dark = CustomAccent.isDark(activity)
+        val oledMode = if (dark) PrefManager.getVal<Int>(PrefName.OledMode) else 0
         if (PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)) {
-            val dark = CustomAccent.isDark(activity)
-            val oledMode = if (dark) PrefManager.getVal<Int>(PrefName.OledMode) else 0
             CustomAccent.apply(
                 activity,
                 PrefManager.getVal<Int>(PrefName.CustomThemeInt),
@@ -168,6 +170,23 @@ class App : Application() {
             )
         } else {
             CustomAccent.clear()
+        }
+        if (oledMode >= 2) {
+            val primary = TypedValue()
+            activity.theme.resolveAttribute(
+                com.google.android.material.R.attr.colorPrimary,
+                primary,
+                true,
+            )
+            OledBackgroundManager.apply(
+                activity,
+                oledMode,
+                primary.data,
+                PrefManager.getVal(PrefName.GradientDirection),
+                PrefManager.getVal(PrefName.OledIntensity),
+            )
+        } else {
+            OledBackgroundManager.remove(activity)
         }
         ThemeManager.applyUIScale(activity)
     }

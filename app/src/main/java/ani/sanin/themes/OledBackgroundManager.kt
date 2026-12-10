@@ -11,47 +11,76 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.ViewGroup
+import ani.sanin.R
 
 object OledBackgroundManager {
 
-    private val applied = java.util.WeakHashMap<Activity, Pair<android.graphics.drawable.Drawable?, android.graphics.drawable.Drawable?>>()
+    private data class Applied(
+        val originalWindow: Drawable?,
+        val effect: Drawable,
+        val mode: Int,
+        val color: Int,
+        val direction: Int,
+        val intensity: Float,
+        val originalRoot: Drawable?,
+    )
 
-    fun apply(activity: Activity, oledMode: Int, primaryColor: Int, gradientDir: Int = 0, intensity: Float = 1f) {
+    private val applied = WeakHashMap<Activity, Applied>()
+
+    fun apply(
+        activity: Activity,
+        oledMode: Int,
+        primaryColor: Int,
+        gradientDir: Int = 0,
+        intensity: Float = 1f,
+    ) {
+        if (oledMode < 2) return
+
+        activity.theme.applyStyle(R.style.ThemeOverlay_Sanin_OledEffect, true)
+
+        val current = applied[activity]
+        if (current != null &&
+            current.mode == oledMode &&
+            current.color == primaryColor &&
+            current.direction == gradientDir &&
+            current.intensity == intensity &&
+            activity.window.decorView.background === current.effect
+        ) return
+
         val drawable = when (oledMode) {
-            1 -> SolidBlackDrawable()
             2 -> GlowSpotsDrawable(primaryColor, intensity)
             3 -> GradientBgDrawable(primaryColor, gradientDir, intensity)
             4 -> VignetteBgDrawable(primaryColor, intensity)
             else -> return
         }
-
-        if (applied.containsKey(activity) && activity.window.decorView.background === drawable) return
-        applied.remove(activity)
-
-        applied[activity] = Pair(activity.window.decorView.background, null)
+        val originalWindow = activity.window.decorView.background
+        val originalRoot = current?.originalRoot ?: clearContentBackground(activity)
         activity.window.setBackgroundDrawable(drawable)
-
-        if (oledMode >= 2) {
-            clearContentBackground(activity)
-        }
+        applied[activity] = Applied(
+            originalWindow,
+            drawable,
+            oledMode,
+            primaryColor,
+            gradientDir,
+            intensity,
+            originalRoot,
+        )
     }
 
     fun remove(activity: Activity) {
         val stored = applied.remove(activity) ?: return
-        activity.window.setBackgroundDrawable(stored.first)
+        activity.window.setBackgroundDrawable(stored.originalWindow)
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         val root = content?.getChildAt(0)
-        if (root != null && stored.second != null) root.background = stored.second
+        if (root != null && stored.originalRoot != null) root.background = stored.originalRoot
     }
 
-    private fun clearContentBackground(activity: Activity) {
-        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
-        val root = content.getChildAt(0) ?: return
-        if (root.background != null) {
-            val existing = applied[activity]
-            if (existing != null) applied[activity] = Pair(existing.first, root.background)
-            root.background = null
-        }
+    private fun clearContentBackground(activity: Activity): Drawable? {
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return null
+        val root = content.getChildAt(0) ?: return null
+        val original = root.background
+        if (original != null) root.background = null
+        return original
     }
 
     private class SolidBlackDrawable : Drawable() {

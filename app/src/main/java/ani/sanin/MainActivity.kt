@@ -80,6 +80,7 @@ import ani.sanin.settings.saving.PrefName
 import ani.sanin.settings.saving.SharedPreferenceBooleanLiveData
 import ani.sanin.settings.saving.internal.PreferenceKeystore
 import ani.sanin.settings.saving.internal.PreferencePackager
+import ani.sanin.themes.CustomAccent
 import ani.sanin.themes.ThemeManager
 import ani.sanin.util.TvKeyboardUtil
 import ani.sanin.ui.components.NavigationPillsViewModel
@@ -152,6 +153,8 @@ class MainActivity : AppCompatActivity() {
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager(this).applyTheme()
+        val useOledEffect = CustomAccent.isDark(this) &&
+            PrefManager.getVal<Int>(PrefName.OledMode) >= 2
         LogoApi.init(this)
 
         super.onCreate(savedInstanceState)
@@ -162,13 +165,15 @@ class MainActivity : AppCompatActivity() {
             notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        window.setBackgroundDrawableResource(
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                R.drawable.sanin_splash_background
-            } else {
-                R.drawable.sanin_splash_background_portrait
-            }
-        )
+        if (!useOledEffect) {
+            window.setBackgroundDrawableResource(
+                if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                    R.drawable.sanin_splash_background
+                } else {
+                    R.drawable.sanin_splash_background_portrait
+                }
+            )
+        }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -296,7 +301,11 @@ class MainActivity : AppCompatActivity() {
                                 initComplete.await()
                                 val elapsed = System.currentTimeMillis() - splashStart
                                 if (elapsed < 2700L) delay(2700L - elapsed)
-                                window.setBackgroundDrawableResource(R.color.bg_black)
+                                if (useOledEffect) {
+                                    ThemeManager(this@MainActivity).applyTheme()
+                                } else {
+                                    window.setBackgroundDrawableResource(R.color.bg_black)
+                                }
                                 binding.root.removeView(this@apply)
                                 showFirstTimeProviderDialog()
                             }
@@ -316,7 +325,11 @@ class MainActivity : AppCompatActivity() {
                                 initComplete.await()
                                 val elapsed = System.currentTimeMillis() - splashStart
                                 if (elapsed < 2700L) delay(2700L - elapsed)
-                                window.setBackgroundDrawableResource(R.color.bg_black)
+                                if (useOledEffect) {
+                                    ThemeManager(this@MainActivity).applyTheme()
+                                } else {
+                                    window.setBackgroundDrawableResource(R.color.bg_black)
+                                }
                                 binding.root.removeView(this@apply)
                                 showFirstTimeProviderDialog()
                             }

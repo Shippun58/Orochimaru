@@ -15,6 +15,12 @@
         <item name="colorSurfaceVariant">@color/nav_bg</item>
     </style>
 
+    <style name="ThemeOverlay.Sanin.OledEffect" parent="">
+        <item name="android:colorBackground">#66000000</item>
+        <item name="colorSurface">#66000000</item>
+        <item name="colorSurfaceVariant">#4D000000</item>
+    </style>
+
     <style name="Suffix">
         <item name="android:height">54dp</item>
         <item name="android:fontFamily">@font/poppins_bold</item>
