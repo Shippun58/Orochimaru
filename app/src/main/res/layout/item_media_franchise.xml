@@ -9,7 +9,7 @@
     android:layout_margin="16dp"
     android:focusable="true"
     android:focusableInTouchMode="false"
-    app:cardBackgroundColor="?attr/colorSurface"
+    app:cardBackgroundColor="?attr/oledSurface"
     app:cardCornerRadius="28dp">
 
     <FrameLayout

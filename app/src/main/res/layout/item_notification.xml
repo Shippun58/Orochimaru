@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
-        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardBackgroundColor="?attr/oledSurface"
         app:cardCornerRadius="24dp"
         app:strokeColor="@color/transparent"
         android:focusable="true"

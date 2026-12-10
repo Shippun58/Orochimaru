@@ -48,6 +48,7 @@
         <attr name="primaryBlackBackground" format="color" />
         <attr name="iconGrayBackground" format="color" />
         <attr name="boxItemBackground" format="color" />
+        <attr name="oledSurface" format="color|reference" />
 
         <attr name="textColor" format="color" />
         <attr name="grayTextColor" format="color" />

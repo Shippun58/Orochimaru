@@ -22,6 +22,7 @@
             android:id="@+id/itemCompactCard"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            app:cardBackgroundColor="?attr/oledSurface"
             android:clipToOutline="true"
             android:translationZ="8dp"
             app:cardCornerRadius="16dp"

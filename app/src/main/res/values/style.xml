@@ -16,9 +16,7 @@
     </style>
 
     <style name="ThemeOverlay.Sanin.OledEffect" parent="">
-        <item name="android:colorBackground">#66000000</item>
-        <item name="colorSurface">#66000000</item>
-        <item name="colorSurfaceVariant">#4D000000</item>
+        <item name="oledSurface">#66000000</item>
     </style>
 
     <style name="Suffix">

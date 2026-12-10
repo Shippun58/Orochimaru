@@ -38,6 +38,7 @@
         <item name="primaryBlackBackground">@color/primaryBlackBackground</item>
         <item name="iconGrayBackground">@color/iconGrayBackground</item>
         <item name="boxItemBackground">@color/boxItemBackground</item>
+        <item name="oledSurface">?attr/colorSurface</item>
         <item name="iconColor">@color/iconColor</item>
         <item name="white">@color/bg_white</item>
         <item name="black">@color/bg_black</item>

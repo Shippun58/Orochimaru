@@ -27,6 +27,12 @@ object OledBackgroundManager {
     )
 
     private val applied = WeakHashMap<Activity, Applied>()
+    private val playerActivities = setOf(
+        "ExoplayerView",
+        "TmdbPlayerActivity",
+        "KitsuTrailerPlayerActivity",
+        "ReelShortsPlayerActivity",
+    )
 
     fun apply(
         activity: Activity,
@@ -35,7 +41,10 @@ object OledBackgroundManager {
         gradientDir: Int = 0,
         intensity: Float = 1f,
     ) {
-        if (oledMode < 2) return
+        if (oledMode < 2 || activity.javaClass.simpleName in playerActivities) {
+            remove(activity)
+            return
+        }
 
         activity.theme.applyStyle(R.style.ThemeOverlay_Sanin_OledEffect, true)
 
