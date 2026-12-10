@@ -4,7 +4,7 @@ import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Resources
-import android.content.res.ResourcesLoader
+import android.content.res.loader.ResourcesLoader
 import android.graphics.Color
 import android.os.Build
 import com.google.android.material.R as MaterialR
