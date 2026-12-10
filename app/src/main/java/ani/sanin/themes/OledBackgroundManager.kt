@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.ViewGroup
 import ani.sanin.R
+import java.util.WeakHashMap
 
 object OledBackgroundManager {
 
