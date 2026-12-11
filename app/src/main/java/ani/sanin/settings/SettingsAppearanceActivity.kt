@@ -35,6 +35,7 @@ import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.Logger
 import ani.sanin.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
@@ -550,17 +551,15 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             after?.nextFocusUpId = focusables[lastCircle].id
         }
 
-        android.util.Log.d(
-            "AppearanceFocus",
-            "focusables=${focusables.size} circles=$firstCircle..$lastCircle " +
-                "before=${before?.javaClass?.simpleName} after=${after?.javaClass?.simpleName}",
-        )
+        val summary = "AppearanceFocus: focusables=${focusables.size} circles=$firstCircle..$lastCircle " +
+            "before=${before?.javaClass?.simpleName} after=${after?.javaClass?.simpleName}"
+        Logger.log(summary)
+        android.util.Log.d("AppearanceFocus", summary)
         accentCircles.forEach {
-            android.util.Log.d(
-                "AppearanceFocus",
-                "circle id=${it.id} U=${it.nextFocusUpId} D=${it.nextFocusDownId} " +
-                    "L=${it.nextFocusLeftId} R=${it.nextFocusRightId}",
-            )
+            val line = "AppearanceFocus: circle id=${it.id} U=${it.nextFocusUpId} " +
+                "D=${it.nextFocusDownId} L=${it.nextFocusLeftId} R=${it.nextFocusRightId}"
+            Logger.log(line)
+            android.util.Log.d("AppearanceFocus", line)
         }
     }
 

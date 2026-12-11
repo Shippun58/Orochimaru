@@ -48,6 +48,7 @@ class SettingsLogActivity : AppCompatActivity() {
                         switch = PrefManager.getVal<Boolean>(PrefName.LoggingEnabled) to { isChecked ->
                             PrefManager.setVal(PrefName.LoggingEnabled, isChecked)
                             if (isChecked) {
+                                PrefManager.setVal(PrefName.LogToFile, true)
                                 Logger.init(this)
                                 LogcatBuffer.start()
                                 Logger.log(Log.WARN, "Logging enabled manually")

@@ -232,11 +232,10 @@ class App : Application() {
                 TvKeyboardUtil.retainWindowFocus(p0.window)
                 p0.window.decorView.post {
                     p0.window.decorView.requestFocus()
-                    android.util.Log.d(
-                        "AppearanceFocus",
-                        "resume ${p0.javaClass.simpleName} windowFocus=" +
-                            p0.window.decorView.hasWindowFocus(),
-                    )
+                    val line = "AppearanceFocus: resume ${p0.javaClass.simpleName} windowFocus=" +
+                        p0.window.decorView.hasWindowFocus()
+                    Logger.log(line)
+                    android.util.Log.d("AppearanceFocus", line)
                 }
             }
             CommonActivity.setActivityInstance(p0)
