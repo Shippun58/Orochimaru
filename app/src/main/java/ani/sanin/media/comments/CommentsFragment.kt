@@ -84,6 +84,8 @@ class CommentsFragment : Fragment() {
     private var isAutoFilterOn = false
     private var isSpoilerMode = false
     private var totalEpisodesOrChapters: Int? = null
+    private var commentPosting = false
+    private val pendingVotes = mutableSetOf<Int>()
 
     private var displayedComments = mutableListOf<Comment>()
     private val anikotoCommentPool = mutableListOf<Comment>()
@@ -1009,6 +1011,7 @@ class CommentsFragment : Fragment() {
             snackString("Voting is not available for Trakt comments")
             return
         }
+        if (!pendingVotes.add(comment.commentId)) return
         if (comment.isAnikoto) {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
@@ -1030,7 +1033,7 @@ class CommentsFragment : Fragment() {
                     applyVoteLocally(comment, voteType)
                     refreshComment(position)
                 } else snackString("Vote failed")
-            }
+            }.invokeOnCompletion { pendingVotes.remove(comment.commentId) }
             return
         }
         lifecycleScope.launch {
@@ -1043,7 +1046,7 @@ class CommentsFragment : Fragment() {
             } else {
                 snackString("Vote failed")
             }
-        }
+        }.invokeOnCompletion { pendingVotes.remove(comment.commentId) }
     }
 
     fun startReply(comment: Comment) {
@@ -1200,13 +1203,21 @@ class CommentsFragment : Fragment() {
             return
         }
         val finalText = if (isSpoilerMode) "||$commentText||" else commentText
+        if (commentPosting) return
+        commentPosting = true
+        binding.commentSend.isEnabled = false
 
         lifecycleScope.launch {
-            when (interactionState) {
-                InteractionState.EDIT -> handleEditComment(finalText)
-                else -> handleNewComment(finalText)
+            try {
+                when (interactionState) {
+                    InteractionState.EDIT -> handleEditComment(finalText)
+                    else -> handleNewComment(finalText)
+                }
+            } finally {
+                commentPosting = false
+                binding.commentSend.isEnabled = true
+                resetOldState()
             }
-            resetOldState()
         }
     }
 
