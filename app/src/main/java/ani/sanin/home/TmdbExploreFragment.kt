@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.bannerCardSizePx
 import ani.sanin.cloudstream.StreamingServicesAdapter
 import ani.sanin.cloudstream.TmdbAllServicesActivity
@@ -262,6 +263,7 @@ class TmdbExploreFragment : Fragment() {
         bannerAdapterType = ani.sanin.bannerType()
         rv.adapter = bannerAdapter
         trendingBinding.trendingCard.sizeBannerCard(0.65f)
+        applyBannerBackdrop()
 
         applyTrendingBannerMode()
         applyTypeSelectorSpacing()
@@ -396,9 +398,24 @@ class TmdbExploreFragment : Fragment() {
         setupTrendingWatchBtn()
     }
 
+    private fun applyBannerBackdrop() {
+        if (!::trendingBinding.isInitialized) return
+        val ctx = trendingBinding.root.context
+        val color = if (OledBackgroundManager.isEffectActive(ctx)) {
+            ContextCompat.getColor(
+                ctx,
+                if (OledBackgroundManager.isLight(ctx)) R.color.bg_white else R.color.darkest_Black,
+            )
+        } else {
+            android.graphics.Color.TRANSPARENT
+        }
+        trendingBinding.trendingCard.setCardBackgroundColor(color)
+    }
+
     private fun resizeBanner() {
         if (!::trendingBinding.isInitialized || trendingMedia.isEmpty()) return
         trendingBinding.trendingCard.sizeBannerCard(0.65f)
+        applyBannerBackdrop()
         trendingBinding.trendingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = 0
         }

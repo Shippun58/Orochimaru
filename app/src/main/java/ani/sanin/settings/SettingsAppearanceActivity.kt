@@ -519,13 +519,48 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             .show()
     }
 
+    private var accentCircles: List<View> = emptyList()
+
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
         collectAppearanceFocusables(binding.root, focusables)
+        focusables.forEach {
+            if (it.id == View.NO_ID) it.id = View.generateViewId()
+        }
+
+        val circleIds = accentCircles.map { it.id }.toSet()
+        val firstCircle = focusables.indexOfFirst { it.id in circleIds }
+        val lastCircle = focusables.indexOfLast { it.id in circleIds }
+        val before = focusables.getOrNull(firstCircle - 1)
+        val after = focusables.getOrNull(lastCircle + 1)
+
         focusables.forEachIndexed { index, view ->
-            if (view.id == View.NO_ID) view.id = View.generateViewId()
-            view.nextFocusUpId = if (index > 0) focusables[index - 1].id else view.id
-            view.nextFocusDownId = if (index < focusables.lastIndex) focusables[index + 1].id else view.id
+            if (firstCircle >= 0 && index in firstCircle..lastCircle) {
+                view.nextFocusLeftId = if (index > firstCircle) focusables[index - 1].id else View.NO_ID
+                view.nextFocusRightId = if (index < lastCircle) focusables[index + 1].id else View.NO_ID
+                view.nextFocusUpId = before?.id ?: view.id
+                view.nextFocusDownId = after?.id ?: view.id
+            } else {
+                view.nextFocusUpId = if (index > 0) focusables[index - 1].id else view.id
+                view.nextFocusDownId = if (index < focusables.lastIndex) focusables[index + 1].id else view.id
+            }
+        }
+        if (firstCircle >= 0) {
+            before?.nextFocusDownId = focusables[firstCircle].id
+            after?.nextFocusUpId = focusables[lastCircle].id
+        }
+
+        android.util.Log.d(
+            "AppearanceFocus",
+            "focusables=${focusables.size} circles=$firstCircle..$lastCircle " +
+                "before=${before?.javaClass?.simpleName} after=${after?.javaClass?.simpleName}",
+        )
+        accentCircles.forEach {
+            android.util.Log.d(
+                "AppearanceFocus",
+                "circle id=${it.id} U=${it.nextFocusUpId} D=${it.nextFocusDownId} " +
+                    "L=${it.nextFocusLeftId} R=${it.nextFocusRightId}",
+            )
         }
     }
 
@@ -906,7 +941,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         val useCustom = PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)
         val customColor = PrefManager.getVal<Int>(PrefName.CustomThemeInt)
         val swatchHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        AccentSwatches.add(
+        accentCircles = AccentSwatches.add(
             this,
             swatchHost,
             selected,

@@ -54,6 +54,7 @@ import ani.sanin.isClassicBanner
 import ani.sanin.isModernBanner
 import ani.sanin.R
 import ani.sanin.Refresh
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.blurImage
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.anizip.AniZip
@@ -1580,6 +1581,16 @@ class HomeFragment : Fragment() {
     private fun applyHomeBannerLandscapeMode() {
         val b = _binding ?: return
         val ctx = b.root.context
+        val backdrop = if (OledBackgroundManager.isEffectActive(ctx)) {
+            ContextCompat.getColor(
+                ctx,
+                if (OledBackgroundManager.isLight(ctx)) R.color.bg_white else R.color.darkest_Black,
+            )
+        } else {
+            android.graphics.Color.TRANSPARENT
+        }
+        b.homeBannerCard.setCardBackgroundColor(backdrop)
+        b.navBannerCard.setCardBackgroundColor(backdrop)
         val isLandscape =
             ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val bannerMode: Int = PrefManager.getVal(PrefName.HomeBannerMode)

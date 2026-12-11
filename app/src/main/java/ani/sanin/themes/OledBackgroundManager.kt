@@ -35,6 +35,10 @@ object OledBackgroundManager {
     fun isEffectActive(context: Context): Boolean =
         PrefManager.getVal<Int>(PrefName.OledMode) >= 2
 
+    fun isLight(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
+            Configuration.UI_MODE_NIGHT_YES
+
     private val playerActivities = setOf(
         "ExoplayerView",
         "TmdbPlayerActivity",
