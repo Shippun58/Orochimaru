@@ -76,6 +76,8 @@ object AnikotoWebViewActions {
         if (allFields["_csrfToken"].isNullOrBlank()) {
             allFields["_csrfToken"] = AnikotoAuth.csrf()
         }
+        // Field names only - never log the token or comment content.
+        Logger.log("ANIKOTO_AUTH: posting $path fields=${allFields.keys.sorted().joinToString()}")
         val payload = Json.encodeToString(allFields)
         val js = """
             (function(){

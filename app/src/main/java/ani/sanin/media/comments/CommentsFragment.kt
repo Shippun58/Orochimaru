@@ -990,6 +990,20 @@ class CommentsFragment : Fragment() {
         return false
     }
 
+    private fun applyVoteLocally(comment: Comment, voteType: Int) {
+        val previous = comment.userVoteType ?: 0
+        if (previous == 1) comment.upvotes = (comment.upvotes - 1).coerceAtLeast(0)
+        if (previous == -1) comment.downvotes = (comment.downvotes - 1).coerceAtLeast(0)
+        if (previous == voteType) {
+            // Voting the same way again removes the vote server-side.
+            comment.userVoteType = 0
+            return
+        }
+        if (voteType == 1) comment.upvotes++
+        else if (voteType == -1) comment.downvotes++
+        comment.userVoteType = voteType
+    }
+
     fun voteComment(comment: Comment, voteType: Int, position: Int) {
         if (comment.isTrakt) {
             snackString("Voting is not available for Trakt comments")
@@ -998,11 +1012,22 @@ class CommentsFragment : Fragment() {
         if (comment.isAnikoto) {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
+                // Anikoto uses 1 = upvote and 0 = downvote, and toggles when the
+                // same type is sent again. The UI uses 0 to mean "clear", so a
+                // cleared upvote must resend 1 (not 0, which would downvote).
+                val previous = comment.userVoteType ?: 0
+                val anikotoType = when {
+                    voteType == 1 -> 1
+                    voteType == -1 -> 0
+                    previous == 1 -> 1
+                    previous == -1 -> 0
+                    else -> 0
+                }
                 val ok = withContext(Dispatchers.IO) {
-                    AnikotoAPI.voteComment(comment.commentId, if (voteType == 1) 1 else 0)
+                    AnikotoAPI.voteComment(comment.commentId, anikotoType)
                 }
                 if (ok) {
-                    comment.userVoteType = voteType
+                    applyVoteLocally(comment, voteType)
                     refreshComment(position)
                 } else snackString("Vote failed")
             }
@@ -1013,13 +1038,7 @@ class CommentsFragment : Fragment() {
                 CommentsAPI.vote(comment.commentId, voteType)
             }
             if (result != null) {
-                comment.userVoteType = voteType
-                if (voteType == 1) comment.upvotes++
-                else if (voteType == -1) comment.downvotes++
-                else {
-                    if (comment.userVoteType == 1) comment.upvotes--
-                    else comment.downvotes--
-                }
+                applyVoteLocally(comment, voteType)
                 refreshComment(position)
             } else {
                 snackString("Vote failed")
@@ -1094,7 +1113,7 @@ class CommentsFragment : Fragment() {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
                 val ok = withContext(Dispatchers.IO) {
-                    AnikotoAPI.reportComment(comment.commentId, 0)
+                    AnikotoAPI.reportComment(comment.commentId, 1)
                 }
                 snackString(if (ok) "Reported" else "Report failed")
             }
@@ -1202,7 +1221,7 @@ class CommentsFragment : Fragment() {
         val posted = if (useAnikoto) {
             if (!ensureAnikotoAuth()) return
             withContext(Dispatchers.IO) {
-                AnikotoAPI.addComment(mediaName, episode, text, parentId)
+                AnikotoAPI.addComment(mediaName, episode, text, parentId, isSpoilerMode)
             }
         } else {
             withContext(Dispatchers.IO) {

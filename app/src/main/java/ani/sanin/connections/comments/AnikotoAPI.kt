@@ -106,15 +106,25 @@ object AnikotoAPI {
         episode: Int,
         content: String,
         parentId: Int? = null,
+        isSpoiler: Boolean = false,
     ): Boolean {
         if (!ensureAuth()) return false
         val context = resolveContext(title, episode) ?: return false
         val fields = mutableMapOf(
             "content" to content,
             "movie_id" to context.first,
+            // The site's comment form posts a hidden episode_id; without it the
+            // server rejects everything with "Invalid comment data".
+            "episode_id" to context.second,
+            "is_spoil" to if (isSpoiler) "1" else "0",
             "_csrfToken" to AnikotoAuth.csrf(),
         )
-        parentId?.let { fields["parentId"] = it.toString() }
+        parentId?.let {
+            // The site's reply form is only rendered when logged in, so send
+            // both spellings; whichever the server reads will match.
+            fields["parentId"] = it.toString()
+            fields["parent_id"] = it.toString()
+        }
         return AnikotoWebViewActions.post("/ajax/comment/add", fields)
     }
 
@@ -134,7 +144,8 @@ object AnikotoAPI {
         )
     }
 
-    suspend fun reportComment(id: Int, type: Int = 0): Boolean {
+    // The site's report buttons use data-type 1 and 2; 0 is rejected as missing.
+    suspend fun reportComment(id: Int, type: Int = 1): Boolean {
         if (!ensureAuth()) return false
         return AnikotoWebViewActions.post(
             "/ajax/comment/report",
