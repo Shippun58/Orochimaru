@@ -104,7 +104,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                     ),
                 ),
             ),
-        ))
+        ), onFocusChainChanged = { applyAppearanceFocusChain() })
             addAccentTintSection(binding.subscreenContent)
             addHomeScreenSection(binding.subscreenContent)
 
@@ -405,7 +405,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                     ),
                 ),
             ),
-        ), clear = false)
+        ), clear = false, onFocusChainChanged = { applyAppearanceFocusChain() })
             applyAppearanceFocusChain()
         }
         buildSections?.invoke()
@@ -640,6 +640,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 if (expanded) 180f else 0f
             ).apply { duration = if (AnimUtils.enabled(PrefName.XpandableAnimations)) 250 else 0; start() }
             if (expanded) AnimUtils.rollExpand(items) else AnimUtils.rollCollapse(items)
+            applyAppearanceFocusChain()
         }
         header.setOnClickListener { toggleSection() }
         FocusEffectUtil.applyFocusListener(header)

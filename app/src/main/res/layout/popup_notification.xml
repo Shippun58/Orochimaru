@@ -15,7 +15,7 @@
         android:layout_gravity="center_horizontal|top"
         android:layout_marginTop="24dp"
         android:minWidth="300dp"
-        app:cardBackgroundColor="@android:color/black"
+        app:cardBackgroundColor="?attr/oledSurface"
         app:cardCornerRadius="16dp"
         app:cardElevation="8dp"
         app:contentPadding="0dp"

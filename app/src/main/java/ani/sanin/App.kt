@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
+import ani.sanin.BuildConfig
 import ani.sanin.aniyomi.anime.custom.AppModule
 import ani.sanin.aniyomi.anime.custom.PreferenceModule
 import ani.sanin.connections.comments.CommentsAPI
@@ -160,13 +161,13 @@ class App : Application() {
 
     private fun applyCustomTheme(activity: Activity) {
         val dark = CustomAccent.isDark(activity)
-        val oledMode = if (dark) PrefManager.getVal<Int>(PrefName.OledMode) else 0
+        val oledMode = PrefManager.getVal<Int>(PrefName.OledMode)
         if (PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)) {
             CustomAccent.apply(
                 activity,
                 PrefManager.getVal<Int>(PrefName.CustomThemeInt),
                 dark,
-                oledMode >= 1,
+                dark && oledMode >= 1,
             )
         } else {
             CustomAccent.clear()

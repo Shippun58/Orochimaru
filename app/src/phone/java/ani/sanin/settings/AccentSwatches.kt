@@ -30,7 +30,6 @@ object AccentSwatches {
 
     private val presets = listOf(
         Swatch(8, "Monochrome", Color.WHITE),
-        Swatch(0, "Sanin", ThemeManager.accentColorToInt(0)),
         Swatch(1, "Ocean", ThemeManager.accentColorToInt(1)),
         Swatch(2, "Blood", ThemeManager.accentColorToInt(2)),
         Swatch(3, "Lime", ThemeManager.accentColorToInt(3)),

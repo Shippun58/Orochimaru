@@ -16,7 +16,7 @@
     </style>
 
     <style name="ThemeOverlay.Sanin.OledEffect" parent="">
-        <item name="oledSurface">#66000000</item>
+        <item name="oledSurface">#66FFFFFF</item>
     </style>
 
     <style name="Suffix">

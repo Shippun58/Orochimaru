@@ -21,7 +21,8 @@ import com.google.android.material.color.DynamicColorsOptions
 class ThemeManager(private val context: Activity) {
     fun applyTheme(fromImage: Bitmap? = null) {
         val darkTheme = isDarkThemeActive(context)
-        val oledMode: Int = if (darkTheme) PrefManager.getVal(PrefName.OledMode) else 0
+        val oledMode: Int = PrefManager.getVal(PrefName.OledMode)
+        val useOLEDStyle = darkTheme && oledMode >= 1
         val useOLED = oledMode >= 1
         val useCustomTheme: Boolean = PrefManager.getVal(PrefName.UseCustomTheme)
         val customTheme: Int = PrefManager.getVal(PrefName.CustomThemeInt)
@@ -45,16 +46,15 @@ class ThemeManager(private val context: Activity) {
         val useDynamicTheme = useSource || useCustomTheme || useMaterial
 
         val themeToApply = when (theme) {
-            "SANIN" -> if (useOLED) R.style.Theme_Sanin_SaninOLED else R.style.Theme_Sanin_Sanin
-            "OCEAN" -> if (useOLED) R.style.Theme_Sanin_OceanOLED else R.style.Theme_Sanin_Ocean
-            "BLOOD" -> if (useOLED) R.style.Theme_Sanin_BloodOLED else R.style.Theme_Sanin_Blood
-            "LIME" -> if (useOLED) R.style.Theme_Sanin_LimeOLED else R.style.Theme_Sanin_Lime
-            "SUN" -> if (useOLED) R.style.Theme_Sanin_SunOLED else R.style.Theme_Sanin_Sun
-            "KURAMA" -> if (useOLED) R.style.Theme_Sanin_KuramaOLED else R.style.Theme_Sanin_Kurama
-            "SAIKOU" -> if (useOLED) R.style.Theme_Sanin_SaikouOLED else R.style.Theme_Sanin_Saikou
-            "INDIGO" -> if (useOLED) R.style.Theme_Sanin_IndigoOLED else R.style.Theme_Sanin_Indigo
-            "MONOCHROME" -> if (useOLED) R.style.Theme_Sanin_MonochromeOLED else R.style.Theme_Sanin_Monochrome
-            else -> if (useOLED) R.style.Theme_Sanin_SaninOLED else R.style.Theme_Sanin_Sanin
+            "OCEAN" -> if (useOLEDStyle) R.style.Theme_Sanin_OceanOLED else R.style.Theme_Sanin_Ocean
+            "BLOOD" -> if (useOLEDStyle) R.style.Theme_Sanin_BloodOLED else R.style.Theme_Sanin_Blood
+            "LIME" -> if (useOLEDStyle) R.style.Theme_Sanin_LimeOLED else R.style.Theme_Sanin_Lime
+            "SUN" -> if (useOLEDStyle) R.style.Theme_Sanin_SunOLED else R.style.Theme_Sanin_Sun
+            "KURAMA" -> if (useOLEDStyle) R.style.Theme_Sanin_KuramaOLED else R.style.Theme_Sanin_Kurama
+            "SAIKOU" -> if (useOLEDStyle) R.style.Theme_Sanin_SaikouOLED else R.style.Theme_Sanin_Saikou
+            "INDIGO" -> if (useOLEDStyle) R.style.Theme_Sanin_IndigoOLED else R.style.Theme_Sanin_Indigo
+            "MONOCHROME" -> if (useOLEDStyle) R.style.Theme_Sanin_MonochromeOLED else R.style.Theme_Sanin_Monochrome
+            else -> if (useOLEDStyle) R.style.Theme_Sanin_MonochromeOLED else R.style.Theme_Sanin_Monochrome
         }
 
         val window = context.window
@@ -73,7 +73,7 @@ class ThemeManager(private val context: Activity) {
         }
 
         val exactApplied = if (useCustomTheme && !useSource) {
-            CustomAccent.apply(context, customTheme, darkTheme, useOLED)
+            CustomAccent.apply(context, customTheme, darkTheme, darkTheme && useOLED)
         } else {
             CustomAccent.clear()
             false
@@ -100,7 +100,7 @@ class ThemeManager(private val context: Activity) {
             }
         }
 
-        if (useOLED) {
+        if (useOLED && darkTheme) {
             context.theme.applyStyle(R.style.AppTheme_Amoled, true)
         }
 
@@ -153,7 +153,9 @@ class ThemeManager(private val context: Activity) {
             needMaterial = false
         }
 
-        if (useOLED) {
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        if (useOLED && dark) {
             builder.setThemeOverlay(R.style.AppTheme_Amoled)
         }
         if (needMaterial && !useMaterialYou) return true
@@ -177,28 +179,25 @@ class ThemeManager(private val context: Activity) {
 
     companion object {
         fun accentColorToInt(index: Int): Int = when (index) {
-            0 -> Color.parseColor("#005B96")
-            1 -> Color.parseColor("#00BCD4")
+            0, 1 -> Color.parseColor("#00BCD4")
             2 -> Color.parseColor("#FF000D")
             3 -> Color.parseColor("#8BC34A")
             4 -> Color.parseColor("#FFD700")
             5 -> Color.parseColor("#FF4D00")
             6 -> Color.parseColor("#FF007F")
             7 -> Color.parseColor("#4B0082")
-            else -> Color.parseColor("#005B96")
+            else -> Color.WHITE
         }
 
         fun accentColorToTheme(index: Int): String = when (index) {
-            0 -> "SANIN"
-            1 -> "OCEAN"
+            0, 1 -> "OCEAN"
             2 -> "BLOOD"
             3 -> "LIME"
             4 -> "SUN"
             5 -> "KURAMA"
             6 -> "SAIKOU"
             7 -> "INDIGO"
-            8 -> "MONOCHROME"
-            else -> "SANIN"
+            else -> "MONOCHROME"
         }
 
         fun applyUIScale(activity: Activity) {
@@ -209,7 +208,6 @@ class ThemeManager(private val context: Activity) {
         }
 
         enum class Theme(val theme: String) {
-            SANIN("SANIN"),
             OCEAN("OCEAN"),
             BLOOD("BLOOD"),
             LIME("LIME"),
@@ -221,7 +219,7 @@ class ThemeManager(private val context: Activity) {
 
             companion object {
                 fun fromString(value: String): Theme {
-                    return entries.find { it.theme == value } ?: SANIN
+                    return entries.find { it.theme == value } ?: MONOCHROME
                 }
             }
         }

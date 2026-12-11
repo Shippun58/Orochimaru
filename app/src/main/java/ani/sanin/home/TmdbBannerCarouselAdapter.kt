@@ -18,6 +18,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.settings.saving.PrefManager
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.BANNER_TYPE_MODERN
 import ani.sanin.ui.LensButtonBackground
@@ -102,6 +103,7 @@ class TmdbBannerCarouselAdapter(
         if (!imageUrl.isNullOrBlank()) {
             holder.bannerImage?.isVisible = true
             holder.bannerBg.isVisible = true
+            holder.bannerBg.alpha = if (OledBackgroundManager.isEffectActive(ctx)) 1f else 0.85f
             bannerImage?.scaleType = if (isClassicBanner()) android.widget.ImageView.ScaleType.CENTER_CROP
                 else android.widget.ImageView.ScaleType.FIT_CENTER
             holder.bannerBg.setImageDrawable(

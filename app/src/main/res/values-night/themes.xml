@@ -17,35 +17,6 @@
         <item name="black">@color/bg_black</item>
     </style>
 
-    <style name="Theme.Sanin.Sanin" parent="Theme.Base">
-        <item name="colorPrimary">@color/md_theme_dark_sanin_primary</item>
-        <item name="colorOnPrimary">@color/md_theme_dark_sanin_onPrimary</item>
-        <item name="colorPrimaryContainer">@color/md_theme_dark_sanin_primaryContainer</item>
-        <item name="colorOnPrimaryContainer">@color/md_theme_dark_sanin_onPrimaryContainer</item>
-        <item name="colorSecondary">@color/md_theme_dark_sanin_secondary</item>
-        <item name="colorOnSecondary">@color/md_theme_dark_sanin_onSecondary</item>
-        <item name="colorSecondaryContainer">@color/md_theme_dark_sanin_secondaryContainer</item>
-        <item name="colorOnSecondaryContainer">@color/md_theme_dark_sanin_onSecondaryContainer</item>
-        <item name="colorTertiary">@color/md_theme_dark_sanin_tertiary</item>
-        <item name="colorOnTertiary">@color/md_theme_dark_sanin_onTertiary</item>
-        <item name="colorTertiaryContainer">@color/md_theme_dark_sanin_tertiaryContainer</item>
-        <item name="colorOnTertiaryContainer">@color/md_theme_dark_sanin_onTertiaryContainer</item>
-        <item name="colorError">@color/md_theme_dark_sanin_error</item>
-        <item name="colorErrorContainer">@color/md_theme_dark_sanin_errorContainer</item>
-        <item name="colorOnError">@color/md_theme_dark_sanin_onError</item>
-        <item name="colorOnErrorContainer">@color/md_theme_dark_sanin_onErrorContainer</item>
-        <item name="android:colorBackground">@color/md_theme_dark_sanin_background</item>
-        <item name="colorOnBackground">@color/md_theme_dark_sanin_onBackground</item>
-        <item name="colorSurface">@color/md_theme_dark_sanin_surface</item>
-        <item name="colorOnSurface">@color/md_theme_dark_sanin_onSurface</item>
-        <item name="colorSurfaceVariant">@color/md_theme_dark_sanin_surfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/md_theme_dark_sanin_onSurfaceVariant</item>
-        <item name="colorOutline">@color/md_theme_dark_sanin_outline</item>
-        <item name="colorOnSurfaceInverse">@color/md_theme_dark_sanin_inverseOnSurface</item>
-        <item name="colorSurfaceInverse">@color/md_theme_dark_sanin_inverseSurface</item>
-        <item name="colorPrimaryInverse">@color/md_theme_dark_sanin_inversePrimary</item>
-    </style>
-
     <style name="Theme.Sanin.Lime" parent="Theme.Base">
         <item name="colorPrimary">@color/md_theme_dark_lime_primary</item>
         <item name="colorOnPrimary">@color/md_theme_dark_lime_onPrimary</item>
@@ -276,12 +247,6 @@
         <item name="colorOnSurfaceInverse">@color/bg_white</item>
         <item name="colorSurfaceInverse">@color/bg_black</item>
         <item name="colorPrimaryInverse">@color/bg_black</item>
-    </style>
-
-    <style name="Theme.Sanin.SaninOLED" parent="Theme.Sanin.Sanin">
-        <item name="android:colorBackground">@color/darkest_Black</item>
-        <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
     </style>
 
     <style name="Theme.Sanin.LimeOLED" parent="Theme.Sanin.Lime">

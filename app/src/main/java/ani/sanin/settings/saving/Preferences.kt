@@ -119,7 +119,7 @@ enum class PrefName(val data: Pref) {
     CustomThemeInt(Pref(Location.UI, Int::class, Color.parseColor("#039BE5"))),
     UseSourceTheme(Pref(Location.UI, Boolean::class, false)),
     UseMaterialYou(Pref(Location.UI, Boolean::class, false)),
-    Theme(Pref(Location.UI, String::class, "BLUE")),
+    Theme(Pref(Location.UI, String::class, "MONOCHROME")),
     SkipExtensionIcons(Pref(Location.UI, Boolean::class, false)),
     DarkMode(Pref(Location.UI, Int::class, 1)),
     AnimeDefaultView(Pref(Location.UI, Int::class, 3)),
@@ -230,7 +230,7 @@ enum class PrefName(val data: Pref) {
     UIScale(Pref(Location.UI, Float::class, 0.75f)),
     AppFont(Pref(Location.UI, String::class, "poppins")),
 
-    AccentColor(Pref(Location.UI, Int::class, 0)),
+    AccentColor(Pref(Location.UI, Int::class, 8)),
 
     CardOrientation(Pref(Location.UI, Int::class, 1)),
 

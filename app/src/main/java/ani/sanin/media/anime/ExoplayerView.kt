@@ -3869,16 +3869,20 @@ class ExoplayerView :
     }
 
     fun requestLocalSubtitle() {
-        getContent.launch(
-            arrayOf(
-                "application/x-subrip",
-                "text/vtt",
-                "text/x-ssa",
-                "application/x-ass",
-                "text/plain",
-                "application/octet-stream"
+        try {
+            getContent.launch(
+                arrayOf(
+                    "application/x-subrip",
+                    "text/vtt",
+                    "text/x-ssa",
+                    "application/x-ass",
+                    "text/plain",
+                    "application/octet-stream"
+                )
             )
-        )
+        } catch (_: ActivityNotFoundException) {
+            toast("No file picker available on this device")
+        }
     }
 
     fun reApplyLocalSubtitle(uriString: String) {

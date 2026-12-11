@@ -16,6 +16,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.settings.saving.PrefManager
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.BANNER_TYPE_MODERN
 import ani.sanin.ui.LensButtonBackground
@@ -141,6 +142,7 @@ class BannerCarouselAdapter(
         val loadOptions = bannerLoadOptions(currentBannerType(modernMode, isClassicBanner()))
         if (!imageUrl.isNullOrBlank()) {
             holder.bannerBg.visibility = View.VISIBLE
+            holder.bannerBg.alpha = if (OledBackgroundManager.isEffectActive(ctx)) 1f else 0.85f
             bannerImage?.visibility = View.VISIBLE
             bannerImage?.scaleType = if (isClassicBanner()) ImageView.ScaleType.CENTER_CROP
                 else ImageView.ScaleType.FIT_CENTER

@@ -1,6 +1,8 @@
 package ani.sanin.themes
 
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -11,7 +13,10 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.view.ViewGroup
+import androidx.core.graphics.ColorUtils
 import ani.sanin.R
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
 import java.util.WeakHashMap
 
 object OledBackgroundManager {
@@ -27,6 +32,9 @@ object OledBackgroundManager {
     )
 
     private val applied = WeakHashMap<Activity, Applied>()
+    fun isEffectActive(context: Context): Boolean =
+        PrefManager.getVal<Int>(PrefName.OledMode) >= 2
+
     private val playerActivities = setOf(
         "ExoplayerView",
         "TmdbPlayerActivity",
@@ -57,10 +65,13 @@ object OledBackgroundManager {
             activity.window.decorView.background === current.effect
         ) return
 
+        val light = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
+            Configuration.UI_MODE_NIGHT_YES
+        val effectColor = if (light) ColorUtils.blendARGB(primaryColor, Color.BLACK, 0.45f) else primaryColor
         val drawable = when (oledMode) {
-            2 -> GlowSpotsDrawable(primaryColor, intensity)
-            3 -> GradientBgDrawable(primaryColor, gradientDir, intensity)
-            4 -> VignetteBgDrawable(primaryColor, intensity)
+            2 -> GlowSpotsDrawable(effectColor, intensity, light)
+            3 -> GradientBgDrawable(effectColor, gradientDir, intensity, light)
+            4 -> VignetteBgDrawable(effectColor, intensity, light)
             else -> return
         }
         val originalWindow = activity.window.decorView.background
@@ -104,7 +115,8 @@ object OledBackgroundManager {
 
     private class GlowSpotsDrawable(
         private val primaryColor: Int,
-        private val intensity: Float
+        private val intensity: Float,
+        private val light: Boolean,
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
@@ -120,7 +132,7 @@ object OledBackgroundManager {
             val w = b.width().toFloat()
             val h = b.height().toFloat()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
             if (cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
                 val r = Color.red(primaryColor)
@@ -159,7 +171,8 @@ object OledBackgroundManager {
     private class GradientBgDrawable(
         private val primaryColor: Int,
         private val direction: Int,
-        private val intensity: Float
+        private val intensity: Float,
+        private val light: Boolean,
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
@@ -170,7 +183,7 @@ object OledBackgroundManager {
             val w = b.width().toFloat()
             val h = b.height().toFloat()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
             if (cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
                 val r = Color.red(primaryColor)
@@ -210,7 +223,8 @@ object OledBackgroundManager {
 
     private class VignetteBgDrawable(
         private val primaryColor: Int,
-        private val intensity: Float
+        private val intensity: Float,
+        private val light: Boolean,
     ) : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
@@ -221,7 +235,7 @@ object OledBackgroundManager {
             val w = b.width().toFloat()
             val h = b.height().toFloat()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
             if (cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
                 val r = Color.red(primaryColor)
