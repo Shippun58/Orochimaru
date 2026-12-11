@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.isClassicBanner
 import ani.sanin.isModernBanner
 import ani.sanin.bannerCardSizePx
@@ -1562,6 +1563,7 @@ class TmdbHomeFragment : Fragment() {
         }
 
         val ctx = requireContext()
+        binding.tmdbBannerFrame.setBackgroundColor(OledBackgroundManager.bannerBackdrop(ctx))
         val isLandscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val card = binding.tmdbBannerCard
         val density = ctx.resources.displayMetrics.density

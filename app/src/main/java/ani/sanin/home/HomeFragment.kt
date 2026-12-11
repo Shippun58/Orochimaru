@@ -1581,14 +1581,7 @@ class HomeFragment : Fragment() {
     private fun applyHomeBannerLandscapeMode() {
         val b = _binding ?: return
         val ctx = b.root.context
-        val backdrop = if (OledBackgroundManager.isEffectActive(ctx)) {
-            ContextCompat.getColor(
-                ctx,
-                if (OledBackgroundManager.isLight(ctx)) R.color.bg_white else R.color.darkest_Black,
-            )
-        } else {
-            android.graphics.Color.TRANSPARENT
-        }
+        val backdrop = OledBackgroundManager.bannerBackdrop(ctx)
         b.homeBannerCard.setCardBackgroundColor(backdrop)
         b.navBannerCard.setCardBackgroundColor(backdrop)
         b.homeBannerFrame.setBackgroundColor(backdrop)

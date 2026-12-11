@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.home.BannerCarouselAdapter
 import ani.sanin.R
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.bannerType
 import ani.sanin.isClassicBanner
 import ani.sanin.isModernBanner
@@ -175,6 +176,9 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
         )
         bannerAdapterType = type
         rv.adapter = bannerAdapter
+        val backdrop = OledBackgroundManager.bannerBackdrop(trendingBinding.root.context)
+        trendingBinding.trendingCard.setCardBackgroundColor(backdrop)
+        trendingBinding.trendingContainer.setBackgroundColor(backdrop)
 
         val start = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2 % media.size)
         rv.scrollToPosition(start)
@@ -485,6 +489,9 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
         )
         bannerAdapterType = bannerType()
         rv.adapter = bannerAdapter
+        val backdrop = OledBackgroundManager.bannerBackdrop(trendingBinding.root.context)
+        trendingBinding.trendingCard.setCardBackgroundColor(backdrop)
+        trendingBinding.trendingContainer.setBackgroundColor(backdrop)
         applyTrendingBannerMode()
         val start = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2 % media.size)
         rv.scrollToPosition(start)

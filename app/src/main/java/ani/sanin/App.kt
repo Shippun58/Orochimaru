@@ -228,6 +228,17 @@ class App : Application() {
         override fun onActivityResumed(p0: Activity) {
             currentActivity = p0
             applyCustomTheme(p0)
+            if (p0.javaClass.simpleName != "NotificationPopupActivity") {
+                TvKeyboardUtil.retainWindowFocus(p0.window)
+                p0.window.decorView.post {
+                    p0.window.decorView.requestFocus()
+                    android.util.Log.d(
+                        "AppearanceFocus",
+                        "resume ${p0.javaClass.simpleName} windowFocus=" +
+                            p0.window.decorView.hasWindowFocus(),
+                    )
+                }
+            }
             CommonActivity.setActivityInstance(p0)
         }
 

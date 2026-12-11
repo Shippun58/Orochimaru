@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.content.ContextCompat
 import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -38,6 +39,16 @@ object OledBackgroundManager {
     fun isLight(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
             Configuration.UI_MODE_NIGHT_YES
+
+    fun bannerBackdrop(context: Context): Int =
+        if (isEffectActive(context)) {
+            ContextCompat.getColor(
+                context,
+                if (isLight(context)) R.color.bg_white else R.color.darkest_Black,
+            )
+        } else {
+            Color.TRANSPARENT
+        }
 
     private val playerActivities = setOf(
         "ExoplayerView",

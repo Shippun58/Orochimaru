@@ -401,14 +401,7 @@ class TmdbExploreFragment : Fragment() {
     private fun applyBannerBackdrop() {
         if (!::trendingBinding.isInitialized) return
         val ctx = trendingBinding.root.context
-        val color = if (OledBackgroundManager.isEffectActive(ctx)) {
-            ContextCompat.getColor(
-                ctx,
-                if (OledBackgroundManager.isLight(ctx)) R.color.bg_white else R.color.darkest_Black,
-            )
-        } else {
-            android.graphics.Color.TRANSPARENT
-        }
+        val color = OledBackgroundManager.bannerBackdrop(ctx)
         trendingBinding.trendingCard.setCardBackgroundColor(color)
         trendingBinding.trendingContainer.setBackgroundColor(color)
     }
