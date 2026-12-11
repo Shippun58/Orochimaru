@@ -557,16 +557,29 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             after?.nextFocusUpId = focusables[lastCircle].id
         }
 
-        val summary = "AppearanceFocus: focusables=${focusables.size} circles=$firstCircle..$lastCircle " +
-            "before=${before?.javaClass?.simpleName} after=${after?.javaClass?.simpleName}"
-        Logger.log(summary)
-        android.util.Log.d("AppearanceFocus", summary)
-        accentCircles.forEach {
-            val line = "AppearanceFocus: circle id=${it.id} U=${it.nextFocusUpId} " +
-                "D=${it.nextFocusDownId} L=${it.nextFocusLeftId} R=${it.nextFocusRightId}"
-            Logger.log(line)
-            android.util.Log.d("AppearanceFocus", line)
+        val diagnostics = buildString {
+            appendLine(
+                "AppearanceFocus: focusables=${focusables.size} circles=$firstCircle..$lastCircle " +
+                    "before=${before?.javaClass?.simpleName} after=${after?.javaClass?.simpleName}"
+            )
+            accentCircles.forEach {
+                appendLine(
+                    "AppearanceFocus: circle id=${it.id} U=${it.nextFocusUpId} " +
+                        "D=${it.nextFocusDownId} L=${it.nextFocusLeftId} R=${it.nextFocusRightId}"
+                )
+            }
+            focusables.forEachIndexed { index, view ->
+                appendLine(
+                    "AppearanceFocus: [$index] ${view.javaClass.simpleName} id=${view.id} " +
+                        "U=${view.nextFocusUpId} D=${view.nextFocusDownId} " +
+                        "L=${view.nextFocusLeftId} R=${view.nextFocusRightId}"
+                )
+            }
         }
+        // Keep a copy outside the logcat buffer so exports cannot trim it away.
+        Logger.recordFocusSnapshot(diagnostics)
+        Logger.log(diagnostics)
+        android.util.Log.d("AppearanceFocus", diagnostics)
     }
 
     private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {

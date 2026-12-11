@@ -165,6 +165,15 @@ object Logger {
     private const val MAX_SHARE_TEXT = 100_000
     private val loggerExecutor = Executors.newSingleThreadExecutor()
 
+    /** Last appearance focus-chain dump, kept out of the rolling logcat buffer. */
+    @Volatile
+    var focusSnapshot: String = ""
+        private set
+
+    fun recordFocusSnapshot(snapshot: String) {
+        focusSnapshot = snapshot
+    }
+
     fun init(context: Context) {
         try {
             if (!PrefManager.getVal<Boolean>(PrefName.LogToFile) || file != null) return
@@ -192,7 +201,7 @@ object Logger {
     fun readInternalLog(): String {
         val f = file ?: return "No logs available."
         if (!f.exists()) return "No logs available."
-        return try {
+        val tail = try {
             f.inputStream().use { input ->
                 val skip = (f.length() - MAX_SHARE_TEXT.toLong()).coerceAtLeast(0)
                 input.skip(skip)
@@ -201,6 +210,8 @@ object Logger {
         } catch (e: Exception) {
             "Failed to read log file: ${e.message}"
         }
+        val snapshot = focusSnapshot
+        return if (snapshot.isBlank()) tail else "$snapshot\n$tail"
     }
 
     fun log(message: String) {
@@ -308,8 +319,18 @@ object Logger {
     fun shareTextAsFile(context: Context, text: String, subject: String) {
         val dir = File(context.cacheDir, "shared_logs").apply { mkdirs() }
         val file = File(dir, "sanin_logs_${System.currentTimeMillis()}.txt")
+        val snapshot = focusSnapshot
+        val payload = if (snapshot.isBlank()) text else "$snapshot\n$text"
+        // Always reserve room for the focus snapshot in EXTRA_TEXT so it can
+        // never be trimmed away by the rolling 100 KB log tail.
+        val extraText = if (snapshot.isBlank()) {
+            text.takeLast(MAX_SHARE_TEXT)
+        } else {
+            val room = (MAX_SHARE_TEXT - snapshot.length - 1).coerceAtLeast(0)
+            "$snapshot\n${text.takeLast(room)}"
+        }
         try {
-            file.writeText(text)
+            file.writeText(payload)
             val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.provider", file)
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
@@ -318,7 +339,7 @@ object Logger {
                 // Previously this was only the 23-character subject (e.g.
                 // "Logcat - Last 2 Minutes"), which is exactly what Local Send
                 // delivered instead of the attached log file.
-                putExtra(Intent.EXTRA_TEXT, text.takeLast(MAX_SHARE_TEXT))
+                putExtra(Intent.EXTRA_TEXT, extraText)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = ClipData.newUri(context.contentResolver, subject, uri)
             }
@@ -328,11 +349,10 @@ object Logger {
             )
         } catch (e: Exception) {
 
-            val snippet = text.takeLast(MAX_SHARE_TEXT)
             val fallback = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, snippet)
+                putExtra(Intent.EXTRA_TEXT, extraText)
             }
             context.startActivity(
                 Intent.createChooser(fallback, "Share logs")
@@ -389,7 +409,9 @@ object Logger {
     }
 
     fun readLogcatLastMinutes(minutes: Int = 2): String {
-        return LogcatBuffer.getLastMinutes(minutes)
+        val base = LogcatBuffer.getLastMinutes(minutes)
+        val snapshot = focusSnapshot
+        return if (snapshot.isBlank()) base else "$snapshot\n$base"
     }
 
     fun readLogcat(maxLines: Int = 500): String {
