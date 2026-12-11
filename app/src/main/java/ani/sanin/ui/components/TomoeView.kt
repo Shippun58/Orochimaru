@@ -13,6 +13,7 @@ import ani.sanin.R
 import ani.sanin.getThemeColor
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
+import ani.sanin.themes.ThemeManager
 import com.airbnb.lottie.LottieAnimationView
 import com.airbnb.lottie.LottieProperty
 import com.airbnb.lottie.model.KeyPath
@@ -23,7 +24,7 @@ class TomoeView @JvmOverloads constructor(
 ) : LottieAnimationView(context, attrs) {
 
     private val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-    private val monochrome = PrefManager.getVal<String>(PrefName.Theme).contains("MONOCHROME", ignoreCase = true)
+    private val monochrome = ThemeManager.isMonochrome()
     private val railColor = if (monochrome) Color.BLACK
     else context.getThemeColor(com.google.android.material.R.attr.colorPrimary)
 

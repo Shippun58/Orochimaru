@@ -410,6 +410,7 @@ class TmdbExploreFragment : Fragment() {
             android.graphics.Color.TRANSPARENT
         }
         trendingBinding.trendingCard.setCardBackgroundColor(color)
+        trendingBinding.trendingContainer.setBackgroundColor(color)
     }
 
     private fun resizeBanner() {

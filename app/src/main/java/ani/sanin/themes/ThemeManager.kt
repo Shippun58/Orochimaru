@@ -200,6 +200,18 @@ class ThemeManager(private val context: Activity) {
             else -> "MONOCHROME"
         }
 
+        fun isMonochrome(): Boolean {
+            val accent = PrefManager.getVal<Int>(PrefName.AccentColor)
+            val useSource = PrefManager.getVal<Boolean>(PrefName.UseSourceTheme)
+            val useCustom = PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)
+            val theme = if (accent > 0 && !useSource && !useCustom) {
+                accentColorToTheme(accent)
+            } else {
+                PrefManager.getVal<String>(PrefName.Theme)
+            }
+            return theme.contains("MONOCHROME", ignoreCase = true)
+        }
+
         fun applyUIScale(activity: Activity) {
             val scale = PrefManager.getVal<Float>(PrefName.UIScale)
             if (scale == 1.0f) return

@@ -1591,6 +1591,7 @@ class HomeFragment : Fragment() {
         }
         b.homeBannerCard.setCardBackgroundColor(backdrop)
         b.navBannerCard.setCardBackgroundColor(backdrop)
+        b.homeBannerFrame.setBackgroundColor(backdrop)
         val isLandscape =
             ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val bannerMode: Int = PrefManager.getVal(PrefName.HomeBannerMode)
