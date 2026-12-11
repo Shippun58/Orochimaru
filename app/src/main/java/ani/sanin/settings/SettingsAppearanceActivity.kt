@@ -532,21 +532,27 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         val circleIds = accentCircles.map { it.id }.toSet()
         val firstCircle = focusables.indexOfFirst { it.id in circleIds }
         val lastCircle = focusables.indexOfLast { it.id in circleIds }
-        val before = focusables.getOrNull(firstCircle - 1)
-        val after = focusables.getOrNull(lastCircle + 1)
+        // AccentSwatches may not have run yet (onFocusChainChanged fires from the
+        // first SubscreenBuilder.build), so firstCircle/lastCircle can be -1.
+        val hasCircles = firstCircle >= 0 && lastCircle >= firstCircle
+        val before = if (hasCircles) focusables.getOrNull(firstCircle - 1) else null
+        val after = if (hasCircles) focusables.getOrNull(lastCircle + 1) else null
 
         focusables.forEachIndexed { index, view ->
-            if (firstCircle >= 0 && index in firstCircle..lastCircle) {
+            if (hasCircles && index in firstCircle..lastCircle) {
                 view.nextFocusLeftId = if (index > firstCircle) focusables[index - 1].id else View.NO_ID
                 view.nextFocusRightId = if (index < lastCircle) focusables[index + 1].id else View.NO_ID
-                view.nextFocusUpId = before?.id ?: view.id
-                view.nextFocusDownId = after?.id ?: view.id
+                // A view's own ID is NOT a valid "no target" value: it makes
+                // Android fall back to traversal, which wraps and creates dead ends.
+                view.nextFocusUpId = before?.id ?: View.NO_ID
+                view.nextFocusDownId = after?.id ?: View.NO_ID
             } else {
-                view.nextFocusUpId = if (index > 0) focusables[index - 1].id else view.id
-                view.nextFocusDownId = if (index < focusables.lastIndex) focusables[index + 1].id else view.id
+                view.nextFocusUpId = if (index > 0) focusables[index - 1].id else View.NO_ID
+                view.nextFocusDownId =
+                    if (index < focusables.lastIndex) focusables[index + 1].id else View.NO_ID
             }
         }
-        if (firstCircle >= 0) {
+        if (hasCircles) {
             before?.nextFocusDownId = focusables[firstCircle].id
             after?.nextFocusUpId = focusables[lastCircle].id
         }

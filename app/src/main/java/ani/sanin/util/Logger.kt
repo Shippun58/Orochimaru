@@ -1,5 +1,6 @@
 package ani.sanin.util
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -54,7 +55,11 @@ object LogcatBuffer {
                         }
                     }
                 }
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                // On Fire TV the app may not be allowed to spawn `logcat`.
+                // Record why so it shows up in the internal log file.
+                Logger.log("LogcatBuffer failed: ${e.message}")
+            }
         }, "LogcatBuffer").apply { isDaemon = true; start() }
     }
 
@@ -74,10 +79,14 @@ object LogcatBuffer {
     fun getLastMinutes(minutes: Int): String {
         val cutoff = System.currentTimeMillis() - minutes * 60_000L
         synchronized(lock) {
-            if (buffer.isEmpty()) return try {
-                readLogcatDirect(minutes)
-            } catch (_: Exception) {
-                "No logs available."
+            if (buffer.isEmpty()) {
+                val direct = runCatching { readLogcatDirect(minutes) }.getOrDefault("")
+                if (direct.isNotBlank() &&
+                    !direct.startsWith("No logs") &&
+                    !direct.startsWith("Failed to read")
+                ) return direct
+                // logcat is often blocked on TV; the internal file is authoritative.
+                return runCatching { Logger.readInternalLog() }.getOrDefault("No logs available.")
             }
             val sb = StringBuilder()
             for (i in buffer.indices) {
@@ -153,12 +162,15 @@ private fun readLogcatDirect(minutes: Int): String {
 
 object Logger {
     var file: File? = null
+    private const val MAX_SHARE_TEXT = 100_000
     private val loggerExecutor = Executors.newSingleThreadExecutor()
 
     fun init(context: Context) {
         try {
             if (!PrefManager.getVal<Boolean>(PrefName.LogToFile) || file != null) return
-            file = File(context.getExternalFilesDir(null), "log.txt")
+            // Some TV builds have no external files dir; fall back to internal storage.
+            val dir = context.getExternalFilesDir(null) ?: context.filesDir
+            file = File(dir, "log.txt")
             if (file?.exists() == true) {
                 if (file!!.length() > 1024 * 1024 * 5) {
                     file?.delete()
@@ -168,11 +180,26 @@ object Logger {
                 file?.createNewFile()
             }
             file?.appendText("log started\n")
-            file?.appendText(getDeviceAndAppInfo(context))
+            runCatching { file?.appendText(getDeviceAndAppInfo(context)) }
 
         } catch (e: Exception) {
             Injekt.get<CrashlyticsInterface>().logException(e)
             file = null
+        }
+    }
+
+    /** Last part of the internal log file, used when logcat is unavailable or blocked. */
+    fun readInternalLog(): String {
+        val f = file ?: return "No logs available."
+        if (!f.exists()) return "No logs available."
+        return try {
+            f.inputStream().use { input ->
+                val skip = (f.length() - MAX_SHARE_TEXT.toLong()).coerceAtLeast(0)
+                input.skip(skip)
+                input.readBytes().toString(Charsets.UTF_8)
+            }
+        } catch (e: Exception) {
+            "Failed to read log file: ${e.message}"
         }
     }
 
@@ -240,20 +267,24 @@ object Logger {
 
     fun shareLog(context: Context) {
         if (file != null) {
-            val shareIntent = Intent(Intent.ACTION_SEND)
-            shareIntent.type = "text/plain"
-            shareIntent.putExtra(
-                Intent.EXTRA_STREAM,
-                FileProvider.getUriForFile(
-                    context,
-                    "${BuildConfig.APPLICATION_ID}.provider",
-                    file!!
-                )
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.provider",
+                file!!
             )
-            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Log file")
-            shareIntent.putExtra(Intent.EXTRA_TEXT, "Log file")
-            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(shareIntent, "Share log file"))
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "Log file")
+                // Local Send and similar TV targets often only read EXTRA_TEXT.
+                putExtra(Intent.EXTRA_TEXT, readInternalLog())
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(context.contentResolver, "Log file", uri)
+            }
+            context.startActivity(
+                Intent.createChooser(shareIntent, "Share log file")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
             return
         }
 
@@ -284,19 +315,29 @@ object Logger {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, subject)
-                putExtra(Intent.EXTRA_TEXT, subject)
+                // Previously this was only the 23-character subject (e.g.
+                // "Logcat - Last 2 Minutes"), which is exactly what Local Send
+                // delivered instead of the attached log file.
+                putExtra(Intent.EXTRA_TEXT, text.takeLast(MAX_SHARE_TEXT))
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newUri(context.contentResolver, subject, uri)
             }
-            context.startActivity(Intent.createChooser(shareIntent, "Share logs"))
+            context.startActivity(
+                Intent.createChooser(shareIntent, "Share logs")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
         } catch (e: Exception) {
 
-            val snippet = text.takeLast(100_000)
+            val snippet = text.takeLast(MAX_SHARE_TEXT)
             val fallback = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_SUBJECT, subject)
                 putExtra(Intent.EXTRA_TEXT, snippet)
             }
-            context.startActivity(Intent.createChooser(fallback, "Share logs"))
+            context.startActivity(
+                Intent.createChooser(fallback, "Share logs")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            )
         }
     }
 
