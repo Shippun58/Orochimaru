@@ -38,6 +38,7 @@
         </androidx.cardview.widget.CardView>
 
         <TextView
+            android:id="@+id/liveLogcatTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -58,6 +59,51 @@
             app:tint="?attr/colorOnBackground"
             tools:ignore="ContentDescription" />
 
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="8dp">
+
+        <EditText
+            android:id="@+id/liveLogcatFilter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="Filter keyword..."
+            android:inputType="text"
+            android:maxLines="1"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/liveLogcatPriority"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ALL"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/liveLogcatCopy"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Copy"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/liveLogcatShare"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Share"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/liveLogcatClear"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear"
+            android:textSize="11sp" />
     </LinearLayout>
 
     <TextView

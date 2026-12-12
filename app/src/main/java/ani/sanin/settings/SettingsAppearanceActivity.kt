@@ -951,10 +951,26 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         title.text = "Accent Tint"
         desc.text = "Sanin's built-in accent colors"
         desc.visibility = View.VISIBLE
-        chevron.visibility = View.GONE
-        header.isFocusable = false
-        header.setOnClickListener(null)
-        items.visibility = View.VISIBLE
+
+        var expanded = false
+        fun toggleSection() {
+            expanded = !expanded
+            ObjectAnimator.ofFloat(
+                chevron, "rotation",
+                if (expanded) 0f else 180f,
+                if (expanded) 180f else 0f,
+            ).apply {
+                duration = if (AnimUtils.enabled(PrefName.XpandableAnimations)) 250 else 0
+                start()
+            }
+            if (expanded) AnimUtils.rollExpand(items) else AnimUtils.rollCollapse(items)
+            applyAppearanceFocusChain()
+        }
+        header.setOnClickListener { toggleSection() }
+        FocusEffectUtil.applyFocusListener(header)
+        chevron.visibility = View.VISIBLE
+        chevron.rotation = 0f
+        items.visibility = View.GONE
 
         val selected = PrefManager.getVal<Int>(PrefName.AccentColor).coerceIn(0, 8)
         val useCustom = PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)

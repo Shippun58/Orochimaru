@@ -76,13 +76,16 @@ class SettingsLogActivity : AppCompatActivity() {
                     ),
                     SubscreenBuilder.Entry(
                         title = "Capture Last 2 Minutes",
-                        desc = "Export recent logcat entries",
+                        desc = "View recent logcat entries as text",
                         iconRes = R.drawable.ic_round_history_24,
                         onClick = {
                             if (!PrefManager.getVal<Boolean>(PrefName.LoggingEnabled)) {
                                 toast("Enable Logging first")
                             } else {
-                                Logger.shareTextAsFile(this, Logger.readLogcatLastMinutes(2), "Logcat - Last 2 Minutes")
+                                startActivity(
+                                    Intent(this, LiveLogcatActivity::class.java)
+                                        .putExtra("capture", true)
+                                )
                             }
                         },
                     ),
