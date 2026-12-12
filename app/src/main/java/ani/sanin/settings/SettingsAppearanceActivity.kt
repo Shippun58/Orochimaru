@@ -525,9 +525,10 @@ class SettingsAppearanceActivity : AppCompatActivity() {
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
         collectAppearanceFocusables(binding.root, focusables)
-        focusables.forEach {
-            if (it.id == View.NO_ID) it.id = View.generateViewId()
-        }
+        // Inflated rows share XML ids (sectionHeader/entryRoot). Android resolves
+        // nextFocus* by id, so duplicates make every link point at the same view.
+        // Give each focusable a unique runtime id before wiring the chain.
+        focusables.forEach { it.id = View.generateViewId() }
 
         val circleIds = accentCircles.map { it.id }.toSet()
         val firstCircle = focusables.indexOfFirst { it.id in circleIds }
