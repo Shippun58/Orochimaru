@@ -79,6 +79,16 @@
                 android:text="Vignette"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp" />
+
+            <RadioButton
+                android:id="@+id/oledModeSparkle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/poppins"
+                android:minHeight="44dp"
+                android:text="Sparkle"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="14sp" />
         </RadioGroup>
 
         <View

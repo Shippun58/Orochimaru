@@ -45,7 +45,7 @@ class SettingsThemeActivity : AppCompatActivity() {
             }
             FocusEffectUtil.applyFocusListener(themeSettingsBack)
 
-            val themeModes = arrayOf("Light", "Dark")
+            val themeModes = arrayOf("Light", "Dark", "System")
 
             settingsRecyclerView.adapter = SettingsAdapter(
                 arrayListOf(
@@ -60,8 +60,11 @@ class SettingsThemeActivity : AppCompatActivity() {
                                 singleChoiceItems(themeModes, PrefManager.getVal<Int>(PrefName.DarkMode)) { index ->
                                     PrefManager.setVal(PrefName.DarkMode, index)
                                     AppCompatDelegate.setDefaultNightMode(
-                                        if (index == 1) AppCompatDelegate.MODE_NIGHT_YES
-                                        else AppCompatDelegate.MODE_NIGHT_NO
+                                        when (index) {
+                                            1 -> AppCompatDelegate.MODE_NIGHT_YES
+                                            2 -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                                            else -> AppCompatDelegate.MODE_NIGHT_NO
+                                        }
                                     )
                                     recreate()
                                 }
@@ -116,7 +119,8 @@ class SettingsThemeActivity : AppCompatActivity() {
                                     "Pure AMOLED\nPure black background",
                                     "Glow Spots\nBlack + radial glow orbs",
                                     "Gradient\nBlack + primary color gradient",
-                                    "Vignette\nColored vignette from edges"
+                                    "Vignette\nColored vignette from edges",
+                                    "Sparkle\nTiny stars on the background"
                                 )
                                 singleChoiceItems(labels, PrefManager.getVal<Int>(PrefName.OledMode)) { index ->
                                     PrefManager.setVal(PrefName.OledMode, index)

@@ -274,7 +274,11 @@ fun initActivity(a: Activity) {
     WindowCompat.setDecorFitsSystemWindows(window, false)
     val darkMode = PrefManager.getVal<Int>(PrefName.DarkMode)
     val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-    val nightMode = if (darkMode == 1) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+    val nightMode = when (darkMode) {
+        1 -> AppCompatDelegate.MODE_NIGHT_YES
+        2 -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        else -> AppCompatDelegate.MODE_NIGHT_NO
+    }
     if (AppCompatDelegate.getDefaultNightMode() != nightMode) {
         AppCompatDelegate.setDefaultNightMode(nightMode)
     }
@@ -1551,7 +1555,14 @@ fun Int.withAlphaFraction(fraction: Float): Int {
     return (this and 0x00FFFFFF) or (alpha shl 24)
 }
 
-fun isDarkTheme(): Boolean = PrefManager.getVal<Int>(PrefName.DarkMode) == 1
+fun isDarkTheme(): Boolean = when (PrefManager.getVal<Int>(PrefName.DarkMode)) {
+    1 -> true
+    2 -> (App.instance?.resources?.configuration?.uiMode
+        ?: android.content.res.Configuration.UI_MODE_NIGHT_NO) and
+        android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    else -> false
+}
 
 fun bannerFallbackColor(): Int = if (isDarkTheme()) Color.BLACK else Color.WHITE
 

@@ -3,6 +3,8 @@ package ani.sanin.settings
 import android.animation.ObjectAnimator
 import android.app.AlertDialog
 import android.graphics.Color
+import android.graphics.Typeface
+import android.view.ViewOutlineProvider
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
@@ -10,6 +12,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -22,10 +25,13 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.setContent
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import ani.sanin.R
 import ani.sanin.databinding.ActivitySettingsSubscreenBinding
+import ani.sanin.getThemeColor
 import ani.sanin.initActivity
 import ani.sanin.navBarHeight
 import ani.sanin.restartApp
@@ -33,7 +39,9 @@ import ani.sanin.snackString
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
+import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.themes.ThemeManager
+import ani.sanin.ui.components.ThemeModePill
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.Logger
 import ani.sanin.util.customAlertDialog
@@ -78,35 +86,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         binding.subscreenSubtitle.text = "Colors, cards, blur & glass"
         binding.subscreenIcon.setImageResource(R.drawable.ic_set_theme)
 
-        buildSections = { SubscreenBuilder.build(this, binding.subscreenContent, listOf(
-            SubscreenBuilder.Section(
-                "Theme & Palette", R.drawable.ic_set_theme,
-                entries = listOf(
-                    SubscreenBuilder.Entry(
-                        title = "Light or Dark",
-                        desc = "Choose the base theme",
-                        choice = SubscreenBuilder.Choice(
-                            title = "Light or Dark",
-                            options = arrayOf("Light", "Dark"),
-                            currentIndex = PrefManager.getVal<Int>(PrefName.DarkMode),
-                        ) { idx ->
-                            PrefManager.setVal(PrefName.DarkMode, idx)
-                            AppCompatDelegate.setDefaultNightMode(
-                                if (idx == 1) AppCompatDelegate.MODE_NIGHT_YES
-                                else AppCompatDelegate.MODE_NIGHT_NO
-                            )
-                            recreate()
-                        },
-                    ),
-                    SubscreenBuilder.Entry(
-                        title = "OLED Background",
-                        desc = "Deep black or dark surface style",
-                        onClick = { ctx -> showOledBackgroundDialog() },
-                    ),
-                ),
-            ),
-        ), onFocusChainChanged = { applyAppearanceFocusChain() })
-            addAccentTintSection(binding.subscreenContent)
+        buildSections = {
+            SubscreenBuilder.build(this, binding.subscreenContent, emptyList())
+            addThemeAndOledSection(binding.subscreenContent)
             addHomeScreenSection(binding.subscreenContent)
 
         val uiScaleValues = floatArrayOf(0.55f, 0.65f, 0.75f, 0.85f, 1f, 1.15f, 1.25f)
@@ -715,6 +697,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             view.findViewById<RadioButton>(R.id.oledModeGlow),
             view.findViewById<RadioButton>(R.id.oledModeGradient),
             view.findViewById<RadioButton>(R.id.oledModeVignette),
+            view.findViewById<RadioButton>(R.id.oledModeSparkle),
         )
 
         group.clearCheck()
@@ -937,6 +920,181 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         SubscreenBuilder.Choice(title, labels,
             values.indices.minByOrNull { idx -> kotlin.math.abs(values[idx] - current) } ?: 0
         ) { idx -> onSelect(values[idx]) }
+
+    private fun addThemeAndOledSection(container: LinearLayout) {
+        val inflater = layoutInflater
+        val sectionView = inflater.inflate(R.layout.item_settings_section, container, false)
+        val header = sectionView.findViewById<LinearLayout>(R.id.sectionHeader)
+        val icon = sectionView.findViewById<ImageView>(R.id.sectionIcon)
+        val title = sectionView.findViewById<TextView>(R.id.sectionTitle)
+        val desc = sectionView.findViewById<TextView>(R.id.sectionDesc)
+        val chevron = sectionView.findViewById<ImageView>(R.id.sectionChevron)
+        val items = sectionView.findViewById<LinearLayout>(R.id.sectionItems)
+        val d = resources.displayMetrics.density
+
+        icon.setImageResource(R.drawable.ic_set_theme)
+        title.text = "Theme and OLED"
+        desc.text = "Appearance, accent & background"
+        desc.visibility = View.VISIBLE
+
+        fun subHeader(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnSurface))
+            setPadding((24 * d).toInt(), (12 * d).toInt(), (24 * d).toInt(), (6 * d).toInt())
+            isFocusable = false
+        }
+
+        items.addView(subHeader("App Theme"))
+        items.addView(ComposeView(this).apply {
+            id = View.generateViewId()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins((24 * d).toInt(), 0, (24 * d).toInt(), (8 * d).toInt()) }
+            setContent {
+                ThemeModePill(currentMode = PrefManager.getVal(PrefName.DarkMode)) { mode ->
+                    PrefManager.setVal(PrefName.DarkMode, mode)
+                    AppCompatDelegate.setDefaultNightMode(
+                        when (mode) {
+                            1 -> AppCompatDelegate.MODE_NIGHT_YES
+                            2 -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                            else -> AppCompatDelegate.MODE_NIGHT_NO
+                        }
+                    )
+                    recreate()
+                }
+            }
+        })
+
+        items.addView(subHeader("Accent Tint"))
+        val selected = PrefManager.getVal<Int>(PrefName.AccentColor).coerceIn(0, 8)
+        val useCustom = PrefManager.getVal<Boolean>(PrefName.UseCustomTheme)
+        val customColor = PrefManager.getVal<Int>(PrefName.CustomThemeInt)
+        val swatchHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * d).toInt(), 0, (24 * d).toInt(), (8 * d).toInt())
+        }
+        accentCircles = AccentSwatches.add(
+            this, swatchHost, selected, useCustom, customColor,
+            onSelect = { index ->
+                PrefManager.setVal(PrefName.AccentColor, index)
+                PrefManager.setVal(PrefName.UseCustomTheme, false)
+                restartApp()
+            },
+            onCustom = { color ->
+                PrefManager.setVal(PrefName.AccentColor, 0)
+                PrefManager.setVal(PrefName.CustomThemeInt, color)
+                PrefManager.setVal(PrefName.UseCustomTheme, true)
+                restartApp()
+            },
+        )
+        items.addView(swatchHost)
+
+        items.addView(subHeader("OLED Background"))
+        val value = TypedValue()
+        theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, value, true)
+        val primary = value.data
+        val light = OledBackgroundManager.isLight(this)
+        var intensity = PrefManager.getVal<Float>(PrefName.OledIntensity)
+        val cardRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding((24 * d).toInt(), 0, (24 * d).toInt(), (8 * d).toInt())
+        }
+        val oledModes = listOf(1, 2, 3, 4, 5)
+        val oledLabels = mapOf(1 to "Pure", 2 to "Glow", 3 to "Gradient", 4 to "Vignette", 5 to "Sparkle")
+        val cardViews = mutableMapOf<Int, FrameLayout>()
+        val accent = getThemeColor(com.google.android.material.R.attr.colorPrimary)
+
+        fun border(mode: Int) = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 12f * d
+            val selectedMode = PrefManager.getVal<Int>(PrefName.OledMode) == mode
+            if (selectedMode) setStroke((3 * d).toInt(), accent)
+        }
+
+        fun selectOled(mode: Int) {
+            PrefManager.setVal(PrefName.OledMode, mode)
+            cardViews.forEach { (m, view) -> view.foreground = border(m) }
+            ThemeManager(this).applyTheme()
+        }
+
+        oledModes.forEach { mode ->
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val card = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (120 * d).toInt()
+                ).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, 12f * d)
+                    }
+                }
+                background = OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
+                foreground = border(mode)
+                isFocusable = true
+                FocusEffectUtil.applyFocusListener(this, cornerRadiusPx = 12f * d)
+                setOnClickListener { selectOled(mode) }
+            }
+            column.addView(card)
+            column.addView(TextView(this).apply {
+                text = oledLabels[mode]
+                textSize = 11f
+                gravity = android.view.Gravity.CENTER
+                setTextColor(getThemeColor(com.google.android.material.R.attr.colorOnSurface))
+                isFocusable = false
+            })
+            cardRow.addView(column)
+            cardViews[mode] = card
+        }
+        items.addView(cardRow)
+
+        val sliderView = inflater.inflate(R.layout.item_settings_section_slider, items, false)
+        sliderView.findViewById<TextView>(R.id.sliderTitle).text = "Intensity"
+        sliderView.findViewById<TextView>(R.id.sliderDesc).text = "Strength of the OLED effect"
+        val slider = sliderView.findViewById<Slider>(R.id.slider)
+        val sliderValue = sliderView.findViewById<TextView>(R.id.sliderValue)
+        slider.valueFrom = 0f
+        slider.valueTo = 100f
+        slider.stepSize = 5f
+        slider.value = intensity * 100f
+        sliderValue.text = "${slider.value.toInt()}%"
+        slider.addOnChangeListener { _, value, fromUser ->
+            sliderValue.text = "${value.toInt()}%"
+            if (fromUser) {
+                intensity = value / 100f
+                PrefManager.setVal(PrefName.OledIntensity, intensity)
+                cardViews.forEach { (mode, card) ->
+                    card.background = OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
+                }
+            }
+        }
+        items.addView(sliderView)
+
+        var expanded = false
+        fun toggleSection() {
+            expanded = !expanded
+            ObjectAnimator.ofFloat(
+                chevron, "rotation", if (expanded) 0f else 180f, if (expanded) 180f else 0f,
+            ).apply {
+                duration = if (AnimUtils.enabled(PrefName.XpandableAnimations)) 250 else 0
+                start()
+            }
+            if (expanded) AnimUtils.rollExpand(items) else AnimUtils.rollCollapse(items)
+            applyAppearanceFocusChain()
+        }
+        header.setOnClickListener { toggleSection() }
+        FocusEffectUtil.applyFocusListener(header)
+        chevron.visibility = View.VISIBLE
+        chevron.rotation = 0f
+        items.visibility = View.GONE
+        container.addView(sectionView)
+    }
 
     private fun addAccentTintSection(container: LinearLayout) {
         val inflater = layoutInflater

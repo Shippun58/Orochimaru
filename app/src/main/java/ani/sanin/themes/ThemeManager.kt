@@ -104,7 +104,7 @@ class ThemeManager(private val context: Activity) {
             context.theme.applyStyle(R.style.AppTheme_Amoled, true)
         }
 
-        if (oledMode == 2 || oledMode == 3 || oledMode == 4) {
+        if (oledMode in 2..5) {
             val tv = TypedValue()
             context.theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, tv, true)
             val gradientDir: Int = PrefManager.getVal(PrefName.GradientDirection)

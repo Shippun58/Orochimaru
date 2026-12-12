@@ -1,0 +1,158 @@
+package ani.sanin.ui.components
+
+import android.view.View
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.input.key.Key
++import androidx.compose.ui.input.key.KeyEventType
++import androidx.compose.ui.input.key.key
++import androidx.compose.ui.input.key.onKeyEvent
++import androidx.compose.ui.input.key.type
++import androidx.compose.ui.focus.onFocusChanged
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import ani.sanin.R
++import ani.sanin.settings.AnimUtils
++import ani.sanin.settings.saving.PrefName
+
+private val THEME_MODES = listOf(2, 0, 1) // System, Light, Dark
+private val THEME_LABELS = mapOf(2 to "System", 0 to "Light", 1 to "Dark")
+private val THEME_ICONS = mapOf(
+    2 to R.drawable.ic_round_brightness_auto_24,
+    0 to R.drawable.ic_round_brightness_high_24,
+    1 to R.drawable.ic_baseline_brightness_1_24,
+)
+private val SEGMENT_WIDTH = 104.dp
+
+@Composable
+fun ThemeModePill(
+    currentMode: Int,
+    focusColor: Color = Color(0xFF87CEEB),
+    onSelect: (Int) -> Unit,
+) {
+    val view = LocalView.current
+    var focused by remember { mutableStateOf(false) }
+    val index = THEME_MODES.indexOf(currentMode).coerceAtLeast(0)
+    val animations = AnimUtils.enabled(PrefName.NavRailAnimations)
+    val offset = remember { Animatable(index.toFloat()) }
+    val iconTurn = remember { Animatable(0f) }
+
+    LaunchedEffect(index) {
+        if (animations) {
+            offset.animateTo(
+                index.toFloat(),
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
+            )
+            iconTurn.animateTo(
+                if (index == THEME_MODES.lastIndex) 180f else 0f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+            )
+        } else {
+            offset.snapTo(index.toFloat())
+            iconTurn.snapTo(if (index == THEME_MODES.lastIndex) 180f else 0f)
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .height(56.dp)
+            .padding(horizontal = 4.dp)
+            .focusable()
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> {
+                        if (index > 0) onSelect(THEME_MODES[index - 1])
+                        else (view.parent as? View)?.focusSearch(View.FOCUS_LEFT)?.requestFocus()
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        if (index < THEME_MODES.lastIndex) onSelect(THEME_MODES[index + 1])
+                        else (view.parent as? View)?.focusSearch(View.FOCUS_RIGHT)?.requestFocus()
+                        true
+                    }
+                    Key.MoveHome -> { onSelect(THEME_MODES.first()); true }
+                    Key.MoveEnd -> { onSelect(THEME_MODES.last()); true }
+                    Key.Enter, Key.DirectionCenter -> true
+                    else -> false
+                }
+            }
+            .border(
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) focusColor else Color.White.copy(alpha = 0.12f),
+                shape = RoundedCornerShape(50),
+            )
+            .background(
+                color = Color.White.copy(alpha = 0.06f),
+                shape = RoundedCornerShape(50),
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = (offset.value * SEGMENT_WIDTH.value).dp)
+                .width(SEGMENT_WIDTH)
+                .fillMaxHeight()
+                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)),
+        )
+        THEME_MODES.forEach { mode ->
+            val selected = mode == currentMode
+            Box(
+                modifier = Modifier
+                    .width(SEGMENT_WIDTH)
+                    .fillMaxHeight()
+                    .clickable { onSelect(mode) }
+                    .focusable(false),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.foundation.layout.Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        painter = painterResource(id = THEME_ICONS[mode]!!),
+                        contentDescription = THEME_LABELS[mode],
+                        tint = if (selected) focusColor else Color.White.copy(alpha = 0.65f),
+                        modifier = Modifier
+                            .height(20.dp)
+                            .graphicsLayer { rotationZ = if (selected) iconTurn.value else 0f },
+                    )
+                    Text(
+                        text = THEME_LABELS[mode]!!,
+                        color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+    }
+}
