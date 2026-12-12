@@ -3,6 +3,7 @@ package ani.sanin.themes
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.content.ContextCompat
@@ -133,44 +134,64 @@ object OledBackgroundManager {
         private val intensity: Float,
         private val light: Boolean,
     ) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Rasterize the three gradients once, then blit the cached bitmap.
+        // Drawing full-screen radial gradients on every frame is expensive on TVs.
+        private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        private val spotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
+        private var cachedBitmap: Bitmap? = null
         private val spots = listOf(
             floatArrayOf(0.50f, 0.10f, 0.45f),
             floatArrayOf(0.90f, 0.18f, 0.36f),
             floatArrayOf(0.10f, 0.82f, 0.38f),
         )
-        private val cachedShaders = arrayOfNulls<Shader>(3)
 
         override fun draw(canvas: Canvas) {
             val b = bounds
-            val w = b.width().toFloat()
-            val h = b.height().toFloat()
+            val w = b.width()
+            val h = b.height()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
-            if (cachedBounds != b) {
+            if (cachedBitmap == null || cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
-                val r = Color.red(primaryColor)
-                val g = Color.green(primaryColor)
-                val bl = Color.blue(primaryColor)
-                for (i in spots.indices) {
-                    val spot = spots[i]
-                    cachedShaders[i] = RadialGradient(
-                        spot[0] * w, spot[1] * h, spot[2] * minOf(w, h),
-                        intArrayOf(
-                            scaleAlpha(Color.argb(90, r, g, bl)),
-                            scaleAlpha(Color.argb(40, r, g, bl)),
-                            Color.TRANSPARENT
-                        ),
-                        floatArrayOf(0f, 0.40f, 1f),
-                        Shader.TileMode.CLAMP
-                    )
-                }
+                cachedBitmap = buildBitmap(w, h)
             }
-            for (i in spots.indices) {
-                paint.shader = cachedShaders[i]
-                canvas.drawCircle(spots[i][0] * w, spots[i][1] * h, spots[i][2] * minOf(w, h), paint)
+            canvas.drawBitmap(
+                cachedBitmap!!,
+                null,
+                android.graphics.Rect(0, 0, w, h),
+                bitmapPaint,
+            )
+        }
+
+        private fun buildBitmap(w: Int, h: Int): Bitmap {
+            // Gradients are smooth, so half resolution is visually identical
+            // and keeps the cache around 2 MB at 1080p instead of 8 MB.
+            val scale = 0.5f
+            val bw = (w * scale).toInt().coerceAtLeast(1)
+            val bh = (h * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
+            val r = Color.red(primaryColor)
+            val g = Color.green(primaryColor)
+            val bl = Color.blue(primaryColor)
+            for (spot in spots) {
+                spotPaint.shader = RadialGradient(
+                    spot[0] * bw, spot[1] * bh, spot[2] * minOf(bw, bh),
+                    intArrayOf(
+                        scaleAlpha(Color.argb(90, r, g, bl)),
+                        scaleAlpha(Color.argb(40, r, g, bl)),
+                        Color.TRANSPARENT
+                    ),
+                    floatArrayOf(0f, 0.40f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(
+                    spot[0] * bw, spot[1] * bh, spot[2] * minOf(bw, bh), spotPaint
+                )
             }
+            spotPaint.shader = null
+            return bitmap
         }
 
         private fun scaleAlpha(color: Int): Int {
@@ -178,8 +199,8 @@ object OledBackgroundManager {
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
         }
 
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-        override fun setColorFilter(cf: ColorFilter?) { paint.colorFilter = cf }
+        override fun setAlpha(alpha: Int) { bitmapPaint.alpha = alpha }
+        override fun setColorFilter(cf: ColorFilter?) { bitmapPaint.colorFilter = cf }
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
