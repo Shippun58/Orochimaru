@@ -352,11 +352,11 @@ object OledBackgroundManager {
                 intArrayOf(
                     Color.TRANSPARENT,
                     Color.TRANSPARENT,
-                    scaleAlpha(Color.argb(45, r, g, bl)),
-                    if (light) scaleAlpha(Color.argb(70, r, g, bl))
-                    else scaleAlpha(Color.argb(110, 0, 0, 0))
+                    scaleAlpha(Color.argb(55, r, g, bl)),
+                    if (light) scaleAlpha(Color.argb(85, r, g, bl))
+                    else scaleAlpha(Color.argb(125, 0, 0, 0))
                 ),
-                floatArrayOf(0f, 0.55f, 0.82f, 1f),
+                floatArrayOf(0f, 0.46f, 0.76f, 1f),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRect(0f, 0f, bw.toFloat(), bh.toFloat(), vignettePaint)

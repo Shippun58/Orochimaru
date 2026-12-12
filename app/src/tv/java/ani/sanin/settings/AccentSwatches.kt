@@ -45,6 +45,10 @@ object AccentSwatches {
         val onSurface = themeColor(context, com.google.android.material.R.attr.colorOnSurface)
         val circles = mutableListOf<View>()
         val row = FlexboxLayout(context).apply {
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
             flexWrap = FlexWrap.NOWRAP
             justifyContent = JustifyContent.FLEX_START
             alignItems = AlignItems.CENTER
@@ -86,6 +90,7 @@ object AccentSwatches {
                 orientation = LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER_HORIZONTAL
                 layoutParams = FlexboxLayout.LayoutParams(64.dp(context), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    flexShrink = 0f
                     setMargins(2.dp(context), 4.dp(context), 2.dp(context), 4.dp(context))
                 }
                 addView(circle)

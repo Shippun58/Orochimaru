@@ -2,6 +2,7 @@ package ani.sanin.settings
 
 import android.animation.ObjectAnimator
 import android.app.AlertDialog
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.ViewOutlineProvider
@@ -33,6 +34,7 @@ import ani.sanin.R
 import ani.sanin.databinding.ActivitySettingsSubscreenBinding
 import ani.sanin.getThemeColor
 import ani.sanin.initActivity
+import ani.sanin.isTvDevice
 import ani.sanin.navBarHeight
 import ani.sanin.restartApp
 import ani.sanin.snackString
@@ -76,6 +78,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) {
+            themeOledExpanded = savedInstanceState.getBoolean("themeOledExpanded", themeOledExpanded)
+        }
         ThemeManager(this).applyTheme()
         initActivity(this)
         binding = ActivitySettingsSubscreenBinding.inflate(layoutInflater)
@@ -396,6 +401,11 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             applyAppearanceFocusChain()
         }
         buildSections?.invoke()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("themeOledExpanded", themeOledExpanded)
+        super.onSaveInstanceState(outState)
     }
 
     private fun showAppFontDialog() {
@@ -1006,6 +1016,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         theme.resolveAttribute(com.google.android.material.R.attr.colorSurface, surfaceValue, true)
         val surfaceColor = surfaceValue.data
         var intensity = PrefManager.getVal<Float>(PrefName.OledIntensity)
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val cardWidth = (if (portrait) 120 else 180) * d
+        val cardHeight = (if (portrait) 180 else 120) * d
         val cardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val cardScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1022,31 +1035,46 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             5 to "Sparkle",
         )
         val cardViews = mutableMapOf<Int, FrameLayout>()
+        val checkViews = mutableMapOf<Int, ImageView>()
         val accent = getThemeColor(com.google.android.material.R.attr.colorPrimary)
 
         fun border(mode: Int) = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 12f * d
             val selectedMode = PrefManager.getVal<Int>(PrefName.OledMode) == mode
-            if (selectedMode) setStroke((3 * d).toInt(), accent)
+            if (selectedMode) {
+                setStroke((3 * d).toInt(), accent)
+            } else {
+                // Light-mode Off/effects are pale on white — a hairline keeps
+                // every preview visible without adding visual weight.
+                val outline = if (light) Color.rgb(190, 190, 190) else Color.argb(45, 255, 255, 255)
+                setStroke((1 * d).toInt(), outline)
+            }
         }
 
         fun selectOled(mode: Int) {
             PrefManager.setVal(PrefName.OledMode, mode)
             cardViews.forEach { (m, view) -> view.foreground = border(m) }
+            checkViews.forEach { (m, view) ->
+                view.visibility = if (m == mode) View.VISIBLE else View.GONE
+            }
             ThemeManager(this).applyTheme()
+            // The subscreen root has an opaque colorSurface background that
+            // hides the window effect until the view is rebuilt. Drop it so
+            // the newly applied OLED background is visible right away.
+            if (mode >= 2) binding.root.background = null
         }
 
         oledModes.forEach { mode ->
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 layoutParams = LinearLayout.LayoutParams(
-                    (180 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
+                    cardWidth.toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             }
             val card = FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, (120 * d).toInt()
+                    LinearLayout.LayoutParams.MATCH_PARENT, cardHeight.toInt()
                 ).apply { setMargins((3 * d).toInt(), 0, (3 * d).toInt(), 0) }
                 clipToOutline = true
                 outlineProvider = object : ViewOutlineProvider() {
@@ -1058,9 +1086,24 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 else OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
                 foreground = border(mode)
                 isFocusable = true
-                FocusEffectUtil.applyFocusListener(this, cornerRadiusPx = 12f * d)
+                if (isTvDevice(this@SettingsAppearanceActivity)) {
+                    FocusEffectUtil.applyFocusListener(this, cornerRadiusPx = 12f * d)
+                }
                 setOnClickListener { selectOled(mode) }
             }
+            val check = ImageView(this).apply {
+                setImageResource(R.drawable.ic_check)
+                setColorFilter(accent)
+                layoutParams = FrameLayout.LayoutParams(
+                    (22 * d).toInt(), (22 * d).toInt(),
+                    android.view.Gravity.TOP or android.view.Gravity.END,
+                ).apply { setMargins(0, (8 * d).toInt(), (8 * d).toInt(), 0) }
+                visibility = if (PrefManager.getVal<Int>(PrefName.OledMode) == mode) {
+                    View.VISIBLE
+                } else View.GONE
+            }
+            card.addView(check)
+            checkViews[mode] = check
             column.addView(card)
             column.addView(TextView(this).apply {
                 text = oledLabels[mode]
@@ -1111,7 +1154,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             applyAppearanceFocusChain()
         }
         header.setOnClickListener { toggleSection() }
-        FocusEffectUtil.applyFocusListener(header)
+        if (isTvDevice(this)) FocusEffectUtil.applyFocusListener(header)
         chevron.visibility = View.VISIBLE
         chevron.rotation = if (expanded) 180f else 0f
         items.visibility = if (expanded) View.VISIBLE else View.GONE

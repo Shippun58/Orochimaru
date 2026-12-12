@@ -63,7 +63,8 @@ fun ThemeModePill(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
-    val pillHeight = if (isTvDevice(context)) 72.dp else 56.dp
+    val showFocusBorder = isTvDevice(context)
+    val pillHeight = if (showFocusBorder) 72.dp else 56.dp
     val textSize = if (isTvDevice(context)) 14.sp else 12.sp
     val dark = isDarkTheme()
     val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
@@ -82,13 +83,16 @@ fun ThemeModePill(
                 index.toFloat(),
                 animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
             )
+            // A small tilt that settles back to upright — never a full flip,
+            // which would turn the moon upside down.
+            iconTurn.snapTo(-18f)
             iconTurn.animateTo(
-                if (index == THEME_MODES.lastIndex) 180f else 0f,
-                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium),
+                0f,
+                animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
             )
         } else {
             offset.snapTo(index.toFloat())
-            iconTurn.snapTo(if (index == THEME_MODES.lastIndex) 180f else 0f)
+            iconTurn.snapTo(0f)
         }
     }
 
@@ -118,8 +122,8 @@ fun ThemeModePill(
                 }
             }
             .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) activeTint else contentColor.copy(alpha = 0.15f),
+                width = if (focused && showFocusBorder) 2.dp else 1.dp,
+                color = if (focused && showFocusBorder) activeTint else contentColor.copy(alpha = 0.15f),
                 shape = RoundedCornerShape(50),
             )
             .background(contentColor.copy(alpha = 0.04f), RoundedCornerShape(50)),
