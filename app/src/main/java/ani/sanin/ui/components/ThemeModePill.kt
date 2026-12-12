@@ -10,8 +10,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -35,30 +37,39 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ani.sanin.R
+import ani.sanin.isDarkTheme
+import ani.sanin.isTvDevice
 import ani.sanin.settings.AnimUtils
 import ani.sanin.settings.saving.PrefName
 
 private val THEME_MODES = listOf(2, 0, 1) // System, Light, Dark
 private val THEME_LABELS = mapOf(2 to "System", 0 to "Light", 1 to "Dark")
 private val THEME_ICONS = mapOf(
-    2 to R.drawable.ic_round_brightness_auto_24,
-    0 to R.drawable.ic_round_brightness_high_24,
-    1 to R.drawable.ic_baseline_brightness_1_24,
+    2 to R.drawable.ic_theme_system,
+    0 to R.drawable.ic_theme_light,
+    1 to R.drawable.ic_theme_dark,
 )
-private val SEGMENT_WIDTH = 104.dp
 
 @Composable
 fun ThemeModePill(
     currentMode: Int,
-    focusColor: Color = Color(0xFF87CEEB),
     onSelect: (Int) -> Unit,
 ) {
     val view = LocalView.current
+    val context = LocalContext.current
+    val pillHeight = if (isTvDevice(context)) 72.dp else 56.dp
+    val textSize = if (isTvDevice(context)) 14.sp else 12.sp
+    val dark = isDarkTheme()
+    val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
+    val activeTint = if (dark) Color(0xFF87CEEB) else Color(0xFF1A6BFF)
+    val indicatorColor = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+
     var focused by remember { mutableStateOf(false) }
     val index = THEME_MODES.indexOf(currentMode).coerceAtLeast(0)
     val animations = AnimUtils.enabled(PrefName.NavRailAnimations)
@@ -81,10 +92,10 @@ fun ThemeModePill(
         }
     }
 
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
-            .height(56.dp)
-            .padding(horizontal = 4.dp)
+            .fillMaxWidth()
+            .height(pillHeight)
             .focusable()
             .onFocusChanged { focused = it.isFocused }
             .onKeyEvent { event ->
@@ -108,49 +119,50 @@ fun ThemeModePill(
             }
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) focusColor else Color.White.copy(alpha = 0.12f),
+                color = if (focused) activeTint else contentColor.copy(alpha = 0.15f),
                 shape = RoundedCornerShape(50),
             )
-            .background(
-                color = Color.White.copy(alpha = 0.06f),
-                shape = RoundedCornerShape(50),
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(contentColor.copy(alpha = 0.04f), RoundedCornerShape(50)),
+        contentAlignment = Alignment.CenterStart,
     ) {
+        val segmentWidth = maxWidth / THEME_MODES.size
         Box(
             modifier = Modifier
-                .offset(x = (offset.value * SEGMENT_WIDTH.value).dp)
-                .width(SEGMENT_WIDTH)
+                .offset(x = segmentWidth * offset.value)
+                .width(segmentWidth)
                 .fillMaxHeight()
-                .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(50))
-                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(50)),
+                .background(indicatorColor, RoundedCornerShape(50)),
         )
-        THEME_MODES.forEach { mode ->
-            val selected = mode == currentMode
-            Box(
-                modifier = Modifier
-                    .width(SEGMENT_WIDTH)
-                    .fillMaxHeight()
-                    .clickable { onSelect(mode) }
-                    .focusable(false),
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.foundation.layout.Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+        Row(modifier = Modifier.fillMaxWidth()) {
+            THEME_MODES.forEach { mode ->
+                val selected = mode == currentMode
+                Box(
+                    modifier = Modifier
+                        .width(segmentWidth)
+                        .fillMaxHeight()
+                        .clickable { onSelect(mode) }
+                        .focusable(false),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(id = THEME_ICONS[mode]!!),
-                        contentDescription = THEME_LABELS[mode],
-                        tint = if (selected) focusColor else Color.White.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .height(20.dp)
-                            .graphicsLayer { rotationZ = if (selected) iconTurn.value else 0f },
-                    )
-                    Text(
-                        text = THEME_LABELS[mode]!!,
-                        color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
-                        fontSize = 11.sp,
-                    )
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(id = THEME_ICONS[mode]!!),
+                            contentDescription = null,
+                            tint = if (selected) activeTint else contentColor.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .graphicsLayer {
+                                    rotationZ = if (selected) iconTurn.value else 0f
+                                },
+                        )
+                        Text(
+                            text = THEME_LABELS[mode]!!,
+                            color = if (selected) activeTint else contentColor.copy(alpha = 0.65f),
+                            fontSize = textSize,
+                        )
+                    }
                 }
             }
         }

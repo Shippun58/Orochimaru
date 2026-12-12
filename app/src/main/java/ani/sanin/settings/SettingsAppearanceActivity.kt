@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -46,6 +47,7 @@ import ani.sanin.util.Logger
 import ani.sanin.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,6 +55,9 @@ import kotlinx.coroutines.withContext
 class SettingsAppearanceActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsSubscreenBinding
+
+    private fun snappedSliderValue(raw: Float): Float =
+        ((raw / 5f).roundToInt() * 5f).coerceIn(0f, 100f)
 
     private val fontPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -502,6 +507,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
     }
 
     private var accentCircles: List<View> = emptyList()
+    private var themeOledExpanded = false
 
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
@@ -720,7 +726,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         slider.valueFrom = 0f
         slider.valueTo = 100f
         slider.stepSize = 5f
-        slider.value = PrefManager.getVal<Float>(PrefName.OledIntensity) * 100f
+        slider.value = snappedSliderValue(PrefManager.getVal<Float>(PrefName.OledIntensity) * 100f)
         sliderValue.text = "${slider.value.toInt()}%"
         syncSliderEnabled()
         slider.addOnChangeListener { _, value, fromUser ->
@@ -779,7 +785,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         slider.valueFrom = 0f
         slider.valueTo = 100f
         slider.stepSize = 1f
-        slider.value = PrefManager.getVal<Float>(PrefName.CardGradientIntensity) * 100f
+        slider.value = snappedSliderValue(PrefManager.getVal<Float>(PrefName.CardGradientIntensity) * 100f)
         sliderValue.text = "${slider.value.toInt()}%"
         slider.addOnChangeListener { _, value, _ ->
             sliderValue.text = "${value.toInt()}%"
@@ -932,7 +938,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         val d = resources.displayMetrics.density
 
         icon.setImageResource(R.drawable.ic_set_theme)
-        title.text = "Theme and OLED"
+        title.text = "Theme & Tint"
         desc.text = "Appearance, accent & background"
         desc.visibility = View.VISIBLE
 
@@ -996,13 +1002,25 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, value, true)
         val primary = value.data
         val light = OledBackgroundManager.isLight(this)
+        val surfaceValue = TypedValue()
+        theme.resolveAttribute(com.google.android.material.R.attr.colorSurface, surfaceValue, true)
+        val surfaceColor = surfaceValue.data
         var intensity = PrefManager.getVal<Float>(PrefName.OledIntensity)
-        val cardRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val cardRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val cardScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
             setPadding((24 * d).toInt(), 0, (24 * d).toInt(), (8 * d).toInt())
+            addView(cardRow)
         }
-        val oledModes = listOf(1, 2, 3, 4, 5)
-        val oledLabels = mapOf(1 to "Pure", 2 to "Glow", 3 to "Gradient", 4 to "Vignette", 5 to "Sparkle")
+        val oledModes = listOf(0, 1, 2, 3, 4, 5)
+        val oledLabels = mapOf(
+            0 to "Off",
+            1 to if (light) "Pure" else "Pure AMOLED",
+            2 to "Glow",
+            3 to "Gradient",
+            4 to "Vignette",
+            5 to "Sparkle",
+        )
         val cardViews = mutableMapOf<Int, FrameLayout>()
         val accent = getThemeColor(com.google.android.material.R.attr.colorPrimary)
 
@@ -1022,7 +1040,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         oledModes.forEach { mode ->
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(
+                    (180 * d).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT
+                )
             }
             val card = FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -1034,7 +1054,8 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                         outline.setRoundRect(0, 0, view.width, view.height, 12f * d)
                     }
                 }
-                background = OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
+                background = if (mode == 0) OledBackgroundManager.solidDrawable(surfaceColor)
+                else OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
                 foreground = border(mode)
                 isFocusable = true
                 FocusEffectUtil.applyFocusListener(this, cornerRadiusPx = 12f * d)
@@ -1051,7 +1072,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             cardRow.addView(column)
             cardViews[mode] = card
         }
-        items.addView(cardRow)
+        items.addView(cardScroll)
 
         val sliderView = inflater.inflate(R.layout.item_settings_section_slider, items, false)
         sliderView.findViewById<TextView>(R.id.sliderTitle).text = "Intensity"
@@ -1061,7 +1082,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         slider.valueFrom = 0f
         slider.valueTo = 100f
         slider.stepSize = 5f
-        slider.value = intensity * 100f
+        slider.value = snappedSliderValue(intensity * 100f)
         sliderValue.text = "${slider.value.toInt()}%"
         slider.addOnChangeListener { _, value, fromUser ->
             sliderValue.text = "${value.toInt()}%"
@@ -1069,15 +1090,17 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 intensity = value / 100f
                 PrefManager.setVal(PrefName.OledIntensity, intensity)
                 cardViews.forEach { (mode, card) ->
-                    card.background = OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
+                    card.background = if (mode == 0) OledBackgroundManager.solidDrawable(surfaceColor)
+                    else OledBackgroundManager.previewDrawable(mode, primary, intensity, light)
                 }
             }
         }
         items.addView(sliderView)
 
-        var expanded = false
+        var expanded = themeOledExpanded
         fun toggleSection() {
             expanded = !expanded
+            themeOledExpanded = expanded
             ObjectAnimator.ofFloat(
                 chevron, "rotation", if (expanded) 0f else 180f, if (expanded) 180f else 0f,
             ).apply {
@@ -1090,8 +1113,8 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         header.setOnClickListener { toggleSection() }
         FocusEffectUtil.applyFocusListener(header)
         chevron.visibility = View.VISIBLE
-        chevron.rotation = 0f
-        items.visibility = View.GONE
+        chevron.rotation = if (expanded) 180f else 0f
+        items.visibility = if (expanded) View.VISIBLE else View.GONE
         container.addView(sectionView)
     }
 

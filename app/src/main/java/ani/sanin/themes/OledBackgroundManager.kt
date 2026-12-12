@@ -44,6 +44,8 @@ object OledBackgroundManager {
     fun effectColor(primaryColor: Int, light: Boolean): Int =
         if (light) ColorUtils.blendARGB(primaryColor, Color.WHITE, 0.15f) else primaryColor
 
+    fun solidDrawable(color: Int): Drawable = SolidSurfaceDrawable(color)
+
     /** The exact same renderer used for previews and the real window background. */
     fun previewDrawable(
         mode: Int,
@@ -51,7 +53,7 @@ object OledBackgroundManager {
         intensity: Float,
         light: Boolean,
     ): Drawable = when (mode) {
-        1 -> SolidSurfaceDrawable(light)
+        0, 1 -> SolidSurfaceDrawable(if (light) Color.WHITE else Color.BLACK)
         2 -> GlowSpotsDrawable(effectColor(primaryColor, light), intensity, light)
         3 -> GradientBgDrawable(
             effectColor(primaryColor, light),
@@ -61,7 +63,7 @@ object OledBackgroundManager {
         )
         4 -> VignetteBgDrawable(effectColor(primaryColor, light), intensity, light)
         5 -> SparkleDrawable(effectColor(primaryColor, light), intensity, light)
-        else -> SolidSurfaceDrawable(light)
+        else -> SolidSurfaceDrawable(if (light) Color.WHITE else Color.BLACK)
     }
 
     fun bannerBackdrop(context: Context): Int =
@@ -147,9 +149,9 @@ object OledBackgroundManager {
         return original
     }
 
-    private class SolidSurfaceDrawable(private val light: Boolean) : Drawable() {
+    private class SolidSurfaceDrawable(private val color: Int) : Drawable() {
         override fun draw(canvas: Canvas) {
-            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
+            canvas.drawColor(color)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(cf: ColorFilter?) {}

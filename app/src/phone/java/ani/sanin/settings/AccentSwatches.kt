@@ -8,6 +8,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -52,7 +53,7 @@ object AccentSwatches {
         val onSurface = themeColor(context, com.google.android.material.R.attr.colorOnSurface)
         val circles = mutableListOf<View>()
         val row = FlexboxLayout(context).apply {
-            flexWrap = FlexWrap.WRAP
+            flexWrap = FlexWrap.NO_WRAP
             justifyContent = JustifyContent.FLEX_START
             alignItems = AlignItems.CENTER
             setPadding(4.dp(context), 4.dp(context), 4.dp(context), 4.dp(context))
@@ -131,7 +132,10 @@ object AccentSwatches {
 
         wireFocus(circles)
         container.removeAllViews()
-        container.addView(row)
+        container.addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        })
         return circles
     }
 
