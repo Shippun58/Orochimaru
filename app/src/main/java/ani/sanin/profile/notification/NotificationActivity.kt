@@ -38,6 +38,7 @@ import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
 import ani.sanin.ui.components.TomoeView
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.RailFocusUtil
 import ani.sanin.util.Logger
 import com.xwray.groupie.GroupieAdapter
 import kotlinx.coroutines.CoroutineScope
@@ -176,6 +177,12 @@ class NotificationActivity : AppCompatActivity() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     if (shouldLoadMore()) loadMore()
                 }
+            })
+            addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(view: View) {
+                    RailFocusUtil.wireVerticalItem(this@apply, view, R.id.notificationTabLayout)
+                }
+                override fun onChildViewDetachedFromWindow(view: View) {}
             })
         }
         tabSwipeRefresh.addView(tabRecycler)

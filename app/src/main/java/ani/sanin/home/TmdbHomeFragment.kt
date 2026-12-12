@@ -57,6 +57,7 @@ import ani.sanin.sizeBannerCard
 import ani.sanin.px
 import ani.sanin.ui.LensButtonBackground
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.RailFocusUtil
 import ani.sanin.util.Logger
 import com.lagradost.cloudstream3.HomePageResponse
 import com.lagradost.cloudstream3.MainAPI
@@ -516,9 +517,21 @@ class TmdbHomeFragment : Fragment() {
         }
     }
 
+    private val wiredFocusRails = mutableSetOf<RecyclerView>()
+
     private fun registerSection(sectionKey: String?, views: List<View>) {
         if (_binding == null) return
         renderedSections.add(RenderedSection(currentProviderId, sectionKey, views))
+        views.filterIsInstance<RecyclerView>().forEach { rv ->
+            if (wiredFocusRails.add(rv)) {
+                rv.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                    override fun onChildViewAttachedToWindow(view: View) {
+                        RailFocusUtil.wireRecyclerViewItem(rv, view)
+                    }
+                    override fun onChildViewDetachedFromWindow(view: View) {}
+                })
+            }
+        }
     }
 
     private fun applySectionConfig() {

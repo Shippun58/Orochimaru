@@ -45,6 +45,7 @@ import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.themes.ThemeManager
 import ani.sanin.ui.components.ThemeModePill
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.RailFocusUtil
 import ani.sanin.util.Logger
 import ani.sanin.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -518,6 +519,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private var accentCircles: List<View> = emptyList()
     private var themeOledExpanded = false
+    private val oledCardTag = "oled_card".hashCode()
+    private var oledSliderId = View.NO_ID
+    private var lastAccentId = View.NO_ID
 
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
@@ -554,6 +558,12 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             before?.nextFocusDownId = focusables[firstCircle].id
             after?.nextFocusUpId = focusables[lastCircle].id
         }
+        // OLED previews are a horizontal row: Down must go straight to the
+        // slider, not step through every card.
+        focusables.filter { it.getTag(oledCardTag) == true }.forEach { card ->
+            if (lastAccentId != View.NO_ID) card.nextFocusUpId = lastAccentId
+            if (oledSliderId != View.NO_ID) card.nextFocusDownId = oledSliderId
+        }
 
         val diagnostics = buildString {
             appendLine(
@@ -582,9 +592,13 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {
         if (view.visibility != View.VISIBLE || !view.isEnabled) return
-        if (view is MaterialSwitch || view is Slider) {
-            view.isFocusable = false
+        if (view is MaterialSwitch) {
+            view.isFocusable = isTvDevice(this)
+            if (view.isFocusable) output.add(view)
             return
+        }
+        if (view is Slider) {
+            view.isFocusable = isTvDevice(this)
         }
         if (view.isFocusable) output.add(view)
         if (view is ViewGroup) {
@@ -964,6 +978,8 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         items.addView(subHeader("App Theme"))
         items.addView(ComposeView(this).apply {
             id = View.generateViewId()
+            isFocusable = true
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1006,6 +1022,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             },
         )
         items.addView(swatchHost)
+        lastAccentId = accentCircles.lastOrNull()?.id ?: View.NO_ID
 
         items.addView(subHeader("OLED Background"))
         val value = TypedValue()
@@ -1103,8 +1120,10 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 } else View.GONE
             }
             card.addView(check)
+            card.setTag(oledCardTag, true)
             checkViews[mode] = check
             column.addView(card)
+            RailFocusUtil.wireRowItem(cardRow, card)
             column.addView(TextView(this).apply {
                 text = oledLabels[mode]
                 textSize = 11f
@@ -1121,6 +1140,8 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         sliderView.findViewById<TextView>(R.id.sliderTitle).text = "Intensity"
         sliderView.findViewById<TextView>(R.id.sliderDesc).text = "Strength of the OLED effect"
         val slider = sliderView.findViewById<Slider>(R.id.slider)
+        if (slider.id == View.NO_ID) slider.id = View.generateViewId()
+        oledSliderId = slider.id
         val sliderValue = sliderView.findViewById<TextView>(R.id.sliderValue)
         slider.valueFrom = 0f
         slider.valueTo = 100f

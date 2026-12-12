@@ -70,6 +70,7 @@ import ani.sanin.setSlideUp
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.sizeBannerCard
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.RailFocusUtil
 import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +128,7 @@ class TmdbExploreFragment : Fragment() {
     private var loadedCollections = false
 
     private val rowAdapters = mutableMapOf<Tmdb.ExploreRow, MediaAdaptor>()
+    private val wiredFocusRails = mutableSetOf<RecyclerView>()
     private val rowMedia = mutableMapOf<Tmdb.ExploreRow, ArrayList<Media>>()
 
     private var pageBound = false
@@ -223,6 +225,16 @@ class TmdbExploreFragment : Fragment() {
         }
     }
 
+    private fun wireRail(rv: RecyclerView) {
+        if (!wiredFocusRails.add(rv)) return
+        rv.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+            override fun onChildViewAttachedToWindow(view: View) {
+                RailFocusUtil.wireRecyclerViewItem(rv, view)
+            }
+            override fun onChildViewDetachedFromWindow(view: View) {}
+        })
+    }
+
     private fun reattachRowAdapters() {
         for (row in railRows) {
             if (row == Tmdb.ExploreRow.POPULAR) continue
@@ -232,6 +244,7 @@ class TmdbExploreFragment : Fragment() {
                 LinearLayoutManager(rail.root.context, LinearLayoutManager.HORIZONTAL, false)
             rail.rowRecyclerView.adapter =
                 ConcatAdapter(adapter, SectionMoreAdapter { openRowMore(row) })
+            wireRail(rail.rowRecyclerView)
         }
     }
 
@@ -856,6 +869,7 @@ class TmdbExploreFragment : Fragment() {
             )
             rowBinding.rowRecyclerView.adapter =
                 ConcatAdapter(created, SectionMoreAdapter { openRowMore(row) })
+            wireRail(rowBinding.rowRecyclerView)
             created
         }
 

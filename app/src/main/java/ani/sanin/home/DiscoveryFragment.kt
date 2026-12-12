@@ -65,6 +65,7 @@ import ani.sanin.isTvDevice
 import ani.sanin.loadImage
 import ani.sanin.ui.LensButtonBackground
 import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.RailFocusUtil
 import ani.sanin.util.Logger
 
 class DiscoverViewModel : ViewModel() {
@@ -913,6 +914,7 @@ class DiscoveryFragment : Fragment() {
                         binding.discoverAvatar.nextFocusDownId = card.id
                     }
                     row.addView(card)
+                    RailFocusUtil.wireRowItem(row, card)
                 }
                 if (rowCategories.size < columnCount) {
                     repeat(columnCount - rowCategories.size) { spacerIndex ->
@@ -1404,6 +1406,7 @@ class DiscoveryFragment : Fragment() {
                 })
                 FocusEffectUtil.applyFocusListener(holder)
                 row.addView(holder)
+                RailFocusUtil.wireRowItem(row, holder)
             }
         }
         scroll.addView(row)
