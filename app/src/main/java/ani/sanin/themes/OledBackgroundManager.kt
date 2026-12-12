@@ -210,41 +210,55 @@ object OledBackgroundManager {
         private val intensity: Float,
         private val light: Boolean,
     ) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        private val gradientPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
-        private var cachedShader: Shader? = null
+        private var cachedBitmap: Bitmap? = null
 
         override fun draw(canvas: Canvas) {
             val b = bounds
-            val w = b.width().toFloat()
-            val h = b.height().toFloat()
+            val w = b.width()
+            val h = b.height()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
-            if (cachedBounds != b) {
+            if (cachedBitmap == null || cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
-                val r = Color.red(primaryColor)
-                val g = Color.green(primaryColor)
-                val bl = Color.blue(primaryColor)
-                val x0: Float; val y0: Float; val x1: Float; val y1: Float
-                when (direction) {
-                    1 -> { x0 = w / 2f; y0 = h; x1 = w / 2f; y1 = h * 0.30f }
-                    2 -> { x0 = 0f; y0 = h / 2f; x1 = w * 0.70f; y1 = h / 2f }
-                    3 -> { x0 = w; y0 = h / 2f; x1 = w * 0.30f; y1 = h / 2f }
-                    else -> { x0 = w / 2f; y0 = 0f; x1 = w / 2f; y1 = h * 0.70f }
-                }
-                cachedShader = LinearGradient(
-                    x0, y0, x1, y1,
-                    intArrayOf(
-                        scaleAlpha(Color.argb(80, r, g, bl)),
-                        scaleAlpha(Color.argb(35, r, g, bl)),
-                        Color.TRANSPARENT
-                    ),
-                    floatArrayOf(0f, 0.40f, 1f),
-                    Shader.TileMode.CLAMP
-                )
+                cachedBitmap = buildBitmap(w, h)
             }
-            paint.shader = cachedShader
-            canvas.drawRect(0f, 0f, w, h, paint)
+            canvas.drawBitmap(
+                cachedBitmap!!, null, android.graphics.Rect(0, 0, w, h), bitmapPaint
+            )
+        }
+
+        private fun buildBitmap(w: Int, h: Int): Bitmap {
+            val scale = 0.5f
+            val bw = (w * scale).toInt().coerceAtLeast(1)
+            val bh = (h * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
+            val r = Color.red(primaryColor)
+            val g = Color.green(primaryColor)
+            val bl = Color.blue(primaryColor)
+            val x0: Float; val y0: Float; val x1: Float; val y1: Float
+            when (direction) {
+                1 -> { x0 = bw / 2f; y0 = bh.toFloat(); x1 = bw / 2f; y1 = bh * 0.30f }
+                2 -> { x0 = 0f; y0 = bh / 2f; x1 = bw * 0.70f; y1 = bh / 2f }
+                3 -> { x0 = bw.toFloat(); y0 = bh / 2f; x1 = bw * 0.30f; y1 = bh / 2f }
+                else -> { x0 = bw / 2f; y0 = 0f; x1 = bw / 2f; y1 = bh * 0.70f }
+            }
+            gradientPaint.shader = LinearGradient(
+                x0, y0, x1, y1,
+                intArrayOf(
+                    scaleAlpha(Color.argb(80, r, g, bl)),
+                    scaleAlpha(Color.argb(35, r, g, bl)),
+                    Color.TRANSPARENT
+                ),
+                floatArrayOf(0f, 0.40f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, bw.toFloat(), bh.toFloat(), gradientPaint)
+            gradientPaint.shader = null
+            return bitmap
         }
 
         private fun scaleAlpha(color: Int): Int {
@@ -252,8 +266,8 @@ object OledBackgroundManager {
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
         }
 
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-        override fun setColorFilter(cf: ColorFilter?) { paint.colorFilter = cf }
+        override fun setAlpha(alpha: Int) { bitmapPaint.alpha = alpha }
+        override fun setColorFilter(cf: ColorFilter?) { bitmapPaint.colorFilter = cf }
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
@@ -262,37 +276,48 @@ object OledBackgroundManager {
         private val intensity: Float,
         private val light: Boolean,
     ) : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        private val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
-        private var cachedShader: Shader? = null
+        private var cachedBitmap: Bitmap? = null
 
         override fun draw(canvas: Canvas) {
             val b = bounds
-            val w = b.width().toFloat()
-            val h = b.height().toFloat()
+            val w = b.width()
+            val h = b.height()
             if (w <= 0 || h <= 0) return
-            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
-            if (cachedBounds != b) {
+            if (cachedBitmap == null || cachedBounds != b) {
                 cachedBounds = android.graphics.Rect(b)
-                val r = Color.red(primaryColor)
-                val g = Color.green(primaryColor)
-                val bl = Color.blue(primaryColor)
-                val cx = w / 2f
-                val cy = h / 2f
-                val radius = maxOf(w, h) * 0.80f
-                cachedShader = RadialGradient(
-                    cx, cy, radius,
-                    intArrayOf(
-                        Color.TRANSPARENT,
-                        scaleAlpha(Color.argb(45, r, g, bl)),
-                        scaleAlpha(Color.argb(110, 0, 0, 0))
-                    ),
-                    floatArrayOf(0f, 0.55f, 1f),
-                    Shader.TileMode.CLAMP
-                )
+                cachedBitmap = buildBitmap(w, h)
             }
-            paint.shader = cachedShader
-            canvas.drawRect(0f, 0f, w, h, paint)
+            canvas.drawBitmap(
+                cachedBitmap!!, null, android.graphics.Rect(0, 0, w, h), bitmapPaint
+            )
+        }
+
+        private fun buildBitmap(w: Int, h: Int): Bitmap {
+            val scale = 0.5f
+            val bw = (w * scale).toInt().coerceAtLeast(1)
+            val bh = (h * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
+            val r = Color.red(primaryColor)
+            val g = Color.green(primaryColor)
+            val bl = Color.blue(primaryColor)
+            vignettePaint.shader = RadialGradient(
+                bw / 2f, bh / 2f, maxOf(bw, bh) * 0.80f,
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    scaleAlpha(Color.argb(45, r, g, bl)),
+                    scaleAlpha(Color.argb(110, 0, 0, 0))
+                ),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, bw.toFloat(), bh.toFloat(), vignettePaint)
+            vignettePaint.shader = null
+            return bitmap
         }
 
         private fun scaleAlpha(color: Int): Int {
@@ -300,8 +325,8 @@ object OledBackgroundManager {
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
         }
 
-        override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-        override fun setColorFilter(cf: ColorFilter?) { paint.colorFilter = cf }
+        override fun setAlpha(alpha: Int) { bitmapPaint.alpha = alpha }
+        override fun setColorFilter(cf: ColorFilter?) { bitmapPaint.colorFilter = cf }
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 }
