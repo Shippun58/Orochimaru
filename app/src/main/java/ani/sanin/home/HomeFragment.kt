@@ -938,6 +938,60 @@ class HomeFragment : Fragment() {
             loggedOutRowRecyclers[index - 1].id
         }
         view.nextFocusDownId = loggedOutRowRecyclers.getOrNull(index + 1)?.id ?: View.NO_ID
+        wireHorizontalRailItem(rv, view)
+    }
+
+    private val railMoreTag = "rail_more_button".hashCode()
+
+    private fun railFocusTarget(itemView: View): View =
+        itemView.findViewById<View>(R.id.sectionMoreButton) ?: itemView
+
+    /**
+     * Keeps D-pad RIGHT inside its own rail. Without an explicit target,
+     * Android's default focus search jumps to a More button or card in another
+     * section. LEFT is deliberately left alone so it reaches the side nav.
+     */
+    private fun wireHorizontalRailItem(rv: RecyclerView, itemView: View) {
+        val idx = rv.indexOfChild(itemView)
+        if (idx < 0) return
+        val target = railFocusTarget(itemView)
+
+        // Each rail shares R.id.sectionMoreButton and cards often have NO_ID.
+        // nextFocus* resolves by ID, so give every focusable a unique runtime ID.
+        for (i in 0 until rv.childCount) {
+            val child = railFocusTarget(rv.getChildAt(i))
+            when {
+                child.id == R.id.sectionMoreButton -> {
+                    child.setTag(railMoreTag, true)
+                    child.id = View.generateViewId()
+                }
+                child.id == View.NO_ID -> child.id = View.generateViewId()
+            }
+        }
+        val isMore = target.getTag(railMoreTag) == true
+
+        if (!isMore) {
+            val previous = if (idx > 0) rv.getChildAt(idx - 1)?.let { railFocusTarget(it) } else null
+            val next = rv.getChildAt(idx + 1)?.let { railFocusTarget(it) }
+            // First card keeps NO_ID so LEFT still goes to the navigation rail.
+            target.nextFocusLeftId =
+                previous?.takeIf { it.getTag(railMoreTag) != true }?.id ?: View.NO_ID
+            target.nextFocusRightId = next?.id ?: target.id
+            if (previous != null && previous.getTag(railMoreTag) != true) {
+                previous.nextFocusRightId = target.id
+            }
+        }
+
+        // Refresh this rail's More button so its LEFT target is the last card.
+        for (i in 0 until rv.childCount) {
+            val child = railFocusTarget(rv.getChildAt(i))
+            if (child.getTag(railMoreTag) == true) {
+                val previous = if (i > 0) rv.getChildAt(i - 1)?.let { railFocusTarget(it) } else null
+                child.nextFocusLeftId =
+                    previous?.takeIf { it.getTag(railMoreTag) != true }?.id ?: View.NO_ID
+                child.nextFocusRightId = child.id
+            }
+        }
     }
 
     private class HomeSection(val container: ViewGroup, val rv: RecyclerView, val title: TextView)
@@ -1019,6 +1073,7 @@ class HomeFragment : Fragment() {
             view.nextFocusUpId = prev?.rv?.id ?: View.NO_ID
         }
         view.nextFocusDownId = next?.rv?.id ?: View.NO_ID
+        wireHorizontalRailItem(parentRv, view)
     }
 
     private var bannerCarouselAdapter: BannerCarouselAdapter? = null

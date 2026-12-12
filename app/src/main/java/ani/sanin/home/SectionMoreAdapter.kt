@@ -13,7 +13,7 @@ class SectionMoreAdapter(
     private val onClick: (View) -> Unit
 ) : RecyclerView.Adapter<SectionMoreAdapter.ViewHolder>() {
 
-    class ViewHolder(view: View) : RecyclerView.ViewHolder(view)
+    class ViewHolder(view: View, val button: View) : RecyclerView.ViewHolder(view)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
@@ -24,12 +24,11 @@ class SectionMoreAdapter(
         if (isTvDevice(parent.context)) {
             FocusEffectUtil.applyFocusListener(button)
         }
-        return ViewHolder(view)
+        return ViewHolder(view, button)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val button = holder.itemView.findViewById<View>(R.id.sectionMoreButton)
-        button.setOnClickListener { onClick(it) }
+        holder.button.setOnClickListener { onClick(it) }
 
         holder.itemView.post {
             val rv = holder.itemView.parent as? RecyclerView ?: return@post
