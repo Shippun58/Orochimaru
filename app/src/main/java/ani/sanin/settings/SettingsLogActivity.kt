@@ -90,16 +90,27 @@ class SettingsLogActivity : AppCompatActivity() {
                         },
                     ),
                     SubscreenBuilder.Entry(
+                        title = "Share Log File",
+                        desc = "Share the complete log file",
+                        iconRes = R.drawable.ic_round_share_24,
+                        onClick = { Logger.shareLog(this) },
+                    ),
+                    SubscreenBuilder.Entry(
+                        title = "Save Log to Downloads",
+                        desc = "Write the complete log to Downloads, no size limit",
+                        iconRes = R.drawable.ic_download_24,
+                        onClick = {
+                            toast(
+                                if (Logger.saveToDownloads(this)) "Log saved to Downloads"
+                                else "Could not save log"
+                            )
+                        },
+                    ),
+                    SubscreenBuilder.Entry(
                         title = "Clear Log Cache",
                         desc = "Delete all stored log files",
                         iconRes = R.drawable.ic_round_delete_24,
                         onClick = { Logger.clearLog(); toast("Log cache cleared") },
-                    ),
-                    SubscreenBuilder.Entry(
-                        title = "Share Log File",
-                        desc = "Send the saved log to others",
-                        iconRes = R.drawable.ic_round_share_24,
-                        onClick = { Logger.shareLog(this) },
                     ),
                 ),
             ),

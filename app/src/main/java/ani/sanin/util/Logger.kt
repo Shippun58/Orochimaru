@@ -1,9 +1,12 @@
 package ani.sanin.util
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import androidx.core.content.FileProvider
 import ani.sanin.App
@@ -19,7 +22,9 @@ import uy.kohesive.injekt.api.get
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
@@ -85,8 +90,9 @@ object LogcatBuffer {
                     !direct.startsWith("No logs") &&
                     !direct.startsWith("Failed to read")
                 ) return direct
-                // logcat is often blocked on TV; the internal file is authoritative.
-                return runCatching { Logger.readInternalLog() }.getOrDefault("No logs available.")
+                // logcat is often blocked on TV; use only the last N minutes of the file.
+                return runCatching { Logger.readInternalLogLastMinutes(minutes) }
+                    .getOrDefault("No logs available.")
             }
             val sb = StringBuilder()
             for (i in buffer.indices) {
@@ -163,6 +169,8 @@ private fun readLogcatDirect(minutes: Int): String {
 object Logger {
     var file: File? = null
     private const val MAX_SHARE_TEXT = 100_000
+    private const val MAX_LOG_SIZE = 5L * 1024 * 1024
+    private const val LOG_ROTATIONS = 3
     private val loggerExecutor = Executors.newSingleThreadExecutor()
 
     /** Last appearance focus-chain dump, kept out of the rolling logcat buffer. */
@@ -181,10 +189,7 @@ object Logger {
             val dir = context.getExternalFilesDir(null) ?: context.filesDir
             file = File(dir, "log.txt")
             if (file?.exists() == true) {
-                if (file!!.length() > 1024 * 1024 * 5) {
-                    file?.delete()
-                    file?.createNewFile()
-                }
+                if (file!!.length() > MAX_LOG_SIZE) rotateLog(file!!)
             } else {
                 file?.createNewFile()
             }
@@ -194,6 +199,93 @@ object Logger {
         } catch (e: Exception) {
             Injekt.get<CrashlyticsInterface>().logException(e)
             file = null
+        }
+    }
+
+    private fun rotateLog(current: File) {
+        val dir = current.parentFile ?: return
+        for (i in LOG_ROTATIONS downTo 1) {
+            val source = if (i == 1) current else File(dir, "log.${i - 1}.txt")
+            if (source.exists()) {
+                val target = File(dir, "log.$i.txt")
+                target.delete()
+                source.renameTo(target)
+            }
+        }
+        current.createNewFile()
+    }
+
+    private fun logFiles(): List<File> {
+        val f = file ?: return emptyList()
+        val dir = f.parentFile ?: return listOf(f)
+        return (0..LOG_ROTATIONS).map { i ->
+            if (i == 0) f else File(dir, "log.$i.txt")
+        }
+    }
+
+    fun readFullLog(): String {
+        val f = file ?: return "No logs available."
+        return try {
+            f.readText()
+        } catch (e: Exception) {
+            "Failed to read log file: ${e.message}"
+        }
+    }
+
+    /** Internal log entries written within the last [minutes] minutes only. */
+    fun readInternalLogLastMinutes(minutes: Int): String {
+        val f = file ?: return "No logs available."
+        if (!f.exists()) return "No logs available."
+        val cutoff = System.currentTimeMillis() - minutes * 60_000L
+        val dateFormat = SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US)
+        val out = StringBuilder()
+        var include = false
+        return try {
+            f.readLines().forEach { line ->
+                if (line.startsWith("date/time: ")) {
+                    val raw = line.removePrefix("date/time: ").substringBefore(" | ")
+                    val time = runCatching { dateFormat.parse(raw)?.time ?: 0L }.getOrDefault(0L)
+                    include = time >= cutoff
+                }
+                if (include) out.appendLine(line)
+            }
+            out.toString().ifEmpty { "No logs found in the last $minutes minutes." }
+        } catch (e: Exception) {
+            "Failed to read log file: ${e.message}"
+        }
+    }
+
+    /** Saves the whole log to public Downloads with no Intent-size limit. */
+    fun saveToDownloads(context: Context): Boolean {
+        val name = "sanin_logs_${System.currentTimeMillis()}.txt"
+        val text = readFullLog()
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, name)
+                    put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = context.contentResolver.insert(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                ) ?: return false
+                context.contentResolver.openOutputStream(uri)?.use {
+                    it.write(text.toByteArray(Charsets.UTF_8))
+                } ?: return false
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                dir.mkdirs()
+                File(dir, name).writeText(text)
+            }
+            true
+        } catch (e: Exception) {
+            Injekt.get<CrashlyticsInterface>().logException(e)
+            false
         }
     }
 
@@ -362,7 +454,7 @@ object Logger {
     }
 
     fun clearLog() {
-        file?.delete()
+        logFiles().forEach { it.delete() }
         file = null
         LogcatBuffer.clear()
     }
