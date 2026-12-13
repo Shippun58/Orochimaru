@@ -19,9 +19,7 @@ object RailFocusUtil {
 
     /** Stop at the row edge instead of letting default focus search wrap to the left. */
     private fun consumeRightEdge(view: View) {
-        val previous = view.getOnKeyListener()
-        view.setOnKeyListener { v, keyCode, event ->
-            if (previous?.onKey(v, keyCode, event) == true) return@setOnKeyListener true
+        view.setOnKeyListener { _, keyCode, event ->
             event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         }
     }

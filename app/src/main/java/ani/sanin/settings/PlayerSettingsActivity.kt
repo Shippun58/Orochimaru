@@ -817,7 +817,7 @@ class PlayerSettingsActivity :
         content.addView(sliderView)
         scroll.addView(content)
 
-        var shown: androidx.appcompat.app.AlertDialog? = null
+        var shown: android.app.AlertDialog? = null
         customAlertDialog().apply {
             setTitle(title)
             setCustomView(scroll)
