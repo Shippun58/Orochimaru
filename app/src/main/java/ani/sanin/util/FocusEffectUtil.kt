@@ -37,11 +37,16 @@ object FocusEffectUtil {
 
     /** Labels are descriptions, not D-pad targets. Keep rows/buttons focusable. */
     private fun disableLabelFocus(root: View) {
+        // Only descendants: the view itself may be a TextView used as a button
+        // (drawer items, avatar rail), which must stay focusable.
         if (root is ViewGroup) {
-            for (i in 0 until root.childCount) disableLabelFocus(root.getChildAt(i))
-        }
-        if (root is TextView && root !is EditText && root !is Button) {
-            root.isFocusable = false
+            for (i in 0 until root.childCount) {
+                val child = root.getChildAt(i)
+                if (child is TextView && child !is EditText && child !is Button) {
+                    child.isFocusable = false
+                }
+                disableLabelFocus(child)
+            }
         }
     }
 
