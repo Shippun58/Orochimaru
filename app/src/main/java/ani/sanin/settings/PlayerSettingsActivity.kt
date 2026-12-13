@@ -9,7 +9,9 @@ import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -717,77 +719,115 @@ class PlayerSettingsActivity :
         allowNone: Boolean = false,
         callback: (Int) -> Unit,
     ) {
-
         val names = if (allowNone) arrayOf("None") + presetColorNames else presetColorNames
         val colors = if (allowNone) intArrayOf(Color.TRANSPARENT) + presetColors else presetColors
-        val current = colors.indexOf(originalColor).let { found ->
+        var selected = colors.indexOf(originalColor).coerceAtLeast(0)
+        val d = resources.displayMetrics.density
+        val ta = theme.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        val textColor = ta.getColor(0, Color.WHITE)
+        ta.recycle()
 
-            if (found >= 0) found else if (allowNone) -1 else 0
+        val scroll = ScrollView(this).apply {
+            setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
         }
-        val backgroundOff = allowNone && originalColor == Color.TRANSPARENT
-        var shown: AlertDialog? = null
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val labels = mutableListOf<TextView>()
+
+        fun updateSelection() {
+            labels.forEachIndexed { i, label ->
+                label.text = if (i == selected) "✓  ${names[i]}" else "    ${names[i]}"
+            }
+        }
+
+        names.forEachIndexed { index, name ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                isFocusable = true
+                setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                FocusEffectUtil.applyFocusListener(this)
+                setOnClickListener { selected = index; updateSelection() }
+            }
+            row.addView(ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    (28 * d).toInt(), (28 * d).toInt()
+                ).apply { marginEnd = (12 * d).toInt() }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(colors[index])
+                    setStroke((1 * d).toInt(), Color.LTGRAY)
+                }
+            })
+            labels.add(TextView(this).apply {
+                text = name
+                textSize = 14f
+                isFocusable = false
+                setTextColor(textColor)
+            }.also { row.addView(it) })
+            content.addView(row)
+        }
+        updateSelection()
+
+        val sliderView = layoutInflater.inflate(R.layout.item_settings_section_slider, content, false)
+        val sl = sliderView.findViewById<Slider>(R.id.slider)
+        val slTitle = sliderView.findViewById<TextView>(R.id.sliderTitle)
+        val slDesc = sliderView.findViewById<TextView>(R.id.sliderDesc)
+        val slValue = sliderView.findViewById<TextView>(R.id.sliderValue)
+        slTitle.text = getString(R.string.sub_alpha)
+        sl.valueFrom = 0f
+        sl.valueTo = 1f
+        sl.stepSize = 0.05f
+        val snap = 0.05f
+        sl.value = ((PrefManager.getVal<Float>(PrefName.SubAlpha) / snap).roundToInt() * snap)
+            .coerceIn(0f, 1f)
+        slValue.text = "${(sl.value * 100).roundToInt()}%"
+        slDesc.visibility = View.VISIBLE
+
+        fun updateAlphaEnabled() {
+            val off = colors[selected] == Color.TRANSPARENT
+            slDesc.text = if (off) "Background transparency (off with no background)"
+            else "Background transparency"
+            sl.isEnabled = !off
+            sl.alpha = if (off) 0.4f else 1f
+            slValue.alpha = if (off) 0.4f else 1f
+        }
+        updateAlphaEnabled()
+
+        sl.addOnChangeListener { _, value, fromUser ->
+            slValue.text = "${(value * 100).roundToInt()}%"
+            if (fromUser && colors[selected] != Color.TRANSPARENT) {
+                PrefManager.setVal(PrefName.SubAlpha, value)
+                updateSubPreview()
+            }
+        }
+        sliderView.setOnKeyListener { _, keyCode, event ->
+            if (!sl.isEnabled || event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            val next = when (keyCode) {
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT -> sl.value - snap
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> sl.value + snap
+                else -> return@setOnKeyListener false
+            }.coerceIn(sl.valueFrom, sl.valueTo)
+            if (next != sl.value) {
+                sl.value = next
+                PrefManager.setVal(PrefName.SubAlpha, next)
+                updateSubPreview()
+                true
+            } else false
+        }
+        content.addView(sliderView)
+        scroll.addView(content)
+
+        var shown: androidx.appcompat.app.AlertDialog? = null
         customAlertDialog().apply {
             setTitle(title)
-            singleChoiceItems(names, current) { idx ->
-                callback(colors[idx])
-            }
-            attach { dialog -> shown = dialog }
-
+            setCustomView(scroll)
+            setPosButton(getString(android.R.string.ok)) { callback(colors[selected]) }
+            setNegButton(getString(android.R.string.cancel))
+            attach { shown = it }
             setOnShowListener {
-                val list = shown?.listView
-
-                val listFrame = list?.parent as? ViewGroup
-                val column = listFrame?.parent as? ViewGroup ?: return@setOnShowListener
-                val sliderView = layoutInflater.inflate(
-                    R.layout.item_settings_section_slider, column, false
-                )
-                val sl = sliderView.findViewById<Slider>(R.id.slider)
-                val slTitle = sliderView.findViewById<TextView>(R.id.sliderTitle)
-                val slDesc = sliderView.findViewById<TextView>(R.id.sliderDesc)
-                val slValue = sliderView.findViewById<TextView>(R.id.sliderValue)
-                slTitle.text = getString(R.string.sub_alpha)
-                sl.valueFrom = 0f
-                sl.valueTo = 1f
-                sl.stepSize = 0.05f
-                sl.value = PrefManager.getVal<Float>(PrefName.SubAlpha).coerceIn(0f, 1f)
-                slValue.text = "${(sl.value * 100).roundToInt()}%"
-                if (backgroundOff) {
-
-                    slDesc.text = "Background transparency (off with no background)"
-                    sl.isEnabled = false
-                    sl.alpha = 0.4f
-                    slValue.alpha = 0.4f
-                } else {
-                    slDesc.text = "Background transparency"
-                }
-                slDesc.visibility = View.VISIBLE
-                sl.addOnChangeListener { _, value, fromUser ->
-
-                    slValue.text = "${(value * 100).roundToInt()}%"
-                    if (fromUser && !backgroundOff) {
-                        PrefManager.setVal(PrefName.SubAlpha, value)
-                        updateSubPreview()
-                    }
-                }
-
-                sliderView.setOnKeyListener { _, keyCode, event ->
-                    if (backgroundOff) return@setOnKeyListener false
-                    if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                    val nv = when (keyCode) {
-                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> sl.value - sl.stepSize
-                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> sl.value + sl.stepSize
-                        else -> return@setOnKeyListener false
-                    }.coerceIn(sl.valueFrom, sl.valueTo)
-                    if (nv != sl.value) {
-                        sl.value = nv
-                        PrefManager.setVal(PrefName.SubAlpha, nv)
-                        updateSubPreview()
-                        true
-                    } else false
-                }
-                column.addView(
-                    sliderView,
-                    column.indexOfChild(listFrame) + 1
+                shown?.window?.setLayout(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    (resources.displayMetrics.heightPixels * 0.8f).toInt(),
                 )
             }
             show()

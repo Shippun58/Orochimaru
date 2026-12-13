@@ -177,6 +177,7 @@ enum class PrefName(val data: Pref) {
     FollowerLayout(Pref(Location.UI, Int::class, 0)),
     ShowNotificationRedDot(Pref(Location.UI, Boolean::class, true)),
 
+    ThemeOledExpanded(Pref(Location.UI, Boolean::class, false)),
     OledMode(Pref(Location.UI, Int::class, 1)),
     OledIntensity(Pref(Location.UI, Float::class, 1.0f)),
     GradientDirection(Pref(Location.UI, Int::class, 0)),

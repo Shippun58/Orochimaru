@@ -64,7 +64,9 @@ import android.view.animation.ScaleAnimation
 import android.view.animation.TranslateAnimation
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import android.widget.Button
 import android.widget.DatePicker
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -269,8 +271,20 @@ val Int.toPx
         TypedValue.COMPLEX_UNIT_DIP, this.toFloat(), getSystem().displayMetrics
     ).toInt()
 
+private fun disableSettingsLabelFocus(root: android.view.View) {
+    if (root is ViewGroup) {
+        for (i in 0 until root.childCount) disableSettingsLabelFocus(root.getChildAt(i))
+    }
+    if (root is TextView && root !is EditText && root !is Button) {
+        root.isFocusable = false
+    }
+}
+
 fun initActivity(a: Activity) {
     val window = a.window
+    if (a.javaClass.name.contains(".settings.")) {
+        window.decorView.post { disableSettingsLabelFocus(window.decorView) }
+    }
     WindowCompat.setDecorFitsSystemWindows(window, false)
     val darkMode = PrefManager.getVal<Int>(PrefName.DarkMode)
     val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)

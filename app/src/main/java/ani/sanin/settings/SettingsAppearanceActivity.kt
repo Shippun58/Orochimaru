@@ -79,6 +79,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        themeOledExpanded = PrefManager.getVal(PrefName.ThemeOledExpanded)
         if (savedInstanceState != null) {
             themeOledExpanded = savedInstanceState.getBoolean("themeOledExpanded", themeOledExpanded)
         }
@@ -402,6 +403,10 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             applyAppearanceFocusChain()
         }
         buildSections?.invoke()
+        // Give D-pad a predictable starting point instead of landing on Back.
+        themeOledHeader?.post {
+            if (binding.root.findFocus() == null) themeOledHeader?.requestFocus()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -519,9 +524,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private var accentCircles: List<View> = emptyList()
     private var themeOledExpanded = false
+    private var themeOledHeader: View? = null
     private val oledCardTag = "oled_card".hashCode()
-    private var oledSliderId = View.NO_ID
-    private var lastAccentId = View.NO_ID
+    private var oledSlider: Slider? = null
 
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
@@ -560,9 +565,13 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         }
         // OLED previews are a horizontal row: Down must go straight to the
         // slider, not step through every card.
+        // IDs above were just regenerated, so resolve targets from the live
+        // views instead of stale ids captured before the rebuild.
+        val currentAccentUp = accentCircles.lastOrNull()?.id ?: View.NO_ID
+        val currentSliderDown = oledSlider?.id ?: View.NO_ID
         focusables.filter { it.getTag(oledCardTag) == true }.forEach { card ->
-            if (lastAccentId != View.NO_ID) card.nextFocusUpId = lastAccentId
-            if (oledSliderId != View.NO_ID) card.nextFocusDownId = oledSliderId
+            if (currentAccentUp != View.NO_ID) card.nextFocusUpId = currentAccentUp
+            if (currentSliderDown != View.NO_ID) card.nextFocusDownId = currentSliderDown
         }
 
         val diagnostics = buildString {
@@ -592,6 +601,14 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {
         if (view.visibility != View.VISIBLE || !view.isEnabled) return
+        // The ComposeView wrapper and its internal AndroidComposeView were both
+        // focusable, so D-pad stopped twice on the theme pill. Keep one target.
+        if (view is ComposeView) view.isFocusable = false
+        if (view.javaClass.simpleName == "AndroidComposeView") {
+            view.isFocusable = true
+            output.add(view)
+            return
+        }
         if (view is MaterialSwitch) {
             view.isFocusable = isTvDevice(this)
             if (view.isFocusable) output.add(view)
@@ -612,6 +629,9 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private fun rebuildSubscreen() {
         buildSections?.invoke()
+        themeOledHeader?.post {
+            if (binding.root.findFocus() == null) themeOledHeader?.requestFocus()
+        }
     }
 
     private fun glassSwitch(pref: PrefName): Pair<Boolean, (Boolean) -> Unit> =
@@ -960,6 +980,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         val chevron = sectionView.findViewById<ImageView>(R.id.sectionChevron)
         val items = sectionView.findViewById<LinearLayout>(R.id.sectionItems)
         val d = resources.displayMetrics.density
+        themeOledHeader = header
 
         icon.setImageResource(R.drawable.ic_set_theme)
         title.text = "Theme & Tint"
@@ -978,8 +999,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         items.addView(subHeader("App Theme"))
         items.addView(ComposeView(this).apply {
             id = View.generateViewId()
-            isFocusable = true
-            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -1022,7 +1041,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             },
         )
         items.addView(swatchHost)
-        lastAccentId = accentCircles.lastOrNull()?.id ?: View.NO_ID
 
         items.addView(subHeader("OLED Background"))
         val value = TypedValue()
@@ -1141,7 +1159,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         sliderView.findViewById<TextView>(R.id.sliderDesc).text = "Strength of the OLED effect"
         val slider = sliderView.findViewById<Slider>(R.id.slider)
         if (slider.id == View.NO_ID) slider.id = View.generateViewId()
-        oledSliderId = slider.id
+        oledSlider = slider
         val sliderValue = sliderView.findViewById<TextView>(R.id.sliderValue)
         slider.valueFrom = 0f
         slider.valueTo = 100f
@@ -1165,6 +1183,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         fun toggleSection() {
             expanded = !expanded
             themeOledExpanded = expanded
+            PrefManager.setVal(PrefName.ThemeOledExpanded, expanded)
             ObjectAnimator.ofFloat(
                 chevron, "rotation", if (expanded) 0f else 180f, if (expanded) 180f else 0f,
             ).apply {

@@ -129,6 +129,7 @@ class TmdbExploreFragment : Fragment() {
 
     private val rowAdapters = mutableMapOf<Tmdb.ExploreRow, MediaAdaptor>()
     private val wiredFocusRails = mutableSetOf<RecyclerView>()
+    private val railVerticalFocus = mutableMapOf<Int, Pair<Int, Int>>()
     private val rowMedia = mutableMapOf<Tmdb.ExploreRow, ArrayList<Media>>()
 
     private var pageBound = false
@@ -229,7 +230,12 @@ class TmdbExploreFragment : Fragment() {
         if (!wiredFocusRails.add(rv)) return
         rv.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
-                RailFocusUtil.wireRecyclerViewItem(rv, view)
+                val targets = railVerticalFocus[rv.id]
+                RailFocusUtil.wireRecyclerViewItem(
+                    rv, view,
+                    targets?.first ?: View.NO_ID,
+                    targets?.second ?: View.NO_ID,
+                )
             }
             override fun onChildViewDetachedFromWindow(view: View) {}
         })
@@ -763,8 +769,7 @@ class TmdbExploreFragment : Fragment() {
     }
 
     private fun setupFocusChain() {
-
-        var aboveId: Int = R.id.tmdbExploreStreamingRail
+        val ordered = mutableListOf<Triple<RecyclerView, View, Int>>()
         for (row in railRows) {
             val (rowBinding, rowId) = when (row) {
                 Tmdb.ExploreRow.IN_CINEMA -> page.rowInCinema to R.id.tmdbRowInCinema
@@ -776,13 +781,20 @@ class TmdbExploreFragment : Fragment() {
                 Tmdb.ExploreRow.POPULAR -> continue
             }
             rowBinding.rowRecyclerView.id = rowId
-            rowBinding.rowRecyclerView.nextFocusUpId = aboveId
-            rowBinding.rowMore.nextFocusUpId = aboveId
-            aboveId = rowId
+            ordered.add(Triple(rowBinding.rowRecyclerView, rowBinding.rowMore, rowId))
+        }
+
+        var aboveId: Int = R.id.tmdbExploreStreamingRail
+        ordered.forEachIndexed { index, entry ->
+            val (rv, more, id) = entry
+            val nextId = ordered.getOrNull(index + 1)?.third ?: page.tmdbFranchiseHeader.id
+            railVerticalFocus[id] = aboveId to nextId
+            rv.nextFocusUpId = aboveId
+            more.nextFocusUpId = aboveId
+            aboveId = id
         }
 
         page.tmdbFranchiseHeader.nextFocusUpId = aboveId
-
         page.tmdbFranchiseSearch.nextFocusUpId = aboveId
     }
 

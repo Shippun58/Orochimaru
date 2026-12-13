@@ -1,5 +1,6 @@
 package ani.sanin.util
 
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -16,6 +17,15 @@ object RailFocusUtil {
     private fun focusTarget(itemView: View): View =
         itemView.findViewById<View>(R.id.sectionMoreButton) ?: itemView
 
+    /** Stop at the row edge instead of letting default focus search wrap to the left. */
+    private fun consumeRightEdge(view: View) {
+        val previous = view.getOnKeyListener()
+        view.setOnKeyListener { v, keyCode, event ->
+            if (previous?.onKey(v, keyCode, event) == true) return@setOnKeyListener true
+            event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+        }
+    }
+
     private fun ensureIds(container: ViewGroup) {
         for (i in 0 until container.childCount) {
             val child = focusTarget(container.getChildAt(i))
@@ -29,7 +39,12 @@ object RailFocusUtil {
         }
     }
 
-    fun wireRecyclerViewItem(rv: RecyclerView, itemView: View) {
+    fun wireRecyclerViewItem(
+        rv: RecyclerView,
+        itemView: View,
+        upId: Int = View.NO_ID,
+        downId: Int = View.NO_ID,
+    ) {
         val idx = rv.indexOfChild(itemView)
         if (idx < 0) return
         ensureIds(rv)
@@ -42,6 +57,9 @@ object RailFocusUtil {
             target.nextFocusLeftId =
                 previous?.takeIf { it.getTag(moreTag) != true }?.id ?: View.NO_ID
             target.nextFocusRightId = next?.id ?: target.id
+            if (upId != View.NO_ID) target.nextFocusUpId = upId
+            if (downId != View.NO_ID) target.nextFocusDownId = downId
+            if (next == null) consumeRightEdge(target)
             if (previous != null && previous.getTag(moreTag) != true) {
                 previous.nextFocusRightId = target.id
             }
@@ -54,6 +72,7 @@ object RailFocusUtil {
                 child.nextFocusLeftId =
                     previous?.takeIf { it.getTag(moreTag) != true }?.id ?: View.NO_ID
                 child.nextFocusRightId = child.id
+                consumeRightEdge(child)
             }
         }
     }
@@ -77,6 +96,7 @@ object RailFocusUtil {
         val next = row.getChildAt(idx + 1)?.let { focusTarget(it) }
         view.nextFocusLeftId = previous?.id ?: View.NO_ID
         view.nextFocusRightId = next?.id ?: view.id
+        if (next == null) consumeRightEdge(view)
         previous?.nextFocusRightId = view.id
     }
 }

@@ -10,6 +10,10 @@ import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
 import ani.sanin.R
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -31,6 +35,16 @@ object FocusEffectUtil {
     private val savedForegrounds = mutableMapOf<View, Drawable?>()
     private val savedBackgrounds = mutableMapOf<View, Drawable?>()
 
+    /** Labels are descriptions, not D-pad targets. Keep rows/buttons focusable. */
+    private fun disableLabelFocus(root: View) {
+        if (root is ViewGroup) {
+            for (i in 0 until root.childCount) disableLabelFocus(root.getChildAt(i))
+        }
+        if (root is TextView && root !is EditText && root !is Button) {
+            root.isFocusable = false
+        }
+    }
+
     fun applyFocusListener(
         vararg views: View,
         fade: Boolean = false,
@@ -39,6 +53,7 @@ object FocusEffectUtil {
         cornerRadiusPx: Float? = null,
     ) {
         for (view in views) {
+            disableLabelFocus(view)
             removeBorder(view)
             view.onFocusChangeListener = null
             view.setOnFocusChangeListener { v, hasFocus ->
