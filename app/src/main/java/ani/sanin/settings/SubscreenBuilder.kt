@@ -191,8 +191,6 @@ object SubscreenBuilder {
                 sTitle.isClickable = false
                 sDesc.isClickable = false
             }
-            // Labels are click targets, not D-pad stops; only the row and the
-            // switch should take focus.
             sTitle.isFocusable = false
             sDesc.isFocusable = false
             sTitle.setOnClickListener { sToggle.isChecked = !sToggle.isChecked }

@@ -48,7 +48,7 @@ import ani.sanin.isTvDevice
 import ani.sanin.settings.AnimUtils
 import ani.sanin.settings.saving.PrefName
 
-private val THEME_MODES = listOf(2, 0, 1) // System, Light, Dark
+private val THEME_MODES = listOf(2, 0, 1)
 private val THEME_LABELS = mapOf(2 to "System", 0 to "Light", 1 to "Dark")
 private val THEME_ICONS = mapOf(
     2 to R.drawable.ic_theme_system,
@@ -83,8 +83,6 @@ fun ThemeModePill(
                 index.toFloat(),
                 animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow),
             )
-            // A small tilt that settles back to upright — never a full flip,
-            // which would turn the moon upside down.
             iconTurn.snapTo(-18f)
             iconTurn.animateTo(
                 0f,

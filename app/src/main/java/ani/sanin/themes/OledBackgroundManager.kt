@@ -46,7 +46,6 @@ object OledBackgroundManager {
 
     fun solidDrawable(color: Int): Drawable = SolidSurfaceDrawable(color)
 
-    /** The exact same renderer used for previews and the real window background. */
     fun previewDrawable(
         mode: Int,
         primaryColor: Int,
@@ -108,9 +107,6 @@ object OledBackgroundManager {
 
         val light = (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) !=
             Configuration.UI_MODE_NIGHT_YES
-        // In light mode a colour blended toward BLACK reads as a grey dimming
-        // layer. Blend toward white instead so the effect stays visible but
-        // never darkens the UI.
         val effectColor = if (light) ColorUtils.blendARGB(primaryColor, Color.WHITE, 0.15f) else primaryColor
         val drawable = when (oledMode) {
             2 -> GlowSpotsDrawable(effectColor, intensity, light)
@@ -172,8 +168,6 @@ object OledBackgroundManager {
         private val intensity: Float,
         private val light: Boolean,
     ) : Drawable() {
-        // Rasterize the three gradients once, then blit the cached bitmap.
-        // Drawing full-screen radial gradients on every frame is expensive on TVs.
         private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         private val spotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private var cachedBounds: android.graphics.Rect? = null
@@ -202,8 +196,6 @@ object OledBackgroundManager {
         }
 
         private fun buildBitmap(w: Int, h: Int): Bitmap {
-            // Gradients are smooth, so half resolution is visually identical
-            // and keeps the cache around 2 MB at 1080p instead of 8 MB.
             val scale = 0.5f
             val bw = (w * scale).toInt().coerceAtLeast(1)
             val bh = (h * scale).toInt().coerceAtLeast(1)
@@ -233,7 +225,6 @@ object OledBackgroundManager {
         }
 
         private fun scaleAlpha(color: Int): Int {
-            // Light backgrounds wash out low alphas, so boost them there.
             val boost = if (light) 1.25f else 1f
             val a = (Color.alpha(color) * intensity * boost).toInt().coerceIn(0, 255)
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
@@ -302,7 +293,6 @@ object OledBackgroundManager {
         }
 
         private fun scaleAlpha(color: Int): Int {
-            // Light backgrounds wash out low alphas, so boost them there.
             val boost = if (light) 1.25f else 1f
             val a = (Color.alpha(color) * intensity * boost).toInt().coerceIn(0, 255)
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
@@ -365,7 +355,6 @@ object OledBackgroundManager {
         }
 
         private fun scaleAlpha(color: Int): Int {
-            // Light backgrounds wash out low alphas, so boost them there.
             val boost = if (light) 1.25f else 1f
             val a = (Color.alpha(color) * intensity * boost).toInt().coerceIn(0, 255)
             return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
@@ -388,7 +377,6 @@ object OledBackgroundManager {
 
         private data class Star(val x: Float, val y: Float, val size: Float, val alpha: Int)
 
-        // Fixed seed: static sky, no animation and no per-frame randomness.
         private val stars = run {
             val random = java.util.Random(20261212L)
             List(110) {
@@ -422,7 +410,6 @@ object OledBackgroundManager {
             val bitmap = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(if (light) Color.WHITE else Color.BLACK)
-            // Pale stars vanish on white: give them a deeper tone in light mode.
             val starColor = if (light) ColorUtils.blendARGB(primaryColor, Color.BLACK, 0.35f) else primaryColor
             val r = Color.red(starColor)
             val g = Color.green(starColor)

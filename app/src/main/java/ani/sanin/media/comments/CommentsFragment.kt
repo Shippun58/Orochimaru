@@ -997,7 +997,6 @@ class CommentsFragment : Fragment() {
         if (previous == 1) comment.upvotes = (comment.upvotes - 1).coerceAtLeast(0)
         if (previous == -1) comment.downvotes = (comment.downvotes - 1).coerceAtLeast(0)
         if (previous == voteType) {
-            // Voting the same way again removes the vote server-side.
             comment.userVoteType = 0
             return
         }
@@ -1015,9 +1014,6 @@ class CommentsFragment : Fragment() {
         if (comment.isAnikoto) {
             lifecycleScope.launch {
                 if (!ensureAnikotoAuth()) return@launch
-                // Anikoto uses 1 = upvote and 0 = downvote, and toggles when the
-                // same type is sent again. The UI uses 0 to mean "clear", so a
-                // cleared upvote must resend 1 (not 0, which would downvote).
                 val previous = comment.userVoteType ?: 0
                 val anikotoType = when {
                     voteType == 1 -> 1

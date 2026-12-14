@@ -6,18 +6,12 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import ani.sanin.R
 
-/**
- * Explicit horizontal focus chaining for TV rails. Without it Android's
- * default focus search jumps to a card or More button in another section.
- * LEFT is intentionally left alone so it can reach the side navigation.
- */
 object RailFocusUtil {
     private val moreTag = "rail_more_button".hashCode()
 
     private fun focusTarget(itemView: View): View =
         itemView.findViewById<View>(R.id.sectionMoreButton) ?: itemView
 
-    /** Stop at the row edge instead of letting default focus search wrap to the left. */
     private fun consumeRightEdge(view: View) {
         view.setOnKeyListener { _, keyCode, event ->
             event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT

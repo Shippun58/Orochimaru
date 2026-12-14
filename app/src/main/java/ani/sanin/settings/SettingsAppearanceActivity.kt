@@ -403,7 +403,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             applyAppearanceFocusChain()
         }
         buildSections?.invoke()
-        // Give D-pad a predictable starting point instead of landing on Back.
         themeOledHeader?.post {
             if (binding.root.findFocus() == null) themeOledHeader?.requestFocus()
         }
@@ -531,16 +530,11 @@ class SettingsAppearanceActivity : AppCompatActivity() {
     private fun applyAppearanceFocusChain() {
         val focusables = mutableListOf<View>()
         collectAppearanceFocusables(binding.root, focusables)
-        // Inflated rows share XML ids (sectionHeader/entryRoot). Android resolves
-        // nextFocus* by id, so duplicates make every link point at the same view.
-        // Give each focusable a unique runtime id before wiring the chain.
         focusables.forEach { it.id = View.generateViewId() }
 
         val circleIds = accentCircles.map { it.id }.toSet()
         val firstCircle = focusables.indexOfFirst { it.id in circleIds }
         val lastCircle = focusables.indexOfLast { it.id in circleIds }
-        // AccentSwatches may not have run yet (onFocusChainChanged fires from the
-        // first SubscreenBuilder.build), so firstCircle/lastCircle can be -1.
         val hasCircles = firstCircle >= 0 && lastCircle >= firstCircle
         val before = if (hasCircles) focusables.getOrNull(firstCircle - 1) else null
         val after = if (hasCircles) focusables.getOrNull(lastCircle + 1) else null
@@ -549,8 +543,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             if (hasCircles && index in firstCircle..lastCircle) {
                 view.nextFocusLeftId = if (index > firstCircle) focusables[index - 1].id else View.NO_ID
                 view.nextFocusRightId = if (index < lastCircle) focusables[index + 1].id else View.NO_ID
-                // A view's own ID is NOT a valid "no target" value: it makes
-                // Android fall back to traversal, which wraps and creates dead ends.
                 view.nextFocusUpId = before?.id ?: View.NO_ID
                 view.nextFocusDownId = after?.id ?: View.NO_ID
             } else {
@@ -563,10 +555,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             before?.nextFocusDownId = focusables[firstCircle].id
             after?.nextFocusUpId = focusables[lastCircle].id
         }
-        // OLED previews are a horizontal row: Down must go straight to the
-        // slider, not step through every card.
-        // IDs above were just regenerated, so resolve targets from the live
-        // views instead of stale ids captured before the rebuild.
         val currentAccentUp = accentCircles.lastOrNull()?.id ?: View.NO_ID
         val currentSliderDown = oledSlider?.id ?: View.NO_ID
         focusables.filter { it.getTag(oledCardTag) == true }.forEach { card ->
@@ -593,7 +581,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 )
             }
         }
-        // Keep a copy outside the logcat buffer so exports cannot trim it away.
         Logger.recordFocusSnapshot(diagnostics)
         Logger.log(diagnostics)
         android.util.Log.d("AppearanceFocus", diagnostics)
@@ -601,8 +588,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {
         if (view.visibility != View.VISIBLE || !view.isEnabled) return
-        // The ComposeView wrapper and its internal AndroidComposeView were both
-        // focusable, so D-pad stopped twice on the theme pill. Keep one target.
         if (view is ComposeView) view.isFocusable = false
         if (view.javaClass.simpleName == "AndroidComposeView") {
             view.isFocusable = true
@@ -1080,8 +1065,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             if (selectedMode) {
                 setStroke((3 * d).toInt(), accent)
             } else {
-                // Light-mode Off/effects are pale on white — a hairline keeps
-                // every preview visible without adding visual weight.
                 val outline = if (light) Color.rgb(190, 190, 190) else Color.argb(45, 255, 255, 255)
                 setStroke((1 * d).toInt(), outline)
             }
@@ -1094,9 +1077,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                 view.visibility = if (m == mode) View.VISIBLE else View.GONE
             }
             ThemeManager(this).applyTheme()
-            // The subscreen root has an opaque colorSurface background that
-            // hides the window effect until the view is rebuilt. Drop it so
-            // the newly applied OLED background is visible right away.
             if (mode >= 2) binding.root.background = null
         }
 

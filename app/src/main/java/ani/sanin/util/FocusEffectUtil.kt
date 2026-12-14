@@ -35,10 +35,7 @@ object FocusEffectUtil {
     private val savedForegrounds = mutableMapOf<View, Drawable?>()
     private val savedBackgrounds = mutableMapOf<View, Drawable?>()
 
-    /** Labels are descriptions, not D-pad targets. Keep rows/buttons focusable. */
     private fun disableLabelFocus(root: View) {
-        // Only descendants: the view itself may be a TextView used as a button
-        // (drawer items, avatar rail), which must stay focusable.
         if (root is ViewGroup) {
             for (i in 0 until root.childCount) {
                 val child = root.getChildAt(i)

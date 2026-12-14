@@ -61,8 +61,6 @@ object LogcatBuffer {
                     }
                 }
             } catch (e: Exception) {
-                // On Fire TV the app may not be allowed to spawn `logcat`.
-                // Record why so it shows up in the internal log file.
                 Logger.log("LogcatBuffer failed: ${e.message}")
             }
         }, "LogcatBuffer").apply { isDaemon = true; start() }
@@ -90,7 +88,6 @@ object LogcatBuffer {
                     !direct.startsWith("No logs") &&
                     !direct.startsWith("Failed to read")
                 ) return direct
-                // logcat is often blocked on TV; use only the last N minutes of the file.
                 return runCatching { Logger.readInternalLogLastMinutes(minutes) }
                     .getOrDefault("No logs available.")
             }
@@ -173,7 +170,6 @@ object Logger {
     private const val LOG_ROTATIONS = 3
     private val loggerExecutor = Executors.newSingleThreadExecutor()
 
-    /** Last appearance focus-chain dump, kept out of the rolling logcat buffer. */
     @Volatile
     var focusSnapshot: String = ""
         private set
@@ -185,7 +181,6 @@ object Logger {
     fun init(context: Context) {
         try {
             if (!PrefManager.getVal<Boolean>(PrefName.LogToFile) || file != null) return
-            // Some TV builds have no external files dir; fall back to internal storage.
             val dir = context.getExternalFilesDir(null) ?: context.filesDir
             file = File(dir, "log.txt")
             if (file?.exists() == true) {
@@ -232,7 +227,6 @@ object Logger {
         }
     }
 
-    /** Internal log entries written within the last [minutes] minutes only. */
     fun readInternalLogLastMinutes(minutes: Int): String {
         val f = file ?: return "No logs available."
         if (!f.exists()) return "No logs available."
@@ -255,7 +249,6 @@ object Logger {
         }
     }
 
-    /** Saves the whole log to public Downloads with no Intent-size limit. */
     fun saveToDownloads(context: Context): Boolean {
         val name = "sanin_logs_${System.currentTimeMillis()}.txt"
         val text = readFullLog()
@@ -289,7 +282,6 @@ object Logger {
         }
     }
 
-    /** Last part of the internal log file, used when logcat is unavailable or blocked. */
     fun readInternalLog(): String {
         val f = file ?: return "No logs available."
         if (!f.exists()) return "No logs available."
@@ -379,7 +371,6 @@ object Logger {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, "Log file")
-                // Local Send and similar TV targets often only read EXTRA_TEXT.
                 putExtra(Intent.EXTRA_TEXT, readInternalLog())
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = ClipData.newUri(context.contentResolver, "Log file", uri)
@@ -413,8 +404,6 @@ object Logger {
         val file = File(dir, "sanin_logs_${System.currentTimeMillis()}.txt")
         val snapshot = focusSnapshot
         val payload = if (snapshot.isBlank()) text else "$snapshot\n$text"
-        // Always reserve room for the focus snapshot in EXTRA_TEXT so it can
-        // never be trimmed away by the rolling 100 KB log tail.
         val extraText = if (snapshot.isBlank()) {
             text.takeLast(MAX_SHARE_TEXT)
         } else {
@@ -428,9 +417,6 @@ object Logger {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_SUBJECT, subject)
-                // Previously this was only the 23-character subject (e.g.
-                // "Logcat - Last 2 Minutes"), which is exactly what Local Send
-                // delivered instead of the attached log file.
                 putExtra(Intent.EXTRA_TEXT, extraText)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 clipData = ClipData.newUri(context.contentResolver, subject, uri)
