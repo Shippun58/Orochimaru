@@ -26,9 +26,9 @@ class SubscriptionsBottomDialog : BottomSheetDialogFragment() {
     private var subscriptions: Map<Int, SubscriptionHelper.Companion.SubscribeMedia> = mapOf()
     private var groupedSubscriptions: MutableMap<String, MutableList<SubscriptionHelper.Companion.SubscribeMedia>> = mutableMapOf()
     private var currentFilter: String? = null
-    private val animeExtension: AnimeExtensionManager = Injekt.get()
-    private val mangaExtensions: MangaExtensionManager = Injekt.get()
-    private val novelExtensions: NovelExtensionManager = Injekt.get()
+    private val animeExtension: AnimeExtensionManager? = runCatching { Injekt.get<AnimeExtensionManager>() }.getOrNull()
+    private val mangaExtensions: MangaExtensionManager? = runCatching { Injekt.get<MangaExtensionManager>() }.getOrNull()
+    private val novelExtensions: NovelExtensionManager? = runCatching { Injekt.get<NovelExtensionManager>() }.getOrNull()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -106,14 +106,14 @@ class SubscriptionsBottomDialog : BottomSheetDialogFragment() {
 
     private fun getParserIcon(parserName: String): Drawable? {
         return when {
-            animeExtension.installedExtensionsFlow.value.any { it.name == parserName } ->
-                animeExtension.installedExtensionsFlow.value.find { it.name == parserName }?.icon
+            animeExtension?.installedExtensionsFlow?.value?.any { it.name == parserName } == true ->
+                animeExtension?.installedExtensionsFlow?.value?.find { it.name == parserName }?.icon
 
-            mangaExtensions.installedExtensionsFlow.value.any { it.name == parserName } ->
-                mangaExtensions.installedExtensionsFlow.value.find { it.name == parserName }?.icon
+            mangaExtensions?.installedExtensionsFlow?.value?.any { it.name == parserName } == true ->
+                mangaExtensions?.installedExtensionsFlow?.value?.find { it.name == parserName }?.icon
 
-            novelExtensions.installedExtensionsFlow.value.any { it.name == parserName } ->
-                novelExtensions.installedExtensionsFlow.value.find { it.name == parserName }?.icon
+            novelExtensions?.installedExtensionsFlow?.value?.any { it.name == parserName } == true ->
+                novelExtensions?.installedExtensionsFlow?.value?.find { it.name == parserName }?.icon
 
             else -> null
         }
