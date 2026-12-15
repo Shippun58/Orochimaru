@@ -1,5 +1,6 @@
 package ani.sanin.ui.components
 
+import android.util.TypedValue
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -68,7 +69,9 @@ fun ThemeModePill(
     val textSize = if (isTvDevice(context)) 14.sp else 12.sp
     val dark = isDarkTheme()
     val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
-    val activeTint = if (dark) Color(0xFF87CEEB) else Color(0xFF1A6BFF)
+    val typedValue = TypedValue()
+    context.theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, typedValue, true)
+    val activeTint = Color(typedValue.data)
     val indicatorColor = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
 
     var focused by remember { mutableStateOf(false) }
@@ -115,7 +118,10 @@ fun ThemeModePill(
                     }
                     Key.MoveHome -> { onSelect(THEME_MODES.first()); true }
                     Key.MoveEnd -> { onSelect(THEME_MODES.last()); true }
-                    Key.Enter, Key.DirectionCenter -> true
+                    Key.Enter, Key.DirectionCenter -> {
+                        onSelect(THEME_MODES[(index + 1) % THEME_MODES.size])
+                        true
+                    }
                     else -> false
                 }
             }
