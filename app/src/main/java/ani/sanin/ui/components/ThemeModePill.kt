@@ -111,8 +111,7 @@ fun ThemeModePill(
                     modifier = Modifier
                         .width(segmentWidth)
                         .fillMaxHeight()
-                        .clickable { onSelect(mode) }
-                        .focusable(false),
+                        .clickable { onSelect(mode) },
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.foundation.layout.Row(
