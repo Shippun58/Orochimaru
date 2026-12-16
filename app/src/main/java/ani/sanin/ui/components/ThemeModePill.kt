@@ -1,7 +1,6 @@
 package ani.sanin.ui.components
 
 import android.util.TypedValue
-import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -24,22 +22,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,9 +48,9 @@ private val THEME_ICONS = mapOf(
 @Composable
 fun ThemeModePill(
     currentMode: Int,
+    focused: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
-    val view = LocalView.current
     val context = LocalContext.current
     val showFocusBorder = isTvDevice(context)
     val pillHeight = if (showFocusBorder) 72.dp else 56.dp
@@ -74,7 +62,6 @@ fun ThemeModePill(
     val activeTint = Color(typedValue.data)
     val indicatorColor = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
 
-    var focused by remember { mutableStateOf(false) }
     val index = THEME_MODES.indexOf(currentMode).coerceAtLeast(0)
     val animations = AnimUtils.enabled(PrefName.NavRailAnimations)
     val offset = remember { Animatable(index.toFloat()) }
@@ -101,30 +88,6 @@ fun ThemeModePill(
         modifier = Modifier
             .fillMaxWidth()
             .height(pillHeight)
-            .focusable()
-            .onFocusChanged { focused = it.isFocused }
-            .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyUp) return@onKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> {
-                        if (index > 0) onSelect(THEME_MODES[index - 1])
-                        else (view.parent as? View)?.focusSearch(View.FOCUS_LEFT)?.requestFocus()
-                        true
-                    }
-                    Key.DirectionRight -> {
-                        if (index < THEME_MODES.lastIndex) onSelect(THEME_MODES[index + 1])
-                        else (view.parent as? View)?.focusSearch(View.FOCUS_RIGHT)?.requestFocus()
-                        true
-                    }
-                    Key.MoveHome -> { onSelect(THEME_MODES.first()); true }
-                    Key.MoveEnd -> { onSelect(THEME_MODES.last()); true }
-                    Key.Enter, Key.DirectionCenter -> {
-                        onSelect(THEME_MODES[(index + 1) % THEME_MODES.size])
-                        true
-                    }
-                    else -> false
-                }
-            }
             .border(
                 width = if (focused && showFocusBorder) 2.dp else 1.dp,
                 color = if (focused && showFocusBorder) activeTint else contentColor.copy(alpha = 0.15f),
