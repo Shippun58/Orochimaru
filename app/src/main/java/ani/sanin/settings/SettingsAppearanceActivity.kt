@@ -589,6 +589,11 @@ class SettingsAppearanceActivity : AppCompatActivity() {
 
     private fun collectAppearanceFocusables(view: View, output: MutableList<View>) {
         if (view.visibility != View.VISIBLE || !view.isEnabled) return
+        if (view.javaClass.simpleName == "AndroidComposeView") {
+            view.isFocusable = false
+            return
+        }
+        if (view is HorizontalScrollView) view.isFocusable = false
         if (view is MaterialSwitch) {
             view.isFocusable = isTvDevice(this)
             if (view.isFocusable) output.add(view)
