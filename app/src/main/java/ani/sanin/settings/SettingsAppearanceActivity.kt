@@ -525,6 +525,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
     private var accentCircles: List<View> = emptyList()
     private var themeOledExpanded = false
     private var themeOledHeader: View? = null
+    private var themePillView: View? = null
     private val oledCardTag = "oled_card".hashCode()
     private var oledSlider: Slider? = null
 
@@ -555,6 +556,17 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         if (hasCircles) {
             before?.nextFocusDownId = focusables[firstCircle].id
             after?.nextFocusUpId = focusables[lastCircle].id
+        }
+        val pillId = themePillView?.id ?: View.NO_ID
+        val firstAccentId = accentCircles.firstOrNull()?.id ?: View.NO_ID
+        val firstOledId = focusables.firstOrNull { it.getTag(oledCardTag) == true }?.id ?: View.NO_ID
+        if (pillId != View.NO_ID) {
+            themePillView?.nextFocusUpId = themeOledHeader?.id ?: View.NO_ID
+            themePillView?.nextFocusDownId = firstAccentId
+        }
+        accentCircles.forEach { circle ->
+            if (pillId != View.NO_ID) circle.nextFocusUpId = pillId
+            if (firstOledId != View.NO_ID) circle.nextFocusDownId = firstOledId
         }
         val currentAccentUp = accentCircles.lastOrNull()?.id ?: View.NO_ID
         val currentSliderDown = oledSlider?.id ?: View.NO_ID
@@ -996,6 +1008,7 @@ class SettingsAppearanceActivity : AppCompatActivity() {
         val pillFocused = mutableStateOf(false)
         val themeOrder = listOf(2, 0, 1)
         items.addView(ComposeView(this).apply {
+            themePillView = this
             id = View.generateViewId()
             isFocusable = true
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
