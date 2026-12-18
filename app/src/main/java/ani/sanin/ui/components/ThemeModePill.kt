@@ -1,6 +1,9 @@
 package ani.sanin.ui.components
 
 import android.util.TypedValue
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
@@ -22,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,23 +49,70 @@ private val THEME_ICONS = mapOf(
     1 to R.drawable.ic_theme_dark,
 )
 
+class ThemePillController(
+    private val getMode: () -> Int,
+    private val onSelect: (Int) -> Unit,
+) {
+    val focused = mutableStateOf(false)
+    val currentMode: Int get() = getMode()
+
+    fun select(mode: Int) {
+        onSelect(mode)
+    }
+
+    fun attach(view: View) {
+        view.isFocusable = true
+        view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        view.setOnFocusChangeListener { _, hasFocus -> focused.value = hasFocus }
+        view.setOnKeyListener { v, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            val index = THEME_MODES.indexOf(currentMode).coerceAtLeast(0)
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (index > 0) select(THEME_MODES[index - 1])
+                    else (v.parent as? View)?.focusSearch(View.FOCUS_LEFT)?.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (index < THEME_MODES.lastIndex) select(THEME_MODES[index + 1])
+                    else (v.parent as? View)?.focusSearch(View.FOCUS_RIGHT)?.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                    select(THEME_MODES[(index + 1) % THEME_MODES.size])
+                    true
+                }
+                KeyEvent.KEYCODE_MOVE_HOME -> {
+                    select(THEME_MODES.first())
+                    true
+                }
+                KeyEvent.KEYCODE_MOVE_END -> {
+                    select(THEME_MODES.last())
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+}
+
 @Composable
 fun ThemeModePill(
-    currentMode: Int,
-    focused: Boolean = false,
-    onSelect: (Int) -> Unit,
+    controller: ThemePillController,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val showFocusBorder = isTvDevice(context)
     val pillHeight = if (showFocusBorder) 72.dp else 56.dp
-    val textSize = if (isTvDevice(context)) 14.sp else 12.sp
+    val textSize = if (showFocusBorder) 14.sp else 12.sp
     val dark = isDarkTheme()
     val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
     val typedValue = TypedValue()
     context.theme.resolveAttribute(com.google.android.material.R.attr.colorPrimary, typedValue, true)
     val activeTint = Color(typedValue.data)
     val indicatorColor = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
-
+    val focused = controller.focused.value
+    val currentMode = controller.currentMode
     val index = THEME_MODES.indexOf(currentMode).coerceAtLeast(0)
     val animations = AnimUtils.enabled(PrefName.NavRailAnimations)
     val offset = remember { Animatable(index.toFloat()) }
@@ -85,7 +136,7 @@ fun ThemeModePill(
     }
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(pillHeight)
             .border(
@@ -111,7 +162,7 @@ fun ThemeModePill(
                     modifier = Modifier
                         .width(segmentWidth)
                         .fillMaxHeight()
-                        .clickable { onSelect(mode) },
+                        .clickable { controller.select(mode) },
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.foundation.layout.Row(

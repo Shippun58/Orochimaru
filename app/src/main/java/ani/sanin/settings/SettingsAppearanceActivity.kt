@@ -9,7 +9,6 @@ import android.view.ViewOutlineProvider
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -27,7 +26,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
@@ -45,6 +43,7 @@ import ani.sanin.statusBarHeight
 import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.themes.ThemeManager
 import ani.sanin.ui.components.ThemeModePill
+import ani.sanin.ui.components.ThemePillController
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.RailFocusUtil
 import ani.sanin.util.Logger
@@ -1005,48 +1004,19 @@ class SettingsAppearanceActivity : AppCompatActivity() {
             )
             recreate()
         }
-        val pillFocused = mutableStateOf(false)
-        val themeOrder = listOf(2, 0, 1)
+        val pillController = ThemePillController(
+            getMode = { PrefManager.getVal(PrefName.DarkMode) },
+            onSelect = { mode -> selectThemeMode(mode) },
+        )
         items.addView(ComposeView(this).apply {
             themePillView = this
             id = View.generateViewId()
-            isFocusable = true
-            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            pillController.attach(this)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ).apply { setMargins((24 * d).toInt(), 0, (24 * d).toInt(), (8 * d).toInt()) }
-            setOnFocusChangeListener { _, hasFocus -> pillFocused.value = hasFocus }
-            setOnKeyListener { v, keyCode, event ->
-                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-                val index = themeOrder.indexOf(PrefManager.getVal<Int>(PrefName.DarkMode)).coerceAtLeast(0)
-                when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> {
-                        if (index > 0) selectThemeMode(themeOrder[index - 1])
-                        else (v.parent as? View)?.focusSearch(View.FOCUS_LEFT)?.requestFocus()
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                        if (index < themeOrder.lastIndex) selectThemeMode(themeOrder[index + 1])
-                        else (v.parent as? View)?.focusSearch(View.FOCUS_RIGHT)?.requestFocus()
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                        selectThemeMode(themeOrder[(index + 1) % themeOrder.size])
-                        true
-                    }
-                    KeyEvent.KEYCODE_MOVE_HOME -> { selectThemeMode(themeOrder.first()); true }
-                    KeyEvent.KEYCODE_MOVE_END -> { selectThemeMode(themeOrder.last()); true }
-                    else -> false
-                }
-            }
-            setContent {
-                ThemeModePill(
-                    currentMode = PrefManager.getVal(PrefName.DarkMode),
-                    focused = pillFocused.value,
-                    onSelect = { mode -> selectThemeMode(mode) },
-                )
-            }
+            setContent { ThemeModePill(controller = pillController) }
         })
 
         items.addView(subHeader("Accent Tint"))
