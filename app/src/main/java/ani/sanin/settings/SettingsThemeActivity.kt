@@ -66,7 +66,6 @@ class SettingsThemeActivity : AppCompatActivity() {
                                             else -> AppCompatDelegate.MODE_NIGHT_NO
                                         }
                                     )
-                                    recreate()
                                 }
                                 show()
                             }

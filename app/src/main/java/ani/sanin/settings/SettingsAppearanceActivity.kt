@@ -1002,7 +1002,6 @@ class SettingsAppearanceActivity : AppCompatActivity() {
                     else -> AppCompatDelegate.MODE_NIGHT_NO
                 }
             )
-            recreate()
         }
         val pillController = ThemePillController(
             getMode = { PrefManager.getVal(PrefName.DarkMode) },
