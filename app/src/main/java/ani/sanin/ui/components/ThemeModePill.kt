@@ -62,7 +62,7 @@ class ThemePillController(
 
     fun attach(view: View) {
         view.isFocusable = true
-        view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        if (view is ViewGroup) view.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         view.setOnFocusChangeListener { _, hasFocus -> focused.value = hasFocus }
         view.setOnKeyListener { v, keyCode, event ->
             if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
