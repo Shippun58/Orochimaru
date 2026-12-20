@@ -1,5 +1,6 @@
 package ani.sanin.connections.tmdb
 
+import ani.sanin.connections.kinodata.Kinodata
 import ani.sanin.media.Franchise
 import ani.sanin.media.FranchiseEntry
 import ani.sanin.media.FranchiseType
@@ -582,6 +583,16 @@ object Tmdb {
         }
 
         return result.filter { it.posterPath != null }
+    }
+
+    suspend fun exploreRowOrAdult(
+        row: ExploreRow,
+        mediaType: String,
+        page: Int = 1
+    ): List<TmdbMedia> = if (PrefManager.getVal<Boolean>(PrefName.AdultOnly)) {
+        Kinodata.exploreRow(row, mediaType, page)
+    } else {
+        exploreRow(row, mediaType, page)
     }
 
     suspend fun popularPage(

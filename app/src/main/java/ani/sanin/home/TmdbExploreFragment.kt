@@ -32,6 +32,7 @@ import ani.sanin.cloudstream.TmdbAllServicesActivity
 import ani.sanin.cloudstream.TmdbDetailsActivity
 import ani.sanin.cloudstream.TmdbServiceCatalogueActivity
 import ani.sanin.cloudstream.TmdbWatchActivity
+import ani.sanin.connections.kinodata.Kinodata
 import ani.sanin.connections.tmdb.Tmdb
 import ani.sanin.connections.tmdb.TmdbMedia
 import ani.sanin.connections.tmdb.TmdbProvider
@@ -133,6 +134,7 @@ class TmdbExploreFragment : Fragment() {
     private val rowMedia = mutableMapOf<Tmdb.ExploreRow, ArrayList<Media>>()
 
     private var pageBound = false
+    private var lastAdultMode = false
 
     private var loadGeneration = 0
 
@@ -195,6 +197,7 @@ class TmdbExploreFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         pageBound = false
+        lastAdultMode = PrefManager.getVal<Boolean>(PrefName.AdultOnly)
         loadGeneration++
         bannerTitleShown = false
 
@@ -223,6 +226,15 @@ class TmdbExploreFragment : Fragment() {
                 selectType(ExploreType.MOVIE)
                 loadStreamingServices()
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val adultMode = PrefManager.getVal<Boolean>(PrefName.AdultOnly)
+        if (pageBound && adultMode != lastAdultMode) {
+            lastAdultMode = adultMode
+            selectType(selectedType)
         }
     }
 
@@ -723,7 +735,9 @@ class TmdbExploreFragment : Fragment() {
 
     private fun loadBannerFor(type: ExploreType, generation: Int) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val media = when (type) {
+            val media = if (PrefManager.getVal<Boolean>(PrefName.AdultOnly)) {
+                Kinodata.banner(tmdbTypeFor(type))
+            } else when (type) {
                 ExploreType.MOVIE -> Tmdb.trending("movie")
                 ExploreType.TV -> Tmdb.trending("tv")
 
@@ -852,7 +866,7 @@ class TmdbExploreFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             railRows.forEach { row ->
                 launch {
-                    val media = runCatching { Tmdb.exploreRow(row, tmdbType) }.getOrDefault(emptyList())
+                    val media = runCatching { Tmdb.exploreRowOrAdult(row, tmdbType) }.getOrDefault(emptyList())
                     if (generation != loadGeneration) return@launch
                     bindRow(row, media.map { it.toExploreMedia() })
                 }

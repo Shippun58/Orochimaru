@@ -6,6 +6,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.compose.ui.platform.ComposeView
+import ani.sanin.ui.components.PillOption
+import ani.sanin.ui.components.SegmentPill
+import ani.sanin.ui.components.SegmentPillController
 import com.google.android.material.slider.Slider
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,6 +47,7 @@ object SubscreenBuilder {
         val onLongClick: (() -> Unit)? = null,
         val switch: Pair<Boolean, (Boolean) -> Unit>? = null,
         val choice: Choice? = null,
+        val pill: PillChoice? = null,
         val slider: SliderOption? = null,
 
         val expandSlider: ExpandSlider? = null,
@@ -59,6 +64,12 @@ object SubscreenBuilder {
     data class Choice(
         val title: String,
         val options: Array<String>,
+        val currentIndex: Int,
+        val onSelect: (Int) -> Unit,
+    )
+
+    data class PillChoice(
+        val options: List<PillOption>,
         val currentIndex: Int,
         val onSelect: (Int) -> Unit,
     )
@@ -260,6 +271,47 @@ object SubscreenBuilder {
             }
             FocusEffectUtil.applyFocusListener(sliderView)
             parent.addView(sliderView)
+            return
+        }
+
+        if (entry.pill != null && entry.isEnabled) {
+            val p = entry.pill!!
+            val pillHeader = inflater.inflate(R.layout.item_settings_section_entry, parent, false)
+            val pIcon = pillHeader.findViewById<ImageView>(R.id.entryIcon)
+            val pTitle = pillHeader.findViewById<TextView>(R.id.entryTitle)
+            val pDesc = pillHeader.findViewById<TextView>(R.id.entryDesc)
+            pillHeader.findViewById<ImageView>(R.id.entryChevron).visibility = View.GONE
+            if (entry.iconRes != 0) pIcon.setImageResource(entry.iconRes) else pIcon.visibility = View.GONE
+            pTitle.text = entry.title
+            pTitle.isFocusable = false
+            if (entry.desc != null) {
+                pDesc.text = entry.desc
+                pDesc.visibility = View.VISIBLE
+                pDesc.isFocusable = false
+            }
+            pillHeader.isFocusable = false
+            pillHeader.isClickable = false
+            parent.addView(pillHeader)
+
+            var current = p.currentIndex.coerceIn(p.options.indices)
+            val controller = SegmentPillController(
+                options = p.options,
+                getIndex = { current },
+                onSelect = { idx ->
+                    current = idx
+                    p.onSelect(idx)
+                },
+            )
+            val compose = ComposeView(context).apply {
+                id = View.generateViewId()
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                )
+                controller.attach(this)
+                setContent { SegmentPill(controller = controller) }
+            }
+            parent.addView(compose)
             return
         }
 

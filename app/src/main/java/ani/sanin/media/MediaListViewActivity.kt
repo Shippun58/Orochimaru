@@ -115,7 +115,7 @@ class MediaListViewActivity : AppCompatActivity() {
                     loading = true
                     lifecycleScope.launch {
                         val more = runCatching {
-                            Tmdb.exploreRow(exploreRow, exploreType, nextPage++)
+                            Tmdb.exploreRowOrAdult(exploreRow, exploreType, nextPage++)
                         }.getOrDefault(emptyList())
                         if (more.isNotEmpty()) {
                             val start = mediaList.size

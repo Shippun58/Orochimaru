@@ -17,6 +17,7 @@ import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
+import ani.sanin.ui.components.PillOption
 import ani.sanin.util.FocusEffectUtil
 import ani.sanin.util.customAlertDialog
 
@@ -79,9 +80,8 @@ class SettingsAnimeActivity : AppCompatActivity() {
                 SubscreenBuilder.Entry(
                     title = "Startup Tab",
                     desc = "Which tab opens on launch (per anime / TMDB mode)",
-                    choice = SubscreenBuilder.Choice(
-                        title = "Startup Tab",
-                        options = arrayOf("Home", "Explore", "Discover", "Library"),
+                    pill = SubscreenBuilder.PillChoice(
+                        options = listOf("Home", "Explore", "Discover", "Library").map { PillOption(it) },
                         currentIndex = PrefManager.getVal<Int>(PrefName.DefaultStartUpTab).coerceIn(0, 3),
                     ) { idx -> PrefManager.setVal(PrefName.DefaultStartUpTab, idx) },
                 ),
