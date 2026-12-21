@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -105,13 +106,26 @@ fun SegmentPill(
     val context = LocalContext.current
     val showFocusBorder = isTvDevice(context)
     val compact = controller.options.size >= 4
-    val pillHeight = if (showFocusBorder) 72.dp else 56.dp
+    val narrow = LocalConfiguration.current.screenWidthDp < 400
+    val tight = compact && narrow && !showFocusBorder
+    val pillHeight = when {
+        showFocusBorder -> 72.dp
+        tight -> 46.dp
+        else -> 56.dp
+    }
     val textSize = when {
+        tight -> 10.sp
         showFocusBorder && compact -> 13.sp
         showFocusBorder -> 14.sp
         compact -> 11.sp
         else -> 12.sp
     }
+    val iconSize = when {
+        tight -> 16.dp
+        compact -> 18.dp
+        else -> 24.dp
+    }
+    val iconGap = if (tight) 2.dp else if (compact) 4.dp else 8.dp
     val dark = isDarkTheme()
     val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
     val typedValue = TypedValue()
@@ -180,8 +194,8 @@ fun SegmentPill(
                                 contentDescription = null,
                                 tint = if (selected) activeTint else contentColor.copy(alpha = 0.65f),
                                 modifier = Modifier
-                                    .padding(end = if (compact) 4.dp else 8.dp)
-                                    .size(if (compact) 18.dp else 24.dp)
+                                    .padding(end = iconGap)
+                                    .size(iconSize)
                                     .graphicsLayer {
                                         rotationZ = if (selected) iconTurn.value else 0f
                                     },

@@ -305,7 +305,7 @@ object SubscreenBuilder {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply {
                     val d = context.resources.displayMetrics.density
-                    setMargins((16 * d).toInt(), 0, (16 * d).toInt(), (8 * d).toInt())
+                    setMargins((12 * d).toInt(), 0, (12 * d).toInt(), (6 * d).toInt())
                 }
                 controller.attach(this)
                 setContent { SegmentPill(controller = controller) }
