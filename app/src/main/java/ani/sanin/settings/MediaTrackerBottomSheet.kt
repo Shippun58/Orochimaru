@@ -17,7 +17,6 @@ import ani.sanin.cloudstream.CsRuntime
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import ani.sanin.getThemeColor
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.mal.MAL
@@ -318,24 +317,19 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        suspend fun sourceEntries(): Pair<MutableList<String>, MutableList<String>> {
+        fun sourceEntries(): Pair<MutableList<String>, MutableList<String>> {
             val names = mutableListOf("Simkl")
             val ids = mutableListOf("simkl")
             val ctx = requireContext().applicationContext
-            val installed = CsRepos.installed(ctx)
-            withContext(Dispatchers.IO) {
-                installed.forEach { src ->
-                    val apis = runCatching {
-                        CsRuntime.apisFor(ctx, src)
-                    }.getOrNull().orEmpty()
-                    if (apis.size <= 1) {
-                        names.add(src.name)
-                        ids.add(src.id)
-                    } else {
-                        apis.forEachIndexed { index, api ->
-                            names.add(api.name.ifBlank { src.name })
-                            ids.add(CsRuntime.sourceKey(src.id, index))
-                        }
+            CsRepos.installed(ctx).forEach { src ->
+                val cached = CsRuntime.cachedApis(src.id)
+                if (cached.size <= 1) {
+                    names.add(src.name)
+                    ids.add(src.id)
+                } else {
+                    cached.forEachIndexed { index, api ->
+                        names.add(api.name.ifBlank { src.name })
+                        ids.add(CsRuntime.sourceKey(src.id, index))
                     }
                 }
             }
@@ -344,6 +338,15 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 ids.add(StremioAddonManager.sourceId(addon))
             }
             return names to ids
+        }
+
+        fun warmSources() {
+            val ctx = requireContext().applicationContext
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                CsRepos.installed(ctx).forEach { src ->
+                    runCatching { CsRuntime.apisFor(ctx, src) }
+                }
+            }
         }
 
         fun sourceLabel(names: List<String>, ids: List<String>, saved: String): String? {
@@ -360,88 +363,52 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
         fun showSourcePicker() {
             if (!isAdded) return
-            val ctx = requireContext()
-            val dp = ctx.resources.displayMetrics.density
-            var loadingDialog: android.app.AlertDialog? = null
-            var cancelled = false
-            ctx.customAlertDialog().apply {
-                setTitle(R.string.home_metadata)
-                setWidthPx((240 * dp).toInt())
-                setCancelable(true)
-                setOnCancelListener { cancelled = true }
-                setCustomView(android.widget.FrameLayout(ctx).apply {
-                    val size = (dp * 44).toInt()
-                    addView(
-                        ProgressBar(ctx).apply {
-                            indeterminateTintList = android.content.res.ColorStateList.valueOf(
-                                ctx.getThemeColor(com.google.android.material.R.attr.colorPrimary)
-                            )
-                        },
-                        android.widget.FrameLayout.LayoutParams(size, size, Gravity.CENTER).apply {
-                            topMargin = (dp * 16).toInt()
-                            bottomMargin = (dp * 16).toInt()
-                        }
-                    )
-                })
-                attach { d -> loadingDialog = d }
-                show()
+            val (names, ids) = sourceEntries()
+            warmSources()
+            val savedSource = PrefManager.getVal<String>(PrefName.ContentSource)
+            Logger.log("MEDIA_TRACKER: picker sources=$ids")
+            Logger.log("MEDIA_TRACKER: current ContentSource=$savedSource")
+            val baseId = CsRuntime.pluginIdOf(savedSource)
+            val baseRestore = ids.indexOfFirst {
+                it.equals(baseId, ignoreCase = true) || it.startsWith("$baseId#", ignoreCase = true)
             }
+            val restoreIdx = ids.indexOfFirst { it.equals(savedSource, ignoreCase = true) }
+                .takeIf { it >= 0 } ?: baseRestore
+            val currentIdx = if (restoreIdx >= 0) restoreIdx else 0
 
-            viewLifecycleOwner.lifecycleScope.launch {
-                val entries = try {
-                    sourceEntries()
-                } catch (t: Throwable) {
-                    Logger.log(t)
-                    null
-                } finally {
-                    runCatching { loadingDialog?.dismiss() }
+            val picker = SourcePickerAdapter(
+                requireContext(), names, ids, 0,
+                headerSecond = "Plugin",
+                allId = CsRuntime.ALL_SOURCES_ID
+            )
+            val adapterPos = if (savedSource == CsRuntime.ALL_SOURCES_ID) {
+                picker.positionForAll()
+            } else {
+                picker.positionForRealIndex(currentIdx)
+            }
+            picker.setChecked(adapterPos)
+            pluginNameView.text = if (savedSource == CsRuntime.ALL_SOURCES_ID) "All"
+                else sourceLabel(names, ids, savedSource) ?: names.getOrNull(currentIdx)
+
+            requireContext().customAlertDialog().apply {
+                setTitle(R.string.catalogue)
+                setWidthPx((240 * requireContext().resources.displayMetrics.density).toInt())
+
+                attach { d ->
+                    d.listView?.choiceMode = android.widget.ListView.CHOICE_MODE_NONE
                 }
-                if (!isAdded || cancelled || entries == null) return@launch
-                val (names, ids) = entries
-                val savedSource = PrefManager.getVal<String>(PrefName.ContentSource)
-                Logger.log("MEDIA_TRACKER: picker sources=$ids")
-                Logger.log("MEDIA_TRACKER: current ContentSource=$savedSource")
-                val baseRestore = ids.indexOfFirst {
-                    it.startsWith("${CsRuntime.pluginIdOf(savedSource)}#", ignoreCase = true)
+                singleChoiceAdapter(picker, adapterPos) { pos ->
+                    val id = picker.getItemIdFor(pos)
+                    if (id.isBlank()) return@singleChoiceAdapter
+                    val name = picker.getItemNameFor(pos)
+
+                    picker.setChecked(pos)
+                    PrefManager.setVal(PrefName.ContentSource, id)
+                    pluginNameView.text = name
+                    Logger.log("MEDIA_TRACKER: selected '$name' id=$id")
+                    (activity as? MainActivity)?.setContentMode("movie_tv")
                 }
-                val restoreIdx = ids.indexOfFirst { it.equals(savedSource, ignoreCase = true) }
-                    .takeIf { it >= 0 } ?: baseRestore
-                val currentIdx = if (restoreIdx >= 0) restoreIdx else 0
-
-                val picker = SourcePickerAdapter(
-                    requireContext(), names, ids, 0,
-                    headerSecond = "Plugin",
-                    allId = CsRuntime.ALL_SOURCES_ID
-                )
-                val adapterPos = if (savedSource == CsRuntime.ALL_SOURCES_ID) {
-                    picker.positionForAll()
-                } else {
-                    picker.positionForRealIndex(currentIdx)
-                }
-                picker.setChecked(adapterPos)
-                pluginNameView.text = if (savedSource == CsRuntime.ALL_SOURCES_ID) "All"
-                    else sourceLabel(names, ids, savedSource) ?: names.getOrNull(currentIdx)
-
-                requireContext().customAlertDialog().apply {
-                    setTitle(R.string.home_metadata)
-                    setWidthPx((240 * requireContext().resources.displayMetrics.density).toInt())
-
-                    attach { d ->
-                        d.listView?.choiceMode = android.widget.ListView.CHOICE_MODE_NONE
-                    }
-                    singleChoiceAdapter(picker, adapterPos) { pos ->
-                        val id = picker.getItemIdFor(pos)
-                        if (id.isBlank()) return@singleChoiceAdapter
-                        val name = picker.getItemNameFor(pos)
-
-                        picker.setChecked(pos)
-                        PrefManager.setVal(PrefName.ContentSource, id)
-                        pluginNameView.text = name
-                        Logger.log("MEDIA_TRACKER: selected '$name' id=$id")
-                        (activity as? MainActivity)?.setContentMode("movie_tv")
-                    }
-                    show()
-                }
+                show()
             }
         }
 
@@ -535,7 +502,7 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
             val adapter = SourcePickerAdapterStructured(requireContext(), namesWithStructure, idsWithStructure, findCheckedPos(namesWithStructure, idsWithStructure, savedCat, trackerId))
             requireContext().customAlertDialog().apply {
-                setTitle(R.string.source)
+                setTitle(R.string.catalogue)
                 setWidthPx((240 * requireContext().resources.displayMetrics.density).toInt())
                 attach { d ->
                     d.listView?.choiceMode = android.widget.ListView.CHOICE_MODE_NONE

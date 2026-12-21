@@ -57,6 +57,8 @@ object CsRuntime {
         return apis[pluginIdOf(sourceId)]?.getOrNull(index)?.name
     }
 
+    fun cachedApis(pluginId: String): List<MainAPI> = apis[pluginId].orEmpty()
+
     @Synchronized
     fun load(context: Context, source: CsInstalledSource): Boolean {
 

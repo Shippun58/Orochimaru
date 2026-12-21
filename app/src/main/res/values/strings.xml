@@ -179,6 +179,7 @@
     <string name="start_date">Start Date</string>
     <string name="end_date">End Date</string>
     <string name="source">Source</string>
+    <string name="catalogue">Catalogue</string>
     <string name="see_all_results">See All Results</string>
     <string name="adult_only_msg">Show adult only results (NSFW)</string>
     <string name="suggestions">Suggestions</string>
