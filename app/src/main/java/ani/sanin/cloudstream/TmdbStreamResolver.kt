@@ -1021,13 +1021,40 @@ object TmdbStreamResolver {
         if (sessions.size > 24) {
             sessions.entries.take(sessions.size - 24).forEach { sessions.remove(it.key) }
         }
-        val episodes = episodesOverride ?: episodesFor(mediaId, mediaType, d, source.name)
+        val episodes = episodesOverride ?: episodesFor(mediaId, mediaType, d, source.name).let { eps ->
+            if (eps.isEmpty() && nuvioScraper != null) {
+                Logger.log("TMDB_PLAY: using synthetic single-episode shell for live source=${source.name}")
+                val key = if (mediaType == "tv") episodeKey(season ?: 1, epNumber ?: 1) else "1"
+                val shell = pluginMovieShell(mediaId, d).values.first()
+                linkedMapOf(key to shell.copy(number = key))
+            } else eps
+        }
+        if (episodes.isEmpty()) {
+            Logger.log(
+                android.util.Log.WARN,
+                "TMDB_PLAY: no episode shells for '$mediaType' id=$mediaId source=${source.name}; aborting launch"
+            )
+            return false
+        }
         val currentKey = if (mediaType == "tv") {
             episodeKey(season ?: 1, epNumber ?: 1)
         } else "1"
-        val current = episodes[currentKey] ?: episodes.values.firstOrNull() ?: return false
+        val current = episodes[currentKey] ?: episodes.values.firstOrNull()
+        if (current == null) {
+            Logger.log(
+                android.util.Log.WARN,
+                "TMDB_PLAY: no current episode '$currentKey' for '$mediaType' id=$mediaId source=${source.name}; aborting launch"
+            )
+            return false
+        }
         val extractors = buildExtractors(links)
-        if (extractors.isEmpty()) return false
+        if (extractors.isEmpty()) {
+            Logger.log(
+                android.util.Log.WARN,
+                "TMDB_PLAY: no extractors built from ${links.size} links for ${source.name}; aborting launch"
+            )
+            return false
+        }
         current.extractors = extractors.toMutableList()
         current.extractorsSource = 0
         current.allStreams = true
