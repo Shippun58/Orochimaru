@@ -81,7 +81,12 @@ class SettingsAnimeActivity : AppCompatActivity() {
                     title = "Startup Tab",
                     desc = "Which tab opens on launch (per anime / TMDB mode)",
                     pill = SubscreenBuilder.PillChoice(
-                        options = listOf("Home", "Explore", "Discover", "Library").map { PillOption(it) },
+                        options = listOf(
+                            PillOption("Home", R.drawable.ic_round_home_24),
+                            PillOption("Explore", R.drawable.ic_round_media_24),
+                            PillOption("Discover", R.drawable.ic_round_filter_list_24),
+                            PillOption("Library", R.drawable.ic_library_shelves_24),
+                        ),
                         currentIndex = PrefManager.getVal<Int>(PrefName.DefaultStartUpTab).coerceIn(0, 3),
                     ) { idx -> PrefManager.setVal(PrefName.DefaultStartUpTab, idx) },
                 ),

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -51,10 +52,13 @@ class SegmentPillController(
     private val onSelect: (Int) -> Unit,
 ) {
     val focused = mutableStateOf(false)
-    val currentIndex: Int get() = getIndex().coerceIn(options.indices)
+    private val selected = mutableStateOf(getIndex().coerceIn(options.indices))
+    val currentIndex: Int get() = selected.value
 
     fun select(index: Int) {
-        if (index in options.indices) onSelect(index)
+        if (index !in options.indices) return
+        selected.value = index
+        onSelect(index)
     }
 
     fun attach(view: View) {
@@ -100,8 +104,14 @@ fun SegmentPill(
 ) {
     val context = LocalContext.current
     val showFocusBorder = isTvDevice(context)
+    val compact = controller.options.size >= 4
     val pillHeight = if (showFocusBorder) 72.dp else 56.dp
-    val textSize = if (showFocusBorder) 14.sp else 12.sp
+    val textSize = when {
+        showFocusBorder && compact -> 13.sp
+        showFocusBorder -> 14.sp
+        compact -> 11.sp
+        else -> 12.sp
+    }
     val dark = isDarkTheme()
     val contentColor = if (dark) Color.White else Color(0xFF1A1A1A)
     val typedValue = TypedValue()
@@ -170,7 +180,8 @@ fun SegmentPill(
                                 contentDescription = null,
                                 tint = if (selected) activeTint else contentColor.copy(alpha = 0.65f),
                                 modifier = Modifier
-                                    .padding(end = 8.dp)
+                                    .padding(end = if (compact) 4.dp else 8.dp)
+                                    .size(if (compact) 18.dp else 24.dp)
                                     .graphicsLayer {
                                         rotationZ = if (selected) iconTurn.value else 0f
                                     },

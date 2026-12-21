@@ -293,21 +293,20 @@ object SubscreenBuilder {
             pillHeader.isClickable = false
             parent.addView(pillHeader)
 
-            var current = p.currentIndex.coerceIn(p.options.indices)
             val controller = SegmentPillController(
                 options = p.options,
-                getIndex = { current },
-                onSelect = { idx ->
-                    current = idx
-                    p.onSelect(idx)
-                },
+                getIndex = { p.currentIndex },
+                onSelect = p.onSelect,
             )
             val compose = ComposeView(context).apply {
                 id = View.generateViewId()
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
+                ).apply {
+                    val d = context.resources.displayMetrics.density
+                    setMargins((16 * d).toInt(), 0, (16 * d).toInt(), (8 * d).toInt())
+                }
                 controller.attach(this)
                 setContent { SegmentPill(controller = controller) }
             }
