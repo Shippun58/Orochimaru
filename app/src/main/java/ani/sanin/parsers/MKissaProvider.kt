@@ -305,6 +305,7 @@ class MKissaProvider : NativeAnimeParser() {
             .header("User-Agent", MK_UA)
             .get()
             .build()
+        val started = System.currentTimeMillis()
         okHttpClient.newBuilder()
             .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
             .build()
@@ -312,7 +313,8 @@ class MKissaProvider : NativeAnimeParser() {
             .execute()
             .use { response ->
                 if (!response.isSuccessful) {
-                    Logger.log("MKissa worker resolve HTTP ${response.code}")
+                    val snippet = response.body?.string().orEmpty().take(200)
+                    Logger.log("MKissa worker resolve HTTP ${response.code} in ${System.currentTimeMillis() - started}ms body=$snippet")
                     return@withContext emptyList()
                 }
                 val body = response.body?.string().orEmpty()
