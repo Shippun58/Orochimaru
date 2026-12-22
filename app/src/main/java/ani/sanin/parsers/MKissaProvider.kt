@@ -343,6 +343,7 @@ class MKissaProvider : NativeAnimeParser() {
             withTimeoutOrNull(12_000) { resolveFromWorker(showId, translationType, episodeString) }
         }.getOrNull().orEmpty()
         if (fromWorker.isNotEmpty()) return@withContext fromWorker
+        Logger.log("MKissa falling back to WebView for $showId ep $episodeString ($translationType)")
         val result = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
             sourceResolverLock.withLock {
                 resolveInWebView(showId, translationType, episodeString)
@@ -360,7 +361,10 @@ class MKissaProvider : NativeAnimeParser() {
         translationType: String,
         episodeString: String
     ): List<KissaSource> {
-        val context = App.context ?: return emptyList()
+        val context = App.currentContext() ?: run {
+            Logger.log("MKissa WebView fallback skipped: no app context")
+            return emptyList()
+        }
         return suspendCancellableCoroutine { cont ->
             val handler = Handler(Looper.getMainLooper())
             val finished = AtomicBoolean(false)
