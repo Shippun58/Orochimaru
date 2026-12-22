@@ -311,15 +311,15 @@ class MKissaProvider : NativeAnimeParser() {
                 }
             }
         }.getOrElse {
-            Logger.log("MKissaCrypto failed: ${it.message}")
+            Logger.logSync("MKissaCrypto failed: ${it.message}")
             Logger.log(it)
             null
         }
         if (!direct.isNullOrEmpty()) {
-            Logger.log("MKissa: using ${direct.size} crypto source(s) for $showId ep $episodeString ($translationType)")
+            Logger.logSync("MKissa: using ${direct.size} crypto source(s) for $showId ep $episodeString ($translationType)")
             return@withContext direct
         }
-        Logger.log("MKissa: crypto returned 0 source(s), falling back to WebView for $showId ep $episodeString ($translationType)")
+        Logger.logSync("MKissa: crypto returned 0 source(s), falling back to WebView for $showId ep $episodeString ($translationType)")
         val fallbackStart = System.currentTimeMillis()
         val result = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
             sourceResolverLock.withLock {
@@ -328,9 +328,9 @@ class MKissaProvider : NativeAnimeParser() {
         }
         val elapsed = System.currentTimeMillis() - fallbackStart
         if (result == null) {
-            Logger.log("MKissa streams resolve timed out after ${elapsed}ms (limit ${RESOLVE_TIMEOUT_MS}ms)")
+            Logger.logSync("MKissa streams resolve timed out after ${elapsed}ms (limit ${RESOLVE_TIMEOUT_MS}ms)")
         } else {
-            Logger.log("MKissa WebView finished in ${elapsed}ms with ${result.size} source(s)")
+            Logger.logSync("MKissa WebView finished in ${elapsed}ms with ${result.size} source(s)")
         }
         result ?: emptyList()
     }
@@ -401,10 +401,10 @@ class MKissaProvider : NativeAnimeParser() {
                     }
                     "captcha" -> {
                         sawCaptcha.set(true)
-                        Logger.log("MKissa WebView: captcha detected")
+                        Logger.logSync("MKissa WebView: captcha detected")
                     }
                     "apiError" -> {
-                        Logger.log("MKissa WebView: apiError=${value.take(200)}")
+                        Logger.logSync("MKissa WebView: apiError=${value.take(200)}")
                         if (value.contains("NEED_CAPTCHA")) {
                             sawCaptcha.set(true)
                         } else if (apiError.getAndSet(value) == null) {
@@ -442,7 +442,7 @@ class MKissaProvider : NativeAnimeParser() {
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {
-                                Logger.log("MKissa WebView: page finished $url")
+                                Logger.logSync("MKissa WebView: page finished $url")
                                 view.evaluateJavascript(script, null)
                             }
                         }

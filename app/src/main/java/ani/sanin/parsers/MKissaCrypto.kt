@@ -196,11 +196,11 @@ object MKissaCrypto {
         val (code, body) = runCatching {
             get(CONFIG_URL, timeoutMs = 8000)
         }.getOrElse {
-            Logger.log("MKissaCrypto: config fetch failed ${it.message}")
+            Logger.logSync("MKissaCrypto: config fetch failed ${it.message}")
             return@withContext cachedProfile ?: KissaProfile()
         }
         if (code != 200) {
-            Logger.log("MKissaCrypto: config HTTP $code")
+            Logger.logSync("MKissaCrypto: config HTTP $code")
             return@withContext cachedProfile ?: KissaProfile()
         }
         val profile = runCatching {
@@ -208,7 +208,7 @@ object MKissaCrypto {
         }.getOrElse { return@withContext cachedProfile ?: KissaProfile() }
         cachedProfile = profile
         profileAt = now
-        Logger.log("MKissaCrypto: loaded profile build=${profile.buildId}")
+        Logger.logSync("MKissaCrypto: loaded profile build=${profile.buildId}")
         profile
     }
 
@@ -218,7 +218,7 @@ object MKissaCrypto {
         episodeString: String
     ): List<KissaDecodedSource> = withContext(Dispatchers.IO) {
         var profile = loadProfile()
-        Logger.log("MKissaCrypto: resolving $showId ep $episodeString ($translationType) build=${profile.buildId}")
+        Logger.logSync("MKissaCrypto: resolving $showId ep $episodeString ($translationType) build=${profile.buildId}")
         repeat(2) { attempt ->
             var bootDone = false
             for (epoch in epochs(profile)) {
@@ -232,7 +232,7 @@ object MKissaCrypto {
                 val (code, body) = runCatching { get(url, headers) }
                     .getOrElse { return@withContext emptyList() }
                 if (code != 200) {
-                    Logger.log("MKissaCrypto: bootstrap HTTP $code body=${body.take(140)}")
+                    Logger.logSync("MKissaCrypto: bootstrap HTTP $code body=${body.take(140)}")
                     continue
                 }
                 val partB = runCatching {
@@ -254,11 +254,11 @@ object MKissaCrypto {
                     get(epUrl, mapOf("Referer" to "$SITE/", "Origin" to SITE, "x-build-id" to profile.buildId), 15000)
                 }.getOrElse { return@withContext emptyList() }
                 if (epCode != 200) {
-                    Logger.log("MKissaCrypto: episode HTTP $epCode")
+                    Logger.logSync("MKissaCrypto: episode HTTP $epCode")
                     return@withContext emptyList()
                 }
                 if (epBody.contains("NEED_CAPTCHA")) {
-                    Logger.log("MKissaCrypto: NEED_CAPTCHA from $SITE")
+                    Logger.logSync("MKissaCrypto: NEED_CAPTCHA from $SITE")
                     return@withContext emptyList()
                 }
                 if (epBody.contains("PersistedQueryNotFound") && attempt == 0) {
@@ -268,19 +268,19 @@ object MKissaCrypto {
                 if (epBody.contains("AA_CRYPTO_") && attempt == 0) break
                 val blob = Regex("\"tobeparsed\"\\s*:\\s*\"([^\"]+)\"").find(epBody)?.groupValues?.getOrNull(1)
                     ?: run {
-                        Logger.log("MKissaCrypto: no tobeparsed in response ${epBody.take(160)}")
+                        Logger.logSync("MKissaCrypto: no tobeparsed in response ${epBody.take(160)}")
                         return@withContext emptyList()
                     }
                 val plain = runCatching { decodeTobeparsed(blob, key) }.getOrElse {
-                    Logger.log("MKissaCrypto: decrypt failed ${it.message}")
+                    Logger.logSync("MKissaCrypto: decrypt failed ${it.message}")
                     return@withContext emptyList()
                 }
                 val sources = parseSources(plain)
-                Logger.log("MKissaCrypto: resolved ${sources.size} source(s) build=${profile.buildId}")
+                Logger.logSync("MKissaCrypto: resolved ${sources.size} source(s) build=${profile.buildId}")
                 return@withContext sources
             }
             if (!bootDone) {
-                Logger.log("MKissaCrypto: bootstrap failed for build=${profile.buildId}")
+                Logger.logSync("MKissaCrypto: bootstrap failed for build=${profile.buildId}")
                 if (attempt == 0) profile = loadProfile(force = true)
                 else return@withContext emptyList()
             }

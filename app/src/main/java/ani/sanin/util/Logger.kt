@@ -299,6 +299,17 @@ object Logger {
         return if (snapshot.isBlank()) tail else "$snapshot\n$tail"
     }
 
+    fun logSync(message: String) {
+        if (file == null) {
+            Log.i("Internal Logger", message)
+        } else {
+            val trace = Thread.currentThread().stackTrace.getOrNull(2)
+            runCatching {
+                file?.appendText("date/time: ${Date()} | ${trace?.className}.${trace?.methodName}(${trace?.lineNumber})\nmessage: $message\n-\n")
+            }
+        }
+    }
+
     fun log(message: String) {
         
         
