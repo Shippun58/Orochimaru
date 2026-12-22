@@ -195,8 +195,14 @@ object MKissaCrypto {
         }
         val (code, body) = runCatching {
             get(CONFIG_URL, timeoutMs = 8000)
-        }.getOrElse { return@withContext cachedProfile ?: KissaProfile() }
-        if (code != 200) return@withContext cachedProfile ?: KissaProfile()
+        }.getOrElse {
+            Logger.log("MKissaCrypto: config fetch failed ${it.message}")
+            return@withContext cachedProfile ?: KissaProfile()
+        }
+        if (code != 200) {
+            Logger.log("MKissaCrypto: config HTTP $code")
+            return@withContext cachedProfile ?: KissaProfile()
+        }
         val profile = runCatching {
             Mapper.json.decodeFromString<KissaProfile>(body)
         }.getOrElse { return@withContext cachedProfile ?: KissaProfile() }
@@ -212,6 +218,7 @@ object MKissaCrypto {
         episodeString: String
     ): List<KissaDecodedSource> = withContext(Dispatchers.IO) {
         var profile = loadProfile()
+        Logger.log("MKissaCrypto: resolving $showId ep $episodeString ($translationType) build=${profile.buildId}")
         repeat(2) { attempt ->
             var bootDone = false
             for (epoch in epochs(profile)) {
@@ -224,7 +231,10 @@ object MKissaCrypto {
                 )
                 val (code, body) = runCatching { get(url, headers) }
                     .getOrElse { return@withContext emptyList() }
-                if (code != 200) continue
+                if (code != 200) {
+                    Logger.log("MKissaCrypto: bootstrap HTTP $code body=${body.take(140)}")
+                    continue
+                }
                 val partB = runCatching {
                     (Mapper.json.parseToJsonElement(body) as? JsonObject)?.get("partB")
                         as? JsonPrimitive

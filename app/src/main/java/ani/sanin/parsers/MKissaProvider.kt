@@ -312,6 +312,7 @@ class MKissaProvider : NativeAnimeParser() {
             }
         }.getOrElse {
             Logger.log("MKissaCrypto failed: ${it.message}")
+            Logger.log(it)
             null
         }
         if (!direct.isNullOrEmpty()) return@withContext direct
