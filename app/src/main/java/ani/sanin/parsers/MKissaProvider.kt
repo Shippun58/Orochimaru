@@ -293,58 +293,28 @@ class MKissaProvider : NativeAnimeParser() {
 
     private val sourceResolverLock = Mutex()
 
-    private suspend fun resolveFromWorker(
-        showId: String,
-        translationType: String,
-        episodeString: String
-    ): List<KissaSource> = withContext(Dispatchers.IO) {
-        val epEncoded = java.net.URLEncoder.encode(episodeString, "UTF-8")
-        val url = "$RESOLVER_URL?showId=$showId&ep=$epEncoded&type=$translationType"
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", MK_UA)
-            .get()
-            .build()
-        val started = System.currentTimeMillis()
-        okHttpClient.newBuilder()
-            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-            .newCall(request)
-            .execute()
-            .use { response ->
-                if (!response.isSuccessful) {
-                    val snippet = response.body?.string().orEmpty().take(200)
-                    Logger.log("MKissa worker resolve HTTP ${response.code} in ${System.currentTimeMillis() - started}ms body=$snippet")
-                    return@withContext emptyList()
-                }
-                val body = response.body?.string().orEmpty()
-                val root = Mapper.json.parseToJsonElement(body) as? JsonObject ?: return@withContext emptyList()
-                val array = root["sources"] as? JsonArray ?: return@withContext emptyList()
-                array.mapNotNull { el ->
-                    val obj = el as? JsonObject ?: return@mapNotNull null
-                    val sourceUrl = obj.primitive("sourceUrl") ?: return@mapNotNull null
-                    KissaSource(
-                        sourceUrl = sourceUrl,
-                        type = obj.primitive("type").orEmpty(),
-                        sourceName = obj.primitive("sourceName").orEmpty(),
-                        priority = (obj["priority"] as? JsonPrimitive)?.doubleOrNull?.toFloat() ?: 0f,
-                        preDecoded = true,
-                    )
-                }.also {
-                    Logger.log("MKissa worker returned ${it.size} source(s)")
-                }
-            }
-    }
-
     private suspend fun resolveSourceUrls(
         showId: String,
         translationType: String,
         episodeString: String
     ): List<KissaSource> = withContext(Dispatchers.IO) {
-        val fromWorker = runCatching {
-            withTimeoutOrNull(12_000) { resolveFromWorker(showId, translationType, episodeString) }
-        }.getOrNull().orEmpty()
-        if (fromWorker.isNotEmpty()) return@withContext fromWorker
+        val direct = runCatching {
+            withTimeoutOrNull(20_000) {
+                MKissaCrypto.resolve(showId, translationType, episodeString).map { s ->
+                    KissaSource(
+                        sourceUrl = s.sourceUrl,
+                        type = s.type,
+                        sourceName = s.sourceName,
+                        priority = s.priority,
+                        preDecoded = true,
+                    )
+                }
+            }
+        }.getOrElse {
+            Logger.log("MKissaCrypto failed: ${it.message}")
+            null
+        }
+        if (!direct.isNullOrEmpty()) return@withContext direct
         Logger.log("MKissa falling back to WebView for $showId ep $episodeString ($translationType)")
         val result = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
             sourceResolverLock.withLock {
@@ -543,7 +513,6 @@ class MKissaProvider : NativeAnimeParser() {
         private const val GRAPHQL_ORIGIN = "https://youtu-chan.com"
         private const val BRIDGE_NAME = "MKissaBridge"
         private const val RESOLVE_TIMEOUT_MS = 60_000L
-        private const val RESOLVER_URL = "https://anivault-proxy.shemaus58.workers.dev/mkissa/resolve"
         private const val MK_UA =
             "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
         private const val THUMBNAIL_PROXY_SUB = "https://wp.youtube-anime.com/aln.youtube-anime.com/"
