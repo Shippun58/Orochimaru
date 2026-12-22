@@ -68,6 +68,20 @@ object LogcatBuffer {
         }, "LogcatBuffer").apply { isDaemon = true; start() }
     }
 
+    fun pushDirect(message: String) {
+        val ts = System.currentTimeMillis()
+        val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(ts))
+        val line = "$stamp I/Internal Logger(${android.os.Process.myPid()}): $message"
+        synchronized(lock) {
+            buffer.add(line)
+            timestamps.add(ts)
+            if (buffer.size > BUFFER_SIZE) {
+                buffer.removeAt(0)
+                timestamps.removeAt(0)
+            }
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             buffer.clear()
@@ -302,6 +316,7 @@ object Logger {
     fun logSync(message: String) {
         if (file == null) {
             Log.i("Internal Logger", message)
+            LogcatBuffer.pushDirect(message)
         } else {
             val trace = Thread.currentThread().stackTrace.getOrNull(2)
             runCatching {
