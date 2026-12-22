@@ -445,7 +445,6 @@ class MKissaProvider : NativeAnimeParser() {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.blockNetworkImage = true
-                        settings.loadsImagesAutomatically = false
                         settings.javaScriptCanOpenWindowsAutomatically = false
                         settings.setRenderPriority(WebSettings.RenderPriority.HIGH)
                         settings.userAgentString = MK_UA
@@ -464,7 +463,7 @@ class MKissaProvider : NativeAnimeParser() {
                                 view.evaluateJavascript(script, null)
                             }
                         }
-                        loadUrl("$siteUrl$path")
+                        loadUrl("$siteUrl/")
                     }
                 } catch (e: Exception) {
                     finish(null, IOException("MKissa could not start a WebView: ${e.message}", e))
@@ -543,7 +542,7 @@ class MKissaProvider : NativeAnimeParser() {
         private const val PAGE_SIZE = 26
         private const val GRAPHQL_ORIGIN = "https://youtu-chan.com"
         private const val BRIDGE_NAME = "MKissaBridge"
-        private const val RESOLVE_TIMEOUT_MS = 25_000L
+        private const val RESOLVE_TIMEOUT_MS = 60_000L
         private const val RESOLVER_URL = "https://anivault-proxy.shemaus58.workers.dev/mkissa/resolve"
         private const val MK_UA =
             "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
