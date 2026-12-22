@@ -29,7 +29,8 @@ import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 
 object LogcatBuffer {
-    private const val BUFFER_SIZE = 50000
+    private const val BUFFER_SIZE = 20000
+    private val timestampCalendar = ThreadLocal.withInitial { java.util.GregorianCalendar() }
     private val buffer = mutableListOf<String>()
     private val timestamps = mutableListOf<Long>()
     private val lock = Any()
@@ -60,8 +61,9 @@ object LogcatBuffer {
                         }
                     }
                 }
-            } catch (e: Exception) {
-                Logger.log("LogcatBuffer failed: ${e.message}")
+            } catch (e: Throwable) {
+                runCatching { Logger.log("LogcatBuffer stopped: ${e.javaClass.simpleName} ${e.message}") }
+                running = false
             }
         }, "LogcatBuffer").apply { isDaemon = true; start() }
     }
@@ -104,20 +106,19 @@ object LogcatBuffer {
     private fun parseTimestamp(line: String): Long {
         if (line.length < 15) return System.currentTimeMillis()
         return try {
-            val month = line.substring(0, 2).toInt()
-            val day = line.substring(3, 5).toInt()
-            val hour = line.substring(6, 8).toInt()
-            val min = line.substring(9, 11).toInt()
-            val sec = line.substring(12, 14).toInt()
-            val cal = java.util.Calendar.getInstance().apply {
+            val month = (line[0] - '0') * 10 + (line[1] - '0')
+            val day = (line[3] - '0') * 10 + (line[4] - '0')
+            val hour = (line[6] - '0') * 10 + (line[7] - '0')
+            val min = (line[9] - '0') * 10 + (line[10] - '0')
+            val sec = (line[12] - '0') * 10 + (line[13] - '0')
+            timestampCalendar.get().apply {
                 timeInMillis = System.currentTimeMillis()
                 set(java.util.Calendar.MONTH, month - 1)
                 set(java.util.Calendar.DAY_OF_MONTH, day)
                 set(java.util.Calendar.HOUR_OF_DAY, hour)
                 set(java.util.Calendar.MINUTE, min)
                 set(java.util.Calendar.SECOND, sec)
-            }
-            cal.timeInMillis
+            }.timeInMillis
         } catch (_: Exception) {
             System.currentTimeMillis()
         }
