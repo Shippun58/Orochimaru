@@ -224,11 +224,11 @@ class CookieCatcher : AppCompatActivity() {
         if (wasWebViewFocused && event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    doneButton.requestFocus()
+                    findViewById<View>(R.id.cookieDone).requestFocus()
                     return true
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> {
-                    syncButton.requestFocus()
+                    findViewById<View>(R.id.cookieSync).requestFocus()
                     return true
                 }
             }

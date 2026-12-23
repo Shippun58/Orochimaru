@@ -5,7 +5,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 
 object WebViewCaptchaAssist {
-    private const val SCRIPT = """
+    private val SCRIPT = """
 (function(){
   if (window.__saninCaptchaAssist) return;
   window.__saninCaptchaAssist = true;
