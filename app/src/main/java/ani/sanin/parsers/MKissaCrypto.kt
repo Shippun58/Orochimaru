@@ -68,6 +68,11 @@ object MKissaCrypto {
     private var cachedProfile: KissaProfile? = null
     private var profileAt = 0L
     private const val PROFILE_TTL = 6 * 60 * 60 * 1000L
+    private const val RESOLVE_TTL = 10 * 60 * 1000L
+    private const val MIN_REQUEST_GAP_MS = 1500L
+    private data class CacheEntry(val at: Long, val ttl: Long, val sources: List<KissaDecodedSource>)
+    private val resolveCache = LinkedHashMap<String, CacheEntry>()
+    private var lastRequestAt = 0L
 
     private fun b64Decode(s: String): ByteArray =
         Base64.decode(s.replace('-', '+').replace('_', '/'), Base64.DEFAULT)
@@ -177,6 +182,11 @@ object MKissaCrypto {
     }
 
     private fun get(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Int = 12000): Pair<Int, String> {
+        synchronized(this) {
+            val wait = MIN_REQUEST_GAP_MS - (System.currentTimeMillis() - lastRequestAt)
+            if (wait > 0) Thread.sleep(wait)
+            lastRequestAt = System.currentTimeMillis()
+        }
         val builder = Request.Builder().url(url).header("User-Agent", UA)
         headers.forEach { (k, v) -> builder.header(k, v) }
         builder.get().build()
@@ -217,6 +227,14 @@ object MKissaCrypto {
         translationType: String,
         episodeString: String
     ): List<KissaDecodedSource> = withContext(Dispatchers.IO) {
+        val cacheKey = "$showId|$translationType|$episodeString"
+        synchronized(resolveCache) {
+            val hit = resolveCache[cacheKey]
+            if (hit != null && System.currentTimeMillis() - hit.at < hit.ttl) {
+                Logger.logSync("MKissaCrypto: cache hit ${hit.sources.size} source(s) $cacheKey")
+                return@withContext hit.sources
+            }
+        }
         var profile = loadProfile()
         Logger.logSync("MKissaCrypto: resolving $showId ep $episodeString ($translationType) build=${profile.buildId}")
         repeat(2) { attempt ->
@@ -259,6 +277,9 @@ object MKissaCrypto {
                 }
                 if (epBody.contains("NEED_CAPTCHA")) {
                     Logger.logSync("MKissaCrypto: NEED_CAPTCHA from $SITE")
+                    synchronized(resolveCache) {
+                        resolveCache[cacheKey] = CacheEntry(System.currentTimeMillis(), 60_000L, emptyList())
+                    }
                     return@withContext emptyList()
                 }
                 if (epBody.contains("PersistedQueryNotFound") && attempt == 0) {
@@ -278,6 +299,12 @@ object MKissaCrypto {
                 val sources = parseSources(plain)
                 if (sources.isEmpty()) {
                     Logger.logSync("MKissaCrypto: 0 sources, plain=${plain.take(600)}")
+                }
+                if (sources.isNotEmpty()) {
+                    synchronized(resolveCache) {
+                        resolveCache[cacheKey] = CacheEntry(System.currentTimeMillis(), RESOLVE_TTL, sources)
+                        if (resolveCache.size > 64) resolveCache.remove(resolveCache.keys.first())
+                    }
                 }
                 Logger.logSync("MKissaCrypto: resolved ${sources.size} source(s) build=${profile.buildId}")
                 return@withContext sources
