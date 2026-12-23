@@ -73,6 +73,7 @@ object LogcatBuffer {
         val stamp = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date(ts))
         val line = "$stamp I/Internal Logger(${android.os.Process.myPid()}): $message"
         synchronized(lock) {
+            if (buffer.lastOrNull()?.endsWith(": $message") == true) return
             buffer.add(line)
             timestamps.add(ts)
             if (buffer.size > BUFFER_SIZE) {
