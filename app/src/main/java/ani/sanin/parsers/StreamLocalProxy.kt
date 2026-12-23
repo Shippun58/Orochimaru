@@ -178,10 +178,7 @@ object StreamLocalProxy {
                 val pk = params["pk"]?.takeIf { it.isNotBlank() }
                 val mask = params["mask"]?.takeIf { it.isNotBlank() }
                 val em = params["em"] == "1"
-                val js = params["js"] == "1" ||
-                    ani.sanin.settings.saving.PrefManager.getVal<Boolean>(
-                        ani.sanin.settings.saving.PrefName.WebViewMode
-                    )
+                val js = params["js"] == "1"
                 val subtitle = params["sub"] == "1"
                 val warm = params["warm"] == "1"
                 val variant = params["variant"]?.toIntOrNull()

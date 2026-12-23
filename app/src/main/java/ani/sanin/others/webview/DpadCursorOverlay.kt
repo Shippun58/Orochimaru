@@ -72,11 +72,24 @@ class DpadCursorOverlay @JvmOverloads constructor(
         if (visibility != VISIBLE) return false
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_MULTIPLE) return false
 
+        val margin = radius + 8f * density
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> pointerX -= step
-            KeyEvent.KEYCODE_DPAD_RIGHT -> pointerX += step
-            KeyEvent.KEYCODE_DPAD_UP -> pointerY -= step
-            KeyEvent.KEYCODE_DPAD_DOWN -> pointerY += step
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (pointerX <= margin) return false
+                pointerX -= step
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (pointerX >= width - margin) return false
+                pointerX += step
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (pointerY <= margin) return false
+                pointerY -= step
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (pointerY >= height - margin) return false
+                pointerY += step
+            }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 tapTarget()
                 return true

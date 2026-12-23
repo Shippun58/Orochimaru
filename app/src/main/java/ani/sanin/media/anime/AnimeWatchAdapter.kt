@@ -126,25 +126,33 @@ class AnimeWatchAdapter(
         binding.mediaSourceWebview.setOnClickListener {
             if (!WebViewUtil.supportsWebView(fragment.requireContext())) {
                 toast(R.string.webview_not_installed)
+                return@setOnClickListener
             }
             if (watchSources.names.isNotEmpty() && source in 0 until watchSources.names.size) {
-                val sourceAHH = watchSources[source] as? DynamicAnimeParser
+                val parser = watchSources[source]
+                val sourceAHH = parser as? DynamicAnimeParser
                 val sourceHttp =
                     sourceAHH?.extension?.sources?.firstOrNull() as? AnimeHttpSource
+                val nativeParser = parser as? NativeAnimeParser
                 val url = sourceHttp?.baseUrl
+                    ?: nativeParser?.baseUrl?.takeIf { it.isNotBlank() }
                 if (url == null) {
                     toast(R.string.anime_watch_no_webpage)
                 } else {
-                    val headersMap = try {
-                        sourceHttp.headers.toMultimap()
-                            .mapValues { it.value.getOrNull(0) ?: "" }
-                    } catch (e: Exception) {
-                        emptyMap()
+                    val headersMap = if (sourceHttp != null) {
+                        try {
+                            sourceHttp.headers.toMultimap()
+                                .mapValues { it.value.getOrNull(0) ?: "" }
+                        } catch (e: Exception) {
+                            emptyMap()
+                        }
+                    } else {
+                        mapOf("Referer" to "$url/", "Origin" to url)
                     }
                     val intent =
                         Intent(fragment.requireContext(), CookieCatcher::class.java)
                             .putExtra("url", url)
-                            .putExtra("headers", headersMap as HashMap<String, String>)
+                            .putExtra("headers", HashMap(headersMap))
                     startActivity(fragment.requireContext(), intent, null)
                 }
             }

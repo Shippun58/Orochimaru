@@ -196,6 +196,7 @@ class CookieCatcher : AppCompatActivity() {
                 cookieProgress.isVisible = false
                 cookieUrl.text = finishedUrl?.takeIf { it.isNotBlank() } ?: startUrl
                 view?.evaluateJavascript(loginLoggerJs, null)
+                if (view != null) ani.sanin.util.WebViewCaptchaAssist.inject(view)
                 if (!didInject && injectJs.isNotBlank() &&
                     (finishedUrl == startUrl || finishedUrl == "$startUrl/")
                 ) {
@@ -218,7 +219,20 @@ class CookieCatcher : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val wasWebViewFocused = webView.hasFocus()
         if (cookieCursor.onDpadKey(event)) return true
+        if (wasWebViewFocused && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    doneButton.requestFocus()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    syncButton.requestFocus()
+                    return true
+                }
+            }
+        }
         return super.dispatchKeyEvent(event)
     }
 

@@ -105,13 +105,6 @@ class SettingsExtrasActivity : AppCompatActivity() {
                     },
                 ),
                 SubscreenBuilder.Entry(
-                    title = "WebView Mode",
-                    desc = "Route inbuilt provider requests through WebView",
-                    switch = PrefManager.getVal<Boolean>(PrefName.WebViewMode) to {
-                        PrefManager.setVal(PrefName.WebViewMode, it)
-                    },
-                ),
-                SubscreenBuilder.Entry(
                     title = "Include Adult Content In Discovery Shelves",
                     desc = "Enable NSFW titles inside Discover shelves",
                     switch = PrefManager.getVal<Boolean>(PrefName.IncludeAdultDiscovery) to {
