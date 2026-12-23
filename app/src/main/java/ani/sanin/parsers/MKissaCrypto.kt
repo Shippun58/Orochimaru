@@ -276,6 +276,9 @@ object MKissaCrypto {
                     return@withContext emptyList()
                 }
                 val sources = parseSources(plain)
+                if (sources.isEmpty()) {
+                    Logger.logSync("MKissaCrypto: 0 sources, plain=${plain.take(600)}")
+                }
                 Logger.logSync("MKissaCrypto: resolved ${sources.size} source(s) build=${profile.buildId}")
                 return@withContext sources
             }
