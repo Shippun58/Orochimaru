@@ -326,6 +326,21 @@ object MKissaCrypto {
         return """{"persistedQuery":{"version":1,"sha256Hash":"${p.queryHash}"},"k":"${p.lane}","aaReq":"$aaReq"}"""
     }
 
+    fun decodeSourceUrl(raw: String): String {
+        var url = if (raw.startsWith("--")) decodeHexUrl(raw.substring(2)) else raw
+        if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("/")) return ""
+        if (url.startsWith("/")) url = PLAYER + url.replace(Regex("/clock\\b"), "/clock.json")
+        return url
+    }
+
+    fun cacheResolved(showId: String, type: String, ep: String, sources: List<KissaDecodedSource>) {
+        if (sources.isEmpty()) return
+        synchronized(resolveCache) {
+            resolveCache["$showId|$type|$ep"] = CacheEntry(System.currentTimeMillis(), RESOLVE_TTL, sources)
+            if (resolveCache.size > 64) resolveCache.remove(resolveCache.keys.first())
+        }
+    }
+
     private fun parseSources(plain: String): List<KissaDecodedSource> {
         val root = Mapper.json.parseToJsonElement(plain) as? JsonObject ?: return emptyList()
         val data = root["data"] as? JsonObject
@@ -334,11 +349,8 @@ object MKissaCrypto {
         return array.mapNotNull { el ->
             val obj = el as? JsonObject ?: return@mapNotNull null
             val raw = (obj["sourceUrl"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-            var url = if (raw.startsWith("--")) decodeHexUrl(raw.substring(2)) else raw
-            if (!url.startsWith("http://") && !url.startsWith("https://") && !url.startsWith("/")) {
-                return@mapNotNull null
-            }
-            if (url.startsWith("/")) url = PLAYER + url.replace(Regex("/clock\\b"), "/clock.json")
+            val url = decodeSourceUrl(raw)
+            if (url.isBlank()) return@mapNotNull null
             KissaDecodedSource(
                 sourceUrl = url,
                 sourceName = (obj["sourceName"] as? JsonPrimitive)?.contentOrNull.orEmpty(),

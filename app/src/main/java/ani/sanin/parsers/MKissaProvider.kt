@@ -331,6 +331,22 @@ class MKissaProvider : NativeAnimeParser() {
             Logger.logSync("MKissa streams resolve timed out after ${elapsed}ms (limit ${RESOLVE_TIMEOUT_MS}ms)")
         } else {
             Logger.logSync("MKissa WebView finished in ${elapsed}ms with ${result.size} source(s)")
+            if (!result.isNullOrEmpty()) {
+                MKissaCrypto.cacheResolved(
+                    showId,
+                    translationType,
+                    episodeString,
+                    result.mapNotNull { s ->
+                        val url = MKissaCrypto.decodeSourceUrl(s.sourceUrl)
+                        if (url.isBlank()) null else KissaDecodedSource(
+                            sourceUrl = url,
+                            sourceName = s.sourceName,
+                            type = s.type,
+                            priority = s.priority,
+                        )
+                    }
+                )
+            }
         }
         result ?: emptyList()
     }
