@@ -300,8 +300,9 @@ object MKissaCrypto {
     }
 
     private fun parseSources(plain: String): List<KissaDecodedSource> {
-        val episode = ((Mapper.json.parseToJsonElement(plain) as? JsonObject)?.get("data") as? JsonObject)
-            ?.get("episode") as? JsonObject ?: return emptyList()
+        val root = Mapper.json.parseToJsonElement(plain) as? JsonObject ?: return emptyList()
+        val data = root["data"] as? JsonObject
+        val episode = (data?.get("episode") ?: root["episode"]) as? JsonObject ?: return emptyList()
         val array = episode["sourceUrls"] as? JsonArray ?: return emptyList()
         return array.mapNotNull { el ->
             val obj = el as? JsonObject ?: return@mapNotNull null
