@@ -21,6 +21,9 @@ import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import android.util.Base64
+import android.webkit.CookieManager
+import android.webkit.WebSettings
+import ani.sanin.App
 
 @Serializable
 data class KissaProfile(
@@ -187,7 +190,14 @@ object MKissaCrypto {
             if (wait > 0) Thread.sleep(wait)
             lastRequestAt = System.currentTimeMillis()
         }
-        val builder = Request.Builder().url(url).header("User-Agent", UA)
+        val ctx = runCatching { App.currentContext() }.getOrNull()
+        val webUa = ctx?.let { runCatching { WebSettings.getDefaultUserAgent(it) }.getOrNull() }
+        val cookies = runCatching {
+            CookieManager.getInstance()?.getCookie("https://mkissa.to/")
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+        val builder = Request.Builder().url(url)
+            .header("User-Agent", webUa ?: UA)
+        if (!cookies.isNullOrBlank()) builder.header("Cookie", cookies)
         headers.forEach { (k, v) -> builder.header(k, v) }
         builder.get().build()
         okHttpClient.newBuilder()
