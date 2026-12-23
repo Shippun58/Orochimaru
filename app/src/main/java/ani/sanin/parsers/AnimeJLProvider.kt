@@ -4,6 +4,7 @@ import ani.sanin.FileUrl
 import ani.sanin.Mapper
 import ani.sanin.okHttpClient
 import ani.sanin.util.Logger
+import ani.sanin.util.WebViewCaptchaAssist
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Track
@@ -630,7 +631,11 @@ private suspend fun ajlWebViewCatch(embedUrl: String, referer: String?): List<St
                     return true
                 }
             }
+            WebViewCaptchaAssist.prepare(webView)
             webView.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (view != null) WebViewCaptchaAssist.inject(view)
+                }
                 override fun shouldInterceptRequest(
                     view: WebView?,
                     request: WebResourceRequest?

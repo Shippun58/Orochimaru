@@ -14,6 +14,7 @@ import org.jsoup.Jsoup
 import ani.sanin.Mapper
 import ani.sanin.okHttpClient
 import ani.sanin.util.Logger
+import ani.sanin.util.WebViewCaptchaAssist
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import kotlinx.coroutines.Dispatchers
@@ -446,6 +447,7 @@ class MKissaProvider : NativeAnimeParser() {
                         settings.javaScriptCanOpenWindowsAutomatically = false
                         settings.setRenderPriority(WebSettings.RenderPriority.HIGH)
                         settings.userAgentString = MK_UA
+                        WebViewCaptchaAssist.prepare(this)
                         addJavascriptInterface(bridge, BRIDGE_NAME)
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
@@ -459,6 +461,7 @@ class MKissaProvider : NativeAnimeParser() {
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 Logger.logSync("MKissa WebView: page finished $url")
+                                WebViewCaptchaAssist.inject(view)
                                 view.evaluateJavascript(script, null)
                             }
                         }

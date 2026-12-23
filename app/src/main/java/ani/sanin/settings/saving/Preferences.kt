@@ -21,6 +21,7 @@ enum class PrefName(val data: Pref) {
     IncludeAdultDiscovery(Pref(Location.General, Boolean::class, false)),
     ContinueMedia(Pref(Location.General, Boolean::class, true)),
     SearchSources(Pref(Location.General, Boolean::class, false)),
+    WebViewMode(Pref(Location.General, Boolean::class, false)),
 
     NotificationsEnabled(Pref(Location.General, Boolean::class, true)),
     PushNotifications(Pref(Location.General, Boolean::class, true)),

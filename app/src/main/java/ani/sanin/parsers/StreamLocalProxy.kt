@@ -178,7 +178,10 @@ object StreamLocalProxy {
                 val pk = params["pk"]?.takeIf { it.isNotBlank() }
                 val mask = params["mask"]?.takeIf { it.isNotBlank() }
                 val em = params["em"] == "1"
-                val js = params["js"] == "1"
+                val js = params["js"] == "1" ||
+                    ani.sanin.settings.saving.PrefManager.getVal<Boolean>(
+                        ani.sanin.settings.saving.PrefName.WebViewMode
+                    )
                 val subtitle = params["sub"] == "1"
                 val warm = params["warm"] == "1"
                 val variant = params["variant"]?.toIntOrNull()
@@ -702,8 +705,10 @@ object StreamLocalProxy {
                     userAgentString = ua()
                 }
                 CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+                ani.sanin.util.WebViewCaptchaAssist.prepare(webView)
                 webView.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                        if (view != null) ani.sanin.util.WebViewCaptchaAssist.inject(view)
                         latch.countDown()
                     }
 
@@ -777,8 +782,10 @@ object StreamLocalProxy {
             userAgentString = ua()
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+        ani.sanin.util.WebViewCaptchaAssist.prepare(wv)
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                if (view != null) ani.sanin.util.WebViewCaptchaAssist.inject(view)
                 fetchWvReady = true
             }
 
