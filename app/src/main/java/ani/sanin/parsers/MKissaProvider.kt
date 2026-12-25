@@ -424,6 +424,7 @@ class MKissaProvider : NativeAnimeParser() {
                         Logger.logSync("MKissa WebView: apiError=${value.take(200)}")
                         if (value.contains("NEED_CAPTCHA")) {
                             sawCaptcha.set(true)
+                            finish(null, buildError())
                         } else if (apiError.getAndSet(value) == null) {
                             val grace = RETRY_AFTER_REGEX.find(value)
                                 ?.groupValues?.get(1)?.toLongOrNull()
