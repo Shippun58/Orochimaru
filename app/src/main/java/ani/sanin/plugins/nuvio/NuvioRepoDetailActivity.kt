@@ -301,6 +301,11 @@ class NuvioRepoDetailActivity : AppCompatActivity() {
                 }
                 binding.sourceSettingsImageView.setOnClickListener { onSettings(item) }
                 binding.sourceInstallImageView.setOnClickListener { onInstall(item) }
+                if (binding.sourceSettingsImageView.visibility == View.VISIBLE) {
+                    FocusEffectUtil.applyFocusListener(binding.sourceSettingsImageView)
+                }
+                FocusEffectUtil.applyFocusListener(binding.sourceCardView)
+                FocusEffectUtil.applyFocusListener(binding.sourceInstallImageView)
             }
         }
     }
