@@ -136,12 +136,11 @@
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustPan"/>
         <activity
+            android:name=".settings.SettingsCloudStreamActivity"
+            android:parentActivityName=".settings.SettingsExtrasActivity" />
+        <activity
             android:name=".settings.ProvidersActivity"
             android:parentActivityName=".MainActivity" />
-        <activity
-            android:name=".settings.SettingsAddonActivity"
-            android:parentActivityName=".MainActivity" />
-
         <activity
             android:name=".settings.SettingsNotificationActivity"
             android:parentActivityName=".MainActivity" />

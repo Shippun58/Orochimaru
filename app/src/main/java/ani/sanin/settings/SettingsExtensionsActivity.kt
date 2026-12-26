@@ -9,6 +9,7 @@ import ani.sanin.databinding.ActivitySettingsSubscreenBinding
 import ani.sanin.initActivity
 import ani.sanin.media.MediaType
 import ani.sanin.navBarHeight
+import ani.sanin.parsers.AnimeSources
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.statusBarHeight
@@ -16,7 +17,6 @@ import ani.sanin.themes.ThemeManager
 import ani.sanin.util.FocusEffectUtil
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
-import ani.sanin.parsers.AnimeSources
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -37,17 +37,18 @@ class SettingsExtensionsActivity : AppCompatActivity() {
         }
         binding.subscreenBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         FocusEffectUtil.applyFocusListener(binding.subscreenBack)
-        binding.subscreenTitle.text = getString(R.string.extensions)
-        binding.subscreenSubtitle.text = getString(R.string.anime_add_repository_desc)
-        binding.subscreenIcon.setImageResource(R.drawable.ic_settings_tools)
+        binding.subscreenTitle.text = "Aniyomi Extensions"
+        binding.subscreenSubtitle.text = "Repositories & extension preferences"
+        binding.subscreenIcon.setImageResource(R.drawable.ic_toggle_aniyomi_mono)
 
         SubscreenBuilder.build(this, binding.subscreenContent, listOf(
             SubscreenBuilder.Section(
                 getString(R.string.anime_add_repository),
                 R.drawable.ic_github,
+                defaultExpanded = true,
                 entries = listOf(
                     SubscreenBuilder.Entry(
-                        title = getString(R.string.anime_add_repository),
+                        title = "Manage Anime Repositories",
                         desc = getString(R.string.anime_add_repository_desc),
                         iconRes = R.drawable.ic_github,
                         onClick = { ctx ->
@@ -64,12 +65,19 @@ class SettingsExtensionsActivity : AppCompatActivity() {
                             ).show(supportFragmentManager, "add_repo")
                         },
                     ),
+                    SubscreenBuilder.Entry(
+                        title = "Browse & Install Extensions",
+                        desc = "Install, update or remove Aniyomi extensions",
+                        iconRes = R.drawable.ic_baseline_extension_24,
+                        onClick = { startActivity(Intent(this, ExtensionsActivity::class.java)) },
+                    ),
                 ),
             ),
 
             SubscreenBuilder.Section(
-                "Preferences",
+                "Aniyomi Preferences",
                 R.drawable.ic_round_new_releases_24,
+                defaultExpanded = true,
                 entries = listOf(
                     SubscreenBuilder.Entry(
                         title = "Internal Anime Extensions",
@@ -93,8 +101,8 @@ class SettingsExtensionsActivity : AppCompatActivity() {
                         },
                     ),
                     SubscreenBuilder.Entry(
-                        title = getString(R.string.skip_loading_extension_icons),
-                        desc = getString(R.string.skip_loading_extension_icons_desc),
+                        title = "Skip Loading Extension Logos",
+                        desc = "Do not fetch icons for Aniyomi extensions",
                         iconRes = R.drawable.ic_round_no_icon_24,
                         switch = PrefManager.getVal<Boolean>(PrefName.SkipExtensionIcons) to {
                             PrefManager.setVal(PrefName.SkipExtensionIcons, it)
@@ -109,8 +117,8 @@ class SettingsExtensionsActivity : AppCompatActivity() {
                         },
                     ),
                     SubscreenBuilder.Entry(
-                        title = "Auto-Update Extensions",
-                        desc = "Update extensions on startup",
+                        title = "Auto-Update Aniyomi Extensions",
+                        desc = "Check for extension updates on startup",
                         switch = PrefManager.getVal<Boolean>(PrefName.AutoUpdateExtensions) to { v: Boolean -> PrefManager.setVal(PrefName.AutoUpdateExtensions, v) },
                     ),
                 ),

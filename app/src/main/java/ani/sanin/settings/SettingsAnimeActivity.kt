@@ -151,6 +151,37 @@ class SettingsAnimeActivity : AppCompatActivity() {
                 ),
             )),
 
+            SubscreenBuilder.Section("Display", R.drawable.ic_set_theme, entries = listOf(
+                SubscreenBuilder.Entry(
+                    title = "Immersive Mode",
+                    desc = "Hide system bars during video",
+                    switch = PrefManager.getVal<Boolean>(PrefName.ImmersiveMode) to {
+                        PrefManager.setVal(PrefName.ImmersiveMode, it); restartApp()
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "Mini Player",
+                    desc = "Compact floating video mode",
+                    switch = PrefManager.getVal<Boolean>(PrefName.SmallView) to {
+                        PrefManager.setVal(PrefName.SmallView, it); restartApp()
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "Hide Scroll To Top Button",
+                    desc = "Hide the arrow that jumps back to the top of a list",
+                    switch = PrefManager.getVal<Boolean>(PrefName.HideScrollTopButtons) to {
+                        PrefManager.setVal(PrefName.HideScrollTopButtons, it)
+                    },
+                ),
+                SubscreenBuilder.Entry(
+                    title = "Include Adult Content In Discovery Shelves",
+                    desc = "Enable NSFW titles inside Discover shelves",
+                    switch = PrefManager.getVal<Boolean>(PrefName.IncludeAdultDiscovery) to {
+                        PrefManager.setVal(PrefName.IncludeAdultDiscovery, it)
+                    },
+                ),
+            )),
+
             SubscreenBuilder.Section("Auto play", R.drawable.ic_set_video, entries = listOf(
                 SubscreenBuilder.Entry(
                     title = "Source selection",

@@ -56,7 +56,6 @@ import ani.sanin.parsers.NativeAnimeParser
 import ani.sanin.parsers.VideoExtractor
 import ani.sanin.parsers.VideoType
 import ani.sanin.setSafeOnClickListener
-import ani.sanin.settings.SettingsAddonActivity
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import ani.sanin.snackString

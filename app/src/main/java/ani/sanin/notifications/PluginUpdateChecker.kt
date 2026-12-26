@@ -41,12 +41,13 @@ object PluginUpdateChecker {
             PrefManager.init(context)
             if (!PrefManager.getVal<Boolean>(PrefName.CheckUpdate)) return@withContext
 
-            val autoUpdate = PrefManager.getVal<Boolean>(PrefName.AutoUpdateExtensions)
+            val autoUpdateAnime = PrefManager.getVal<Boolean>(PrefName.AutoUpdateExtensions)
+            val autoUpdateCloudStream = PrefManager.getVal<Boolean>(PrefName.AutoUpdateCloudStreamPlugins)
 
             val csUpdates = checkCloudStreamUpdates(context)
             val animeUpdates = checkAnimeExtensionUpdates()
 
-            if (autoUpdate) {
+            if (autoUpdateCloudStream) {
                 val updatedPlugins = mutableListOf<String>()
 
                 for (info in csUpdates) {
@@ -75,9 +76,27 @@ object PluginUpdateChecker {
                         )
                     )
                 }
+            } else if (csUpdates.isNotEmpty()) {
+                val pluginLines = csUpdates.map {
+                    "${it.displayName} (v${it.installedVersion} → v${it.availableVersion})"
+                }
+                showNotification(
+                    context,
+                    Notifications.CHANNEL_PLUGIN_UPDATE,
+                    Notifications.ID_PLUGIN_UPDATES,
+                    "${csUpdates.size} Plugin Update${if (csUpdates.size > 1) "s" else ""} Available",
+                    pluginLines.joinToString("\n"),
+                    extensionsActivityPendingIntent(
+                        context,
+                        Notifications.ID_PLUGIN_UPDATES,
+                        cloudStreamMode = true
+                    )
+                )
+            }
 
-                if (animeUpdates.isNotEmpty()) {
-                    val extensionLines = animeUpdates.map { it.name }
+            if (animeUpdates.isNotEmpty()) {
+                val extensionLines = animeUpdates.map { it.name }
+                if (autoUpdateAnime) {
                     showNotification(
                         context,
                         Notifications.CHANNEL_EXTENSIONS_UPDATE,
@@ -91,29 +110,7 @@ object PluginUpdateChecker {
                             installUpdates = true
                         )
                     )
-                }
-            } else {
-
-                if (csUpdates.isNotEmpty()) {
-                    val pluginLines = csUpdates.map {
-                        "${it.displayName} (v${it.installedVersion} → v${it.availableVersion})"
-                    }
-                    showNotification(
-                        context,
-                        Notifications.CHANNEL_PLUGIN_UPDATE,
-                        Notifications.ID_PLUGIN_UPDATES,
-                        "${csUpdates.size} Plugin Update${if (csUpdates.size > 1) "s" else ""} Available",
-                        pluginLines.joinToString("\n"),
-                        extensionsActivityPendingIntent(
-                            context,
-                            Notifications.ID_PLUGIN_UPDATES,
-                            cloudStreamMode = true
-                        )
-                    )
-                }
-
-                if (animeUpdates.isNotEmpty()) {
-                    val extensionLines = animeUpdates.map { it.name }
+                } else {
                     showNotification(
                         context,
                         Notifications.CHANNEL_EXTENSIONS_UPDATE,

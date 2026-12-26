@@ -272,7 +272,7 @@ class CloudStreamInstalledFragment : Fragment(), SearchQueryHandler {
             holder.binding.sourceNameTextView.text = source.name
             holder.binding.sourceMetaTextView.text = "v${source.version} • ${source.type} • ${source.lang}"
 
-            val skipIcons = PrefManager.getVal<Boolean>(PrefName.SkipExtensionIcons)
+            val skipIcons = PrefManager.getVal<Boolean>(PrefName.SkipCloudStreamIcons)
             if (!skipIcons) {
                 SvgImageLoader.load(
                     holder.binding.sourceIconImageView,

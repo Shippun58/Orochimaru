@@ -109,6 +109,7 @@ enum class PrefName(val data: Pref) {
     AutoSyncAniList(Pref(Location.General, Boolean::class, true)),
     ProgressUpdateMode(Pref(Location.General, Int::class, 1)),
     AutoUpdateExtensions(Pref(Location.General, Boolean::class, true)),
+    AutoUpdateCloudStreamPlugins(Pref(Location.General, Boolean::class, true)),
     ConfirmPlayerExit(Pref(Location.General, Boolean::class, false)),
     ServerLoadTimeoutSeconds(Pref(Location.General, Int::class, 30)),
     AnikotoCommentsEnabled(Pref(Location.General, Int::class, 1)),
@@ -121,6 +122,7 @@ enum class PrefName(val data: Pref) {
     UseMaterialYou(Pref(Location.UI, Boolean::class, false)),
     Theme(Pref(Location.UI, String::class, "MONOCHROME")),
     SkipExtensionIcons(Pref(Location.UI, Boolean::class, false)),
+    SkipCloudStreamIcons(Pref(Location.UI, Boolean::class, false)),
     DarkMode(Pref(Location.UI, Int::class, 1)),
     AnimeDefaultView(Pref(Location.UI, Int::class, 3)),
 

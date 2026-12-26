@@ -185,13 +185,26 @@ class SettingsActivity : AppCompatActivity() {
             ),
         ),
         SettingsSection(
+            title = "Notifications",
+            desc = "Alerts, subscriptions & popups",
+            iconRes = R.drawable.ic_set_overlay,
+            entries = listOf(
+                SectionEntry(
+                    title = "Alert Settings",
+                    desc = "Alerts, subscriptions, push & popups",
+                    iconRes = R.drawable.ic_set_overlay,
+                    onClick = { startActivity(Intent(this, SettingsNotificationActivity::class.java)) },
+                ),
+            ),
+        ),
+        SettingsSection(
             title = "Utilities",
-            desc = "Add-ons, cache & diagnostics",
+            desc = "Content sources & diagnostics",
             iconRes = R.drawable.ic_settings_tools,
             entries = listOf(
                 SectionEntry(
                     title = "Management",
-                    desc = "Add-ons, cache & diagnostics",
+                    desc = "Content sources & diagnostics",
                     iconRes = R.drawable.ic_settings_tools,
                     onClick = { startActivity(Intent(this, SettingsExtrasActivity::class.java)) },
                 ),

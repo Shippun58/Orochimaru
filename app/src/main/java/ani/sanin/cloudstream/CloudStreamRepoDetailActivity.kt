@@ -241,7 +241,7 @@ class CloudStreamRepoDetailActivity : AppCompatActivity() {
                 "v${item.version} • ${item.typeLabel} • ${item.lang}"
             val installed = item.id in installedIdsProvider()
 
-            val skipIcons = PrefManager.getVal<Boolean>(PrefName.SkipExtensionIcons)
+            val skipIcons = PrefManager.getVal<Boolean>(PrefName.SkipCloudStreamIcons)
             if (!skipIcons) {
                 val iconUrl = item.iconUrl?.let {
                     if (it.startsWith("http")) it else CsRepos.sourceUrl(repoUrlProvider(), it)
