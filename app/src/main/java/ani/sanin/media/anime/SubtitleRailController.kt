@@ -190,7 +190,12 @@ class SubtitleRailController(
             val embeddedTracks = activity.subtitleRailEmbeddedTracks()
             val localSubs = model.getLocalSubtitles(episodeId).filterIsInstance<Subtitle>()
             val cached = model.getFetchedSubtitles(episodeId).orEmpty()
-            val otherExtractors = safeExtractors.filter { it.server.name != episode.selectedExtractor }
+            val railServers = runCatching {
+                activity.subtitleRailOtherExtractors(episode.selectedExtractor)
+            }.getOrDefault(emptyList())
+            val otherExtractors = (railServers + safeExtractors)
+                .filter { it.server != null && it.server.name != episode.selectedExtractor }
+                .distinctBy { it.server.name }
 
             val choices = mutableListOf<SubtitleChoice>()
 

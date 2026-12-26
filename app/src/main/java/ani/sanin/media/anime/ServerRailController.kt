@@ -1771,6 +1771,11 @@ class ServerRailController(
 
 
 
+    fun otherExtractorsForSubtitles(selectedName: String?): List<VideoExtractor> {
+        val group = groups.getOrNull(selectedIndex) ?: return emptyList()
+        return group.extractors.filter { it.server.name != selectedName }
+    }
+
     private fun switchServer(group: Group, extractor: VideoExtractor, videoIdx: Int) {
         if (launching) return
         val m = media

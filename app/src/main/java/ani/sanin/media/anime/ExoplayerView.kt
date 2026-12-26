@@ -5068,6 +5068,9 @@ class ExoplayerView :
 
     fun subtitleRailEmbeddedTracks(): List<Tracks.Group> = embeddedSubTracks
 
+    fun subtitleRailOtherExtractors(selectedName: String?): List<VideoExtractor> =
+        serverRailController?.otherExtractorsForSubtitles(selectedName).orEmpty()
+
     fun subtitleRailDummyTrack(): Tracks.Group = dummyTrack
 
     private fun updateTracksButton(tracks: Tracks) {

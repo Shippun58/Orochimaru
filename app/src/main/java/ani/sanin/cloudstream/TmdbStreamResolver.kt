@@ -452,7 +452,7 @@ object TmdbStreamResolver {
         if (!ok || links.isEmpty()) {
             return StreamResult.Error("${api.name}: loadLinks ok=$ok links=${links.size}")
         }
-        val playable = extractorLinksToPlayableLinks(links)
+        val playable = extractorLinksToPlayableLinks(links, subs)
         return StreamResult.Success(playable, load.name)
     }
 
@@ -577,7 +577,7 @@ object TmdbStreamResolver {
             return ApiResolve(emptyList(), "${api.name}: loadLinks ok=$ok links=${links.size}")
         }
 
-        val playable = extractorLinksToPlayableLinks(links)
+        val playable = extractorLinksToPlayableLinks(links, subs)
         return ApiResolve(playable, "ok", match?.name)
     }
 
@@ -679,7 +679,18 @@ object TmdbStreamResolver {
         linksCache.keys.removeAll { it.startsWith("$mediaId|$sourceName|") }
     }
 
-    fun extractorLinksToPlayableLinks(links: List<ExtractorLink>): List<StreamResult.PlayableLink> {
+    fun extractorLinksToPlayableLinks(
+        links: List<ExtractorLink>,
+        subs: List<SubtitleFile> = emptyList(),
+    ): List<StreamResult.PlayableLink> {
+        val mappedSubs = subs.filter { it.url.isNotBlank() }.map { sub ->
+            NuvioSubtitleResult(
+                url = sub.url,
+                language = sub.lang,
+                name = sub.lang,
+                headers = sub.headers,
+            )
+        }
         val seen = HashSet<String>()
         return links.mapNotNull { link ->
             val url = link.url
@@ -703,6 +714,7 @@ object TmdbStreamResolver {
                 audioTracks = link.audioTracks,
                 host = link.name,
                 details = details,
+                subtitles = mappedSubs,
                 metadata = metadata,
             )
         }
