@@ -1,5 +1,6 @@
 package ani.sanin.settings
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
