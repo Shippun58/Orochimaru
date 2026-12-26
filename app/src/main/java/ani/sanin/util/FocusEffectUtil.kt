@@ -189,7 +189,7 @@ object FocusEffectUtil {
     private fun getPrimaryColor(v: View): Int = getPrimaryColor(v.context)
 
     private fun applyBorder(v: View, isCircular: Boolean = false, borderDp: Float = 3f, borderColor: Int? = null, cornerRadii: FloatArray? = null, cornerRadiusPx: Float? = null) {
-        return
+        if (!ani.sanin.isTvDevice(v.context)) return
         val primaryColor = borderColor ?: getPrimaryColor(v)
         val borderWidthPx = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, borderDp, v.resources.displayMetrics
