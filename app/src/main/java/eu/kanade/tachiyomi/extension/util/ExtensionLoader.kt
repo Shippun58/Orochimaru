@@ -114,6 +114,10 @@ internal object ExtensionLoader {
     }
 
     private fun loadInternalAnimeExtension(context: Context, apk: File): AnimeLoadResult {
+        if (apk.canWrite() && !apk.setReadOnly()) {
+            Logger.log("Internal extension load error: cannot make ${apk.name} read-only")
+            return AnimeLoadResult.Error
+        }
         val pkgManager = context.packageManager
         val pkgInfo = pkgManager.getPackageArchiveInfo(apk.absolutePath, PACKAGE_FLAGS)
             ?: return AnimeLoadResult.Error

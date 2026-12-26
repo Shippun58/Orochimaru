@@ -89,17 +89,21 @@ class ExtensionInstaller(private val context: Context) {
 
             .map {
                 downloadManager.query(query).use { cursor ->
-                    cursor.moveToFirst()
-                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    if (cursor.moveToFirst()) {
+                        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    } else {
+                        null
+                    }
                 }
             }
 
             .distinctUntilChanged()
 
-            .takeUntil { it == DownloadManager.STATUS_SUCCESSFUL || it == DownloadManager.STATUS_FAILED }
+            .takeUntil { it == null || it == DownloadManager.STATUS_SUCCESSFUL || it == DownloadManager.STATUS_FAILED }
 
             .flatMap { status ->
                 when (status) {
+                    null -> Observable.just(InstallStep.Error)
                     DownloadManager.STATUS_PENDING -> Observable.just(InstallStep.Pending)
                     DownloadManager.STATUS_RUNNING -> Observable.just(InstallStep.Downloading)
                     else -> Observable.empty()
@@ -153,8 +157,12 @@ class ExtensionInstaller(private val context: Context) {
         runCatching {
             val target = ExtensionLoader.internalAnimeExtensionFile(context, pkgName)
             val temp = File(target.parentFile, "${target.name}.tmp")
+            if (temp.exists() && !temp.delete()) error("Cannot replace temp APK")
             context.contentResolver.openInputStream(uri)?.use { input ->
-                temp.outputStream().use { output -> input.copyTo(output) }
+                temp.outputStream().use { output ->
+                    if (!temp.setReadOnly()) error("Cannot protect extension APK")
+                    input.copyTo(output)
+                }
             } ?: error("Cannot read downloaded APK")
             if (target.exists() && !target.delete()) error("Cannot replace existing extension")
             if (!temp.renameTo(target)) error("Cannot finalize extension APK")
