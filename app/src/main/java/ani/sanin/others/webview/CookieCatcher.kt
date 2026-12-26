@@ -212,10 +212,6 @@ class CookieCatcher : AppCompatActivity() {
                 cookieProgress.isVisible = newProgress in 1..99
                 cookieProgress.progress = newProgress
             }
-            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                backButton.isEnabled = view?.canGoBack() == true
-                forwardButton.isEnabled = view?.canGoForward() == true
-            }
         }
         webView.webViewClient = object : WebViewClient() {
             override fun onReceivedHttpError(
