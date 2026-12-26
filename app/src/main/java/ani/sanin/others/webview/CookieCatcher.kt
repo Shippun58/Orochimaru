@@ -129,10 +129,15 @@ class CookieCatcher : AppCompatActivity() {
         cookieUrl.text = startUrl
 
         val logo = findViewById<ImageButton>(R.id.cookieLogo)
+        val backButton = findViewById<ImageButton>(R.id.cookieBack)
+        val forwardButton = findViewById<ImageButton>(R.id.cookieForward)
         val syncButton = findViewById<MaterialButton>(R.id.cookieSync)
         val doneButton = findViewById<MaterialButton>(R.id.cookieDone)
+        val navButtons = listOf(logo, backButton, forwardButton, syncButton)
 
         logo.setOnClickListener { finish() }
+        backButton.setOnClickListener { if (webView.canGoBack()) webView.goBack() }
+        forwardButton.setOnClickListener { if (webView.canGoForward()) webView.goForward() }
         syncButton.setOnClickListener { syncCookies(manual = true) }
         doneButton.setOnClickListener {
             reloadTried = false
@@ -150,17 +155,46 @@ class CookieCatcher : AppCompatActivity() {
             }
         }
 
-        FocusEffectUtil.applyFocusListener(logo)
-        FocusEffectUtil.applyFocusListener(syncButton, cornerRadiusPx = 14f * resources.displayMetrics.density)
+        navButtons.forEach { FocusEffectUtil.applyFocusListener(it) }
         FocusEffectUtil.applyFocusListener(doneButton, cornerRadiusPx = 14f * resources.displayMetrics.density)
-        FocusEffectUtil.applyFocusListener(webView, cornerRadiusPx = 12f * resources.displayMetrics.density)
-        wireFocusChain(logo, syncButton, webView, doneButton)
+        wireHorizontalFocus(navButtons)
+        navButtons.forEach { it.nextFocusDownId = R.id.cookieWebview }
+        webView.nextFocusUpId = syncButton.id
+        webView.nextFocusDownId = doneButton.id
+        doneButton.nextFocusUpId = R.id.cookieWebview
+        doneButton.nextFocusLeftId = doneButton.id
+        doneButton.nextFocusRightId = doneButton.id
+        webView.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            val atTop = webView.scrollY <= 0
+            val atBottom = webView.scrollY + webView.height >= webView.contentHeight - 8
+            when {
+                keyCode == KeyEvent.KEYCODE_DPAD_UP && atTop -> {
+                    syncButton.requestFocus()
+                    true
+                }
+                keyCode == KeyEvent.KEYCODE_DPAD_DOWN && atBottom -> {
+                    doneButton.requestFocus()
+                    true
+                }
+                else -> false
+            }
+        }
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) webView.goBack() else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        backButton.isEnabled = false
+        forwardButton.isEnabled = false
         if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
-            cookieCursor.attach(webView)
             findViewById<TextView>(R.id.cookieHint).text =
-                "Cookies sync automatically. D-pad moves the pointer, center taps."
+                "Cookies sync automatically. D-pad scrolls, center selects."
         }
 
         webView.addJavascriptInterface(SessionBridge(), "AnikotoBridge")
@@ -177,6 +211,10 @@ class CookieCatcher : AppCompatActivity() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 cookieProgress.isVisible = newProgress in 1..99
                 cookieProgress.progress = newProgress
+            }
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                backButton.isEnabled = view?.canGoBack() == true
+                forwardButton.isEnabled = view?.canGoForward() == true
             }
         }
         webView.webViewClient = object : WebViewClient() {
@@ -195,6 +233,8 @@ class CookieCatcher : AppCompatActivity() {
                 super.onPageFinished(view, finishedUrl)
                 cookieProgress.isVisible = false
                 cookieUrl.text = finishedUrl?.takeIf { it.isNotBlank() } ?: startUrl
+                backButton.isEnabled = view?.canGoBack() == true
+                forwardButton.isEnabled = view?.canGoForward() == true
                 view?.evaluateJavascript(loginLoggerJs, null)
                 if (view != null) ani.sanin.util.WebViewCaptchaAssist.inject(view)
                 if (!didInject && injectJs.isNotBlank() &&
@@ -218,31 +258,15 @@ class CookieCatcher : AppCompatActivity() {
         webView.loadUrl(startUrl, headers)
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val wasWebViewFocused = webView.hasFocus()
-        if (cookieCursor.onDpadKey(event)) return true
-        if (wasWebViewFocused && event.action == KeyEvent.ACTION_DOWN) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    findViewById<View>(R.id.cookieDone).requestFocus()
-                    return true
-                }
-                KeyEvent.KEYCODE_DPAD_UP -> {
-                    findViewById<View>(R.id.cookieSync).requestFocus()
-                    return true
-                }
-            }
-        }
-        return super.dispatchKeyEvent(event)
-    }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        super.dispatchKeyEvent(event)
 
-    private fun wireFocusChain(vararg views: View) {
+    private fun wireHorizontalFocus(views: List<View>) {
         views.forEachIndexed { index, view ->
             if (view.id == View.NO_ID) view.id = View.generateViewId()
-            view.nextFocusUpId = if (index > 0) views[index - 1].id else view.id
-            view.nextFocusDownId = if (index < views.lastIndex) views[index + 1].id else view.id
-            view.nextFocusLeftId = view.id
-            view.nextFocusRightId = view.id
+            view.nextFocusLeftId = if (index > 0) views[index - 1].id else view.id
+            view.nextFocusRightId = if (index < views.lastIndex) views[index + 1].id else view.id
+            view.nextFocusUpId = view.id
         }
     }
 
