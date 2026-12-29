@@ -937,8 +937,8 @@ class MainActivity : AppCompatActivity() {
                 renderMainBadges()
             }
         } else {
-            binding.mainUserBadgeRow.visibility = android.view.View.GONE
-            binding.mainUserBadgeRow.removeAllViews()
+            binding.mainUserBadgeRow?.visibility = android.view.View.GONE
+            binding.mainUserBadgeRow?.removeAllViews()
         }
         val showRedDot = PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
         if (showRedDot == true) {
@@ -952,17 +952,18 @@ class MainActivity : AppCompatActivity() {
     private fun renderMainBadges() {
         val pinned = ani.sanin.connections.sanincloud.SaninCloud.selectedBadges()
         val defs = ani.sanin.connections.sanincloud.SaninCloud.badgeDefinitions
-        binding.mainUserBadgeRow.removeAllViews()
+        val row = binding.mainUserBadgeRow ?: return
+        row.removeAllViews()
         for (id in pinned.take(4)) {
             val badge = defs[id] ?: continue
             val chip = ani.sanin.connections.sanincloud.badgeChip(this, badge, sizeDp = 14)
             val size = (14 * resources.displayMetrics.density).toInt()
-            binding.mainUserBadgeRow.addView(
+            row.addView(
                 chip,
                 android.widget.LinearLayout.LayoutParams(size, size)
             )
         }
-        binding.mainUserBadgeRow.visibility = if (binding.mainUserBadgeRow.childCount > 0) android.view.View.VISIBLE else android.view.View.GONE
+        row.visibility = if (row.childCount > 0) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     private fun setupHomeNavRail() {

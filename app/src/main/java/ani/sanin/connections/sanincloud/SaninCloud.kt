@@ -372,7 +372,7 @@ object SaninCloud {
             .addHeader("Authorization", "Bearer ${PrefManager.getVal<String>(PrefName.SaninCloudAccessToken)}")
             .addHeader("Content-Type", "image/jpeg")
             .addHeader("x-upsert", "true")
-            .POST(jpeg.toRequestBody("image/jpeg".toMediaType()))
+            .post(jpeg.toRequestBody("image/jpeg".toMediaType()))
             .build()
         ani.sanin.okHttpClient.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
