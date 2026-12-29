@@ -26,7 +26,7 @@ fun badgeChip(context: Context, badge: JSONObject, sizeDp: Int = 36, pinned: Boo
     val size = (sizeDp * density).toInt()
     val iconSize = (sizeDp * 0.52f * density).toInt()
     val primary = context.getThemeColor(android.R.attr.colorPrimary)
-    val onPrimary = context.getThemeColor(android.R.attr.colorOnPrimary)
+    val onPrimary = context.getThemeColor(R.attr.colorOnPrimary)
     val iconName = badge.optString("icon")
     val resId = context.resources.getIdentifier(iconName, "drawable", context.packageName)
 

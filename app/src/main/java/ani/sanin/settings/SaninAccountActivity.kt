@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.GridLayout
@@ -23,6 +24,7 @@ import ani.sanin.connections.sanincloud.rankForLevel
 import ani.sanin.connections.sanincloud.showBadgeDetails
 import ani.sanin.databinding.ActivitySaninAccountBinding
 import ani.sanin.getThemeColor
+import ani.sanin.R
 import ani.sanin.initActivity
 import ani.sanin.loadImage
 import ani.sanin.navBarHeight
@@ -213,8 +215,8 @@ class SaninAccountActivity : AppCompatActivity() {
         val gap = (8 * density).toInt()
         val previewW = if (decoration) (64 * density).toInt() else (110 * density).toInt()
         val previewH = if (decoration) (64 * density).toInt() else (32 * density).toInt()
-        val surface = getThemeColor(android.R.attr.colorSurfaceVariant)
-        val onSurface = getThemeColor(android.R.attr.colorOnSurface)
+        val surface = getThemeColor(R.attr.colorSurfaceVariant)
+        val onSurface = getThemeColor(R.attr.colorOnSurface)
         val primary = getThemeColor(android.R.attr.colorPrimary)
 
         val grid = GridLayout(this).apply {
@@ -288,7 +290,7 @@ class SaninAccountActivity : AppCompatActivity() {
             }
             grid.addView(card, GridLayout.LayoutParams().apply {
                 width = 0
-                columnSpec = GridLayout.spec(GridLayout.UNSPECIFIED, 1f)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 setMargins(gap, gap, gap, gap)
             })
         }
