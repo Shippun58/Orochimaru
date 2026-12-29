@@ -234,6 +234,18 @@ class SettingsAccountActivity : AppCompatActivity() {
                     },
                     isVisible = true
                 ),
+                Settings(
+                    type = 1,
+                    name = "PFP & Banner Library",
+                    desc = "Browse and download DiscordPFP.gg profiles",
+                    icon = R.drawable.ic_round_person_24,
+                    onClick = {
+                        startActivity(
+                            Intent(this@SettingsAccountActivity, PfpLibraryActivity::class.java)
+                        )
+                    },
+                    isVisible = true
+                ),
             )
         )
         binding.settingsRecyclerView.layoutManager =

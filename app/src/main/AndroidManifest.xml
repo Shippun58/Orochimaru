@@ -117,6 +117,9 @@
             android:name=".settings.SaninAccountActivity"
             android:parentActivityName=".settings.SettingsAccountActivity" />
         <activity
+            android:name=".settings.PfpLibraryActivity"
+            android:parentActivityName=".settings.SettingsAccountActivity" />
+        <activity
             android:name=".settings.SettingsCommentsActivity"
             android:parentActivityName=".settings.SettingsAccountActivity" />
         <activity
