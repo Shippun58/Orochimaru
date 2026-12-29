@@ -76,6 +76,7 @@ class SaninAccountActivity : AppCompatActivity() {
             binding.saninChangeAvatar,
             binding.saninFrameButton,
             binding.saninNameplateButton,
+            binding.saninBannerButton,
             binding.saninLoginButton,
             binding.saninSignUpButton,
             binding.saninLogoutButton,
@@ -89,6 +90,9 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninUsernameText.setOnClickListener { showUsernameEditor() }
         binding.saninFrameButton.setOnClickListener { showCustomizationPicker(decoration = true) }
         binding.saninNameplateButton.setOnClickListener { showCustomizationPicker(decoration = false) }
+        binding.saninBannerButton.setOnClickListener {
+            BannerLibrarySheet().show(supportFragmentManager, "banners")
+        }
         binding.saninLoginButton.setOnClickListener { submit(signUp = false) }
         binding.saninSignUpButton.setOnClickListener { submit(signUp = true) }
         binding.saninLogoutButton.setOnClickListener {
@@ -154,6 +158,10 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninNameplate.loadImage(nameplateUrl)
         binding.saninNameplate.visibility = if (nameplateUrl != null) View.VISIBLE else View.GONE
         binding.saninNameplateButton.text = "Nameplate: ${SaninCloud.nameplate()?.let { SaninCloud.nameplateDefinitions[it]?.optString("name") } ?: "None"}"
+        val banner = SaninCloud.bannerUrl()
+        binding.saninBanner.loadImage(banner)
+        binding.saninBannerHeader.visibility = if (banner != null) View.VISIBLE else View.GONE
+        binding.saninBannerButton.text = if (banner != null) "Banner ✓" else "Banner"
 
         binding.saninBadgesRow.removeAllViews()
         val size = (36 * resources.displayMetrics.density).toInt()

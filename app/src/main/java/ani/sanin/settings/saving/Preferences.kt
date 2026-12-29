@@ -454,6 +454,7 @@ enum class PrefName(val data: Pref) {
     SaninCloudSelectedBadges(Pref(Location.Protected, String::class, "[]")),
     SaninCloudDecoration(Pref(Location.Protected, String::class, "")),
     SaninCloudNameplate(Pref(Location.Protected, String::class, "")),
+    SaninCloudBannerUrl(Pref(Location.Protected, String::class, "")),
 
     LastLoginTimestamp(Pref(Location.Irrelevant, Long::class, 0L)),
     LoginMethod(Pref(Location.Irrelevant, String::class, "UNKNOWN")),
