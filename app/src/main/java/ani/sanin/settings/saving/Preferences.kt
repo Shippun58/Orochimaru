@@ -439,6 +439,13 @@ enum class PrefName(val data: Pref) {
     Socks5ProxyPort(Pref(Location.Protected, String::class, "")),
     Socks5ProxyUsername(Pref(Location.Protected, String::class, "")),
     Socks5ProxyPassword(Pref(Location.Protected, String::class, "")),
+    SaninCloudAccessToken(Pref(Location.Protected, String::class, "")),
+    SaninCloudRefreshToken(Pref(Location.Protected, String::class, "")),
+    SaninCloudUserId(Pref(Location.Protected, String::class, "")),
+    SaninCloudEmail(Pref(Location.Protected, String::class, "")),
+    SaninCloudDeviceKey(Pref(Location.Protected, String::class, "")),
+    SaninCloudLastSync(Pref(Location.Protected, String::class, "")),
+    SaninCloudRev(Pref(Location.Protected, Long::class, 0L)),
 
     LastLoginTimestamp(Pref(Location.Irrelevant, Long::class, 0L)),
     LoginMethod(Pref(Location.Irrelevant, String::class, "UNKNOWN")),

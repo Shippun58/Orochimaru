@@ -1,5 +1,6 @@
 package ani.sanin.media.anime
 import ani.sanin.isTvDevice
+import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.settings.AnimUtils
 import ani.sanin.ui.components.TomoeView
 
@@ -4597,6 +4598,33 @@ class ExoplayerView :
                             Refresh.all()
                         }
                     }
+                }
+            }
+        }
+
+        val cloudPos = if (::exoPlayer.isInitialized) exoPlayer.currentPosition else 0L
+        val cloudDur = if (::exoPlayer.isInitialized) exoPlayer.duration else 0L
+        if (!isLiveStream() && !incognito && !isPlaying && SaninCloud.isSignedIn() && cloudDur > 0L) {
+            val epStr = media.anime?.selectedEpisode
+            val parts = epStr?.split("E") ?: emptyList()
+            val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() ?: 0 else 0
+            val episode = epStr?.substringAfter("E")?.toIntOrNull() ?: epStr?.toIntOrNull() ?: 0
+            val malId = media.idMAL
+            val cloudTarget: Pair<Int, Long>? = when {
+                media.id > 0 -> 0 to media.id.toLong()
+                malId != null && malId > 0 -> {
+                    val tmdbType = TmdbStreamResolver.sessionFor(media.id)?.mediaType
+                    (if (tmdbType == "tv") 2 else 1) to malId.toLong()
+                }
+                else -> null
+            }
+            cloudTarget?.let { (cloudType, externalId) ->
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    SaninCloud.enqueuePlayback(
+                        cloudType, externalId, season, episode,
+                        cloudPos, cloudDur
+                    )
+                    runCatching { SaninCloud.syncNow() }
                 }
             }
         }

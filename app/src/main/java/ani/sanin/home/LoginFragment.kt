@@ -63,6 +63,10 @@ class LoginFragment : Fragment() {
             showQrLoginDialog()
         }
 
+        binding.loginSaninAccountButton.setOnClickListener {
+            startActivity(Intent(requireActivity(), ani.sanin.settings.SaninAccountActivity::class.java))
+        }
+
         binding.loginTokenSubmit.setOnClickListener {
             val token = binding.loginTokenEditText.text?.toString()?.trim()
             if (!token.isNullOrBlank()) {

@@ -54,6 +54,8 @@ android {
         buildConfigField("String", "SIMKL_CLIENT_SECRET", "\"\"")
         buildConfigField("long", "BUILD_DATE", "System.currentTimeMillis()")
         buildConfigField("String", "MAL_KEY", "\"\"")
+        buildConfigField("String", "SANIN_SUPABASE_URL", "\"https://ieziiqidfzbfdfeppbox.supabase.co\"")
+        buildConfigField("String", "SANIN_SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_ucdqFVp9o171Bm_7n2Ij_Q_QI9UiL4l\"")
     }
 
     flavorDimensions += listOf("store", "device")

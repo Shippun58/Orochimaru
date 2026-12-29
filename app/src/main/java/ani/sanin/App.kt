@@ -74,6 +74,11 @@ class App : Application() {
         Injekt.importModule(AppModule(this))
         Injekt.importModule(PreferenceModule(this))
         initializeNetwork()
+        if (ani.sanin.connections.sanincloud.SaninCloud.isSignedIn()) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching { ani.sanin.connections.sanincloud.SaninCloud.syncNow() }
+            }
+        }
         runCatching { NewPipe.init(DownloaderTestImpl.getInstance()) }
             .onFailure { Log.e("App", "Failed to initialize NewPipe downloader", it) }
         ani.sanin.download.DownloadManager.init(this)

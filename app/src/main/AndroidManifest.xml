@@ -114,6 +114,9 @@
             android:name=".settings.SettingsAccountActivity"
             android:parentActivityName=".MainActivity" />
         <activity
+            android:name=".settings.SaninAccountActivity"
+            android:parentActivityName=".settings.SettingsAccountActivity" />
+        <activity
             android:name=".settings.SettingsCommentsActivity"
             android:parentActivityName=".settings.SettingsAccountActivity" />
         <activity

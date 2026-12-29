@@ -222,6 +222,18 @@ class SettingsAccountActivity : AppCompatActivity() {
                     },
                     isVisible = true
                 ),
+                Settings(
+                    type = 1,
+                    name = "Sanin Account",
+                    desc = "Email login and cloud sync across your devices",
+                    icon = R.drawable.ic_round_person_24,
+                    onClick = {
+                        startActivity(
+                            Intent(this@SettingsAccountActivity, SaninAccountActivity::class.java)
+                        )
+                    },
+                    isVisible = true
+                ),
             )
         )
         binding.settingsRecyclerView.layoutManager =

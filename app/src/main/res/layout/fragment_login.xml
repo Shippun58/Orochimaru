@@ -64,6 +64,17 @@
             app:icon="@drawable/ic_qr_code_24"
             app:iconGravity="textStart" />
 
+        <Button
+            android:id="@+id/loginSaninAccountButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="200dp"
+            android:layout_height="48dp"
+            android:layout_marginBottom="16dp"
+            android:fontFamily="@font/poppins_bold"
+            android:text="Sanin Account (Cloud Sync)"
+            android:textSize="11sp"
+            app:cornerRadius="16dp" />
+
         <LinearLayout
             android:id="@+id/loginTokenInput"
             android:layout_width="280dp"

@@ -11,6 +11,8 @@ import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import android.content.Intent
 import ani.sanin.App
+import ani.sanin.cloudstream.TmdbStreamResolver
+import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.notifications.subscription.NotificationPopupActivity
 import ani.sanin.toast
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +26,23 @@ fun updateProgress(media: Media, number: String) {
     val progressInt = ani.sanin.media.MediaNameAdapter.findEpisodeNumber(number)?.toInt()
         ?: number.toFloatOrNull()?.toInt()
         ?: return
+    if (!incognito && SaninCloud.isSignedIn()) {
+        val malId = media.idMAL
+        val cloudTarget: Pair<Int, Long>? = when {
+            media.id > 0 -> 0 to media.id.toLong()
+            malId != null && malId > 0 -> {
+                val tmdbType = TmdbStreamResolver.sessionFor(media.id)?.mediaType
+                (if (tmdbType == "tv") 2 else 1) to malId.toLong()
+            }
+            else -> null
+        }
+        cloudTarget?.let { (cloudType, externalId) ->
+            SaninCloud.enqueueLibrary(cloudType, externalId, status = 2, progress = progressInt)
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching { SaninCloud.syncNow() }
+            }
+        }
+    }
     if (!incognito) {
         if (rescueMode) {
 
