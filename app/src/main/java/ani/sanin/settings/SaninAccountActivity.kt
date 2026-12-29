@@ -1,104 +1,56 @@
 package ani.sanin.settings
 
+import android.graphics.Color
 import android.os.Bundle
-import android.text.InputType
-import android.util.TypedValue
-import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.databinding.ActivitySaninAccountBinding
 import ani.sanin.initActivity
+import ani.sanin.navBarHeight
+import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
 import ani.sanin.toast
+import ani.sanin.util.FocusEffectUtil
+import ani.sanin.util.TvKeyboardUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class SaninAccountActivity : AppCompatActivity() {
-    private lateinit var emailInput: EditText
-    private lateinit var passwordInput: EditText
-    private lateinit var statusText: TextView
-    private lateinit var loginButton: Button
-    private lateinit var signUpButton: Button
-    private lateinit var logoutButton: Button
+    private lateinit var binding: ActivitySaninAccountBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
         initActivity(this)
 
-        val dp = resources.displayMetrics.density
-        val typed = TypedValue()
-        theme.resolveAttribute(android.R.attr.textColorPrimary, typed, true)
-        val textColor = if (typed.data != 0) typed.data else android.graphics.Color.WHITE
+        binding = ActivitySaninAccountBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        fun pad(value: Int) = (value * dp).toInt()
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(pad(24), pad(48), pad(24), pad(24))
+        binding.saninAccountLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = statusBarHeight
+            bottomMargin = navBarHeight
         }
+        binding.saninAccountBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
-        val title = TextView(this).apply {
-            text = "Sanin Account"
-            this.textColor = textColor
-            textSize = 26f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, pad(8))
-        }
-        root.addView(title)
+        FocusEffectUtil.applyFocusListener(
+            binding.saninAccountBack,
+            binding.saninLoginButton,
+            binding.saninSignUpButton,
+            binding.saninLogoutButton,
+            borderColor = Color.WHITE,
+            cornerRadiusPx = 24f * resources.displayMetrics.density
+        )
+        TvKeyboardUtil.setupTvInput(binding.saninEmailInput)
+        TvKeyboardUtil.setupTvInput(binding.saninPasswordInput)
 
-        statusText = TextView(this).apply {
-            textSize = 13f
-            this.textColor = textColor
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, pad(20))
-        }
-        root.addView(statusText)
-
-        emailInput = EditText(this).apply {
-            hint = "Email"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            setTextColor(textColor)
-            setHintTextColor(textColor and 0x66FFFFFF)
-        }
-        root.addView(emailInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = pad(12)
-        })
-
-        passwordInput = EditText(this).apply {
-            hint = "Password"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setTextColor(textColor)
-            setHintTextColor(textColor and 0x66FFFFFF)
-        }
-        root.addView(passwordInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = pad(20)
-        })
-
-        loginButton = Button(this).apply { text = "Log In" }
-        signUpButton = Button(this).apply { text = "Create Account" }
-        logoutButton = Button(this).apply { text = "Log Out" }
-
-        root.addView(loginButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = pad(8)
-        })
-        root.addView(signUpButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            bottomMargin = pad(8)
-        })
-        root.addView(logoutButton, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-
-        setContentView(root)
-
-        loginButton.setOnClickListener { submit(signUp = false) }
-        signUpButton.setOnClickListener { submit(signUp = true) }
-        logoutButton.setOnClickListener {
+        binding.saninLoginButton.setOnClickListener { submit(signUp = false) }
+        binding.saninSignUpButton.setOnClickListener { submit(signUp = true) }
+        binding.saninLogoutButton.setOnClickListener {
             SaninCloud.signOut()
             refresh()
             toast("Logged out of Sanin Account")
@@ -108,30 +60,34 @@ class SaninAccountActivity : AppCompatActivity() {
 
     private fun refresh() {
         val signedIn = SaninCloud.isSignedIn()
-        statusText.text = if (signedIn) {
-            "Signed in as ${SaninCloud.email() ?: "Sanin Account"} — cloud sync active"
+        binding.saninAccountStatus.text = if (signedIn) {
+            "Signed in as ${SaninCloud.email() ?: "Sanin Account"} — cloud sync is active"
         } else {
-            "One account for phone, TV and Fire TV sync"
+            "Create an account or log in to sync across your devices"
         }
-        loginButton.isEnabled = !signedIn
-        signUpButton.isEnabled = !signedIn
-        logoutButton.visibility = if (signedIn) android.view.View.VISIBLE else android.view.View.GONE
+        binding.saninEmailLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.saninPasswordLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.saninLoginButton.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.saninSignUpButton.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.saninLogoutButton.visibility = if (signedIn) View.VISIBLE else View.GONE
     }
 
     private fun submit(signUp: Boolean) {
-        val email = emailInput.text?.toString()?.trim().orEmpty()
-        val password = passwordInput.text?.toString().orEmpty()
+        val email = binding.saninEmailInput.text?.toString()?.trim().orEmpty()
+        val password = binding.saninPasswordInput.text?.toString().orEmpty()
         if (email.isBlank() || !email.contains("@")) {
-            toast("Enter a valid email")
+            binding.saninEmailLayout.error = "Enter a valid email"
             return
         }
         if (password.length < 6) {
-            toast("Password must be at least 6 characters")
+            binding.saninPasswordLayout.error = "At least 6 characters"
             return
         }
-        loginButton.isEnabled = false
-        signUpButton.isEnabled = false
-        statusText.text = "Working..."
+        binding.saninEmailLayout.error = null
+        binding.saninPasswordLayout.error = null
+        binding.saninLoginButton.isEnabled = false
+        binding.saninSignUpButton.isEnabled = false
+        binding.saninAccountStatus.text = "Connecting..."
         lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -140,7 +96,7 @@ class SaninAccountActivity : AppCompatActivity() {
                 toast(if (signUp) "Account created" else "Signed in")
                 refresh()
             } catch (e: Exception) {
-                statusText.text = "Could not connect"
+                binding.saninAccountStatus.text = "Could not connect"
                 toast(e.message ?: "Failed")
                 refresh()
             }

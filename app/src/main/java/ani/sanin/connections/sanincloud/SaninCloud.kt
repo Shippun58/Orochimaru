@@ -5,7 +5,6 @@ import ani.sanin.currContext
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
 import android.content.res.Configuration
-import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,7 +12,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import uy.kohesive.injekt.Injekt
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -189,7 +187,7 @@ object SaninCloud {
         prefer?.let { builder.addHeader("Prefer", it) }
         val payload = body?.toString()?.toRequestBody(jsonMediaType)
         builder.method(method, payload)
-        val response = Injekt.get<NetworkHelper>().client.newCall(builder.build()).execute()
+        val response = ani.sanin.okHttpClient.newCall(builder.build()).execute()
         response.use {
             val text = it.body?.string().orEmpty()
             if (!it.isSuccessful) {

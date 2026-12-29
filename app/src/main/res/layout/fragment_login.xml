@@ -73,7 +73,9 @@
             android:fontFamily="@font/poppins_bold"
             android:text="Sanin Account (Cloud Sync)"
             android:textSize="11sp"
-            app:cornerRadius="16dp" />
+            app:cornerRadius="16dp"
+            app:icon="@drawable/ic_round_person_24"
+            app:iconGravity="textStart" />
 
         <LinearLayout
             android:id="@+id/loginTokenInput"
