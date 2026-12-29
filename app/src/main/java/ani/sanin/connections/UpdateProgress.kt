@@ -107,6 +107,9 @@ fun updateProgress(media: Media, number: String) {
                 media.userProgress = a
                 Refresh.all()
             }
+        } else if (SaninCloud.isSignedIn()) {
+            media.userProgress = progressInt
+            Refresh.all()
         } else {
             toast(currContext()?.getString(R.string.login_anilist_account))
         }

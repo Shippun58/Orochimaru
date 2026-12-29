@@ -933,12 +933,19 @@ class MainActivity : AppCompatActivity() {
                 withContext(Dispatchers.IO) {
                     ani.sanin.connections.sanincloud.SaninCloud.refreshProfile()
                     ani.sanin.connections.sanincloud.SaninCloud.refreshBadgeCatalog()
+                    ani.sanin.connections.sanincloud.SaninCloud.refreshCustomizationCatalog()
                 }
+                val decUrl = ani.sanin.connections.sanincloud.SaninCloud.decoration()?.let {
+                    ani.sanin.connections.sanincloud.SaninCloud.decorationDefinitions[it]?.optString("image_url")
+                }
+                binding.mainUserDecorationOverlay?.loadImage(decUrl)
+                binding.mainUserDecorationOverlay?.visibility = if (decUrl != null) android.view.View.VISIBLE else android.view.View.GONE
                 renderMainBadges()
             }
         } else {
             binding.mainUserBadgeRow?.visibility = android.view.View.GONE
             binding.mainUserBadgeRow?.removeAllViews()
+            binding.mainUserDecorationOverlay?.visibility = android.view.View.GONE
         }
         val showRedDot = PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
         if (showRedDot == true) {
@@ -956,8 +963,8 @@ class MainActivity : AppCompatActivity() {
         row.removeAllViews()
         for (id in pinned.take(4)) {
             val badge = defs[id] ?: continue
-            val chip = ani.sanin.connections.sanincloud.badgeChip(this, badge, sizeDp = 14)
-            val size = (14 * resources.displayMetrics.density).toInt()
+            val chip = ani.sanin.connections.sanincloud.badgeChip(this, badge, sizeDp = 16)
+            val size = (16 * resources.displayMetrics.density).toInt()
             row.addView(
                 chip,
                 android.widget.LinearLayout.LayoutParams(size, size)

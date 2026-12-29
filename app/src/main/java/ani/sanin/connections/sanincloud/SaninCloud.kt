@@ -33,6 +33,9 @@ object SaninCloud {
 
     fun email(): String? = PrefManager.getVal<String>(PrefName.SaninCloudEmail).takeIf { it.isNotBlank() }
 
+    fun username(): String = PrefManager.getVal<String>(PrefName.SaninCloudUsername).takeIf { it.isNotBlank() }
+        ?: email()?.substringBefore("@") ?: "Sanin"
+
     fun avatarUrl(): String? = PrefManager.getVal<String>(PrefName.SaninCloudAvatarUrl).takeIf { it.isNotBlank() }
 
     fun xp(): Int = PrefManager.getVal<Int>(PrefName.SaninCloudXp)
@@ -51,6 +54,16 @@ object SaninCloud {
     fun earnedBadges(): List<String> = stringArray(PrefName.SaninCloudEarnedBadges)
 
     fun selectedBadges(): List<String> = stringArray(PrefName.SaninCloudSelectedBadges)
+
+    fun decoration(): String? = PrefManager.getVal<String>(PrefName.SaninCloudDecoration).takeIf { it.isNotBlank() }
+
+    fun nameplate(): String? = PrefManager.getVal<String>(PrefName.SaninCloudNameplate).takeIf { it.isNotBlank() }
+
+    var decorationDefinitions: Map<String, JSONObject> = emptyMap()
+        private set
+
+    var nameplateDefinitions: Map<String, JSONObject> = emptyMap()
+        private set
 
     fun deviceKey(): String {
         val saved = PrefManager.getVal<String>(PrefName.SaninCloudDeviceKey)
@@ -349,10 +362,16 @@ object SaninCloud {
     suspend fun refreshProfile() = withContext(Dispatchers.IO) {
         if (!isSignedIn()) return@withContext
         val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
-        val res = call("GET", "/rest/v1/profiles?select=avatar_url,selected_badges,xp&id=eq.$id")
+        val res = call("GET", "/rest/v1/profiles?select=username,avatar_url,selected_badges,xp,avatar_decoration,nameplate&id=eq.$id")
         val rows = JSONArray(res)
         if (rows.length() > 0) {
             val row = rows.getJSONObject(0)
+            val decoration = row.optString("avatar_decoration")
+            val plate = row.optString("nameplate")
+            PrefManager.setVal(PrefName.SaninCloudDecoration, if (decoration == "null") "" else decoration)
+            PrefManager.setVal(PrefName.SaninCloudNameplate, if (plate == "null") "" else plate)
+            val username = row.optString("username")
+            PrefManager.setVal(PrefName.SaninCloudUsername, if (username == "null") "" else username)
             val avatar = row.optString("avatar_url")
             PrefManager.setVal(PrefName.SaninCloudAvatarUrl, if (avatar == "null") "" else avatar)
             val badges = row.optJSONArray("selected_badges") ?: JSONArray()
@@ -410,7 +429,41 @@ object SaninCloud {
         PrefManager.setVal(PrefName.SaninCloudSelectedBadges, arr.toString())
     }
 
+    suspend fun saveUsername(name: String) = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) return@withContext
+        val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
+        val clean = name.trim().take(24)
+        call("PATCH", "/rest/v1/profiles?id=eq.$id", JSONObject().put("username", clean))
+        PrefManager.setVal(PrefName.SaninCloudUsername, clean)
+    }
+
+    suspend fun refreshCustomizationCatalog() = withContext(Dispatchers.IO) {
+        val dec = JSONArray(call("GET", "/rest/v1/avatar_decorations?select=*&order=sort_order.asc"))
+        val plates = JSONArray(call("GET", "/rest/v1/nameplates?select=*&order=sort_order.asc"))
+        decorationDefinitions = (0 until dec.length()).mapNotNull { i ->
+            dec.optJSONObject(i)?.let { it.optString("id") to it }
+        }.toMap()
+        nameplateDefinitions = (0 until plates.length()).mapNotNull { i ->
+            plates.optJSONObject(i)?.let { it.optString("id") to it }
+        }.toMap()
+    }
+
+    suspend fun saveCustomization(decoration: String?, plate: String?) = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) return@withContext
+        val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
+        val body = JSONObject().apply {
+            put("avatar_decoration", decoration ?: JSONObject.NULL)
+            put("nameplate", plate ?: JSONObject.NULL)
+        }
+        call("PATCH", "/rest/v1/profiles?id=eq.$id", body)
+        PrefManager.setVal(PrefName.SaninCloudDecoration, decoration.orEmpty())
+        PrefManager.setVal(PrefName.SaninCloudNameplate, plate.orEmpty())
+    }
+
     fun clearLocalProfile() {
+        PrefManager.setVal(PrefName.SaninCloudDecoration, "")
+        PrefManager.setVal(PrefName.SaninCloudNameplate, "")
+        PrefManager.setVal(PrefName.SaninCloudUsername, "")
         PrefManager.setVal(PrefName.SaninCloudAvatarUrl, "")
         PrefManager.setVal(PrefName.SaninCloudXp, 0)
         PrefManager.setVal(PrefName.SaninCloudLevel, 1)

@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import ani.sanin.getThemeColor
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.mal.MAL
+import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.simkl.Simkl
 import ani.sanin.loadImage
 import ani.sanin.util.Logger
@@ -57,7 +58,9 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         val movieArrow = v.findViewById<ImageView>(R.id.sheetMovieArrow)
         val aniListCheck = v.findViewById<CheckBox>(R.id.sheetAnimeAniListCheck)
         val malCheck = v.findViewById<CheckBox>(R.id.sheetAnimeMALCheck)
+        val animeSaninCheck = v.findViewById<CheckBox>(R.id.sheetAnimeSaninCheck)
         val simklCheck = v.findViewById<CheckBox>(R.id.sheetMovieSimklCheck)
+        val movieSaninCheck = v.findViewById<CheckBox>(R.id.sheetMovieSaninCheck)
         val pluginRowInner = v.findViewById<View>(R.id.sheetMoviePluginRowInner)
         val pluginNameView = v.findViewById<TextView>(R.id.sheetMoviePluginName)
         val pluginArrow = v.findViewById<View>(R.id.sheetMoviePluginArrow)
@@ -90,8 +93,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             aniListCheck.nextFocusUpId = animeButton.id
             aniListCheck.nextFocusDownId = malCheck.id
             malCheck.nextFocusUpId = aniListCheck.id
-            malCheck.nextFocusDownId = animeCatalogueRowInner.id
-            animeCatalogueRowInner.nextFocusUpId = malCheck.id
+            malCheck.nextFocusDownId = animeSaninCheck.id
+            animeSaninCheck.nextFocusUpId = malCheck.id
+            animeSaninCheck.nextFocusDownId = animeCatalogueRowInner.id
+            animeCatalogueRowInner.nextFocusUpId = animeSaninCheck.id
             animeCatalogueRowInner.nextFocusDownId = View.NO_ID
             movieButton.nextFocusUpId = View.NO_ID
             movieButton.nextFocusDownId = View.NO_ID
@@ -101,8 +106,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             movieButton.nextFocusUpId = View.NO_ID
             movieButton.nextFocusDownId = simklCheck.id
             simklCheck.nextFocusUpId = movieButton.id
-            simklCheck.nextFocusDownId = pluginRowInner.id
-            pluginRowInner.nextFocusUpId = simklCheck.id
+            simklCheck.nextFocusDownId = movieSaninCheck.id
+            movieSaninCheck.nextFocusUpId = simklCheck.id
+            movieSaninCheck.nextFocusDownId = pluginRowInner.id
+            pluginRowInner.nextFocusUpId = movieSaninCheck.id
             pluginRowInner.nextFocusDownId = View.NO_ID
             animeButton.nextFocusUpId = View.NO_ID
             animeButton.nextFocusDownId = View.NO_ID
@@ -316,6 +323,33 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 movieButton.requestFocus()
             }
         }
+
+        fun selectSanin(mediaType: Int) {
+            if (!SaninCloud.isSignedIn()) {
+                animeSaninCheck.isChecked = false
+                movieSaninCheck.isChecked = false
+                ani.sanin.toast("Create a Sanin Account first")
+                startActivity(android.content.Intent(requireContext(), SaninAccountActivity::class.java))
+                dismiss()
+                return
+            }
+            aniListCheck.isChecked = false
+            malCheck.isChecked = false
+            simklCheck.isChecked = false
+            animeSaninCheck.isChecked = true
+            movieSaninCheck.isChecked = true
+            PrefManager.setVal(PrefName.SelectedMediaType, mediaType)
+            PrefManager.setVal(PrefName.SelectedTracker, 3)
+            PrefManager.setVal(PrefName.RescueMode, false)
+            (activity as? MainActivity)?.setContentMode(if (mediaType == 0) "anime" else "movie_tv")
+            if (mediaType == 0) collapseSection(animeExpanded, animeArrow)
+            else collapseSection(movieExpanded, movieArrow)
+            updateCollapsedFocusChain()
+            (if (mediaType == 0) animeButton else movieButton).requestFocus()
+        }
+
+        animeSaninCheck.setOnClickListener { if (animeSaninCheck.isChecked) selectSanin(0) }
+        movieSaninCheck.setOnClickListener { if (movieSaninCheck.isChecked) selectSanin(1) }
 
         fun sourceEntries(): Pair<MutableList<String>, MutableList<String>> {
             val names = mutableListOf("Simkl")
@@ -548,6 +582,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             0 -> aniListCheck.isChecked = true
             1 -> malCheck.isChecked = true
             2 -> simklCheck.isChecked = true
+            3 -> {
+                animeSaninCheck.isChecked = true
+                movieSaninCheck.isChecked = true
+            }
         }
 
         updateCollapsedFocusChain()
@@ -556,7 +594,9 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         FocusEffectUtil.applyFocusListener(movieButton)
         FocusEffectUtil.applyFocusListener(aniListCheck)
         FocusEffectUtil.applyFocusListener(malCheck)
+        FocusEffectUtil.applyFocusListener(animeSaninCheck)
         FocusEffectUtil.applyFocusListener(simklCheck)
+        FocusEffectUtil.applyFocusListener(movieSaninCheck)
         animeButton.post { animeButton.requestFocus() }
     }
 
