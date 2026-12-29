@@ -40,6 +40,9 @@
 
     <declare-styleable name="MainColors">
         <attr name="colorPrimary" format="color" />
+        <attr name="colorOnPrimary" format="color" />
+        <attr name="colorSurfaceVariant" format="color" />
+        <attr name="colorOnSurface" format="color" />
         <attr name="colorSearch" format="color" />
         <attr name="colorOngoing" format="color" />
         <attr name="colorPrimaryDark" format="color" />
