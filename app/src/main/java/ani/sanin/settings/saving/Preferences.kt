@@ -446,6 +446,11 @@ enum class PrefName(val data: Pref) {
     SaninCloudDeviceKey(Pref(Location.Protected, String::class, "")),
     SaninCloudLastSync(Pref(Location.Protected, String::class, "")),
     SaninCloudRev(Pref(Location.Protected, Long::class, 0L)),
+    SaninCloudAvatarUrl(Pref(Location.Protected, String::class, "")),
+    SaninCloudXp(Pref(Location.Protected, Int::class, 0)),
+    SaninCloudLevel(Pref(Location.Protected, Int::class, 1)),
+    SaninCloudEarnedBadges(Pref(Location.Protected, String::class, "[]")),
+    SaninCloudSelectedBadges(Pref(Location.Protected, String::class, "[]")),
 
     LastLoginTimestamp(Pref(Location.Irrelevant, Long::class, 0L)),
     LoginMethod(Pref(Location.Irrelevant, String::class, "UNKNOWN")),

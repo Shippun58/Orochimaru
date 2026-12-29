@@ -925,8 +925,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun loadAvatar() {
         val isAnime = isAnimeMode()
-        val avatarUrl = if (isAnime) Anilist.avatar else Simkl.avatar
+        val avatarUrl = ani.sanin.connections.sanincloud.SaninCloud.avatarUrl()
+            ?: if (isAnime) Anilist.avatar else Simkl.avatar
         binding.mainUserAvatar.loadImage(avatarUrl)
+        if (ani.sanin.connections.sanincloud.SaninCloud.isSignedIn()) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    ani.sanin.connections.sanincloud.SaninCloud.refreshProfile()
+                    ani.sanin.connections.sanincloud.SaninCloud.refreshBadgeCatalog()
+                }
+                renderMainBadges()
+            }
+        } else {
+            binding.mainUserBadgeRow.visibility = android.view.View.GONE
+            binding.mainUserBadgeRow.removeAllViews()
+        }
         val showRedDot = PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
         if (showRedDot == true) {
             binding.mainNotificationCount.isVisible = Anilist.unreadNotificationCount > 0
@@ -934,6 +947,22 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.mainNotificationCount.isVisible = false
         }
+    }
+
+    private fun renderMainBadges() {
+        val pinned = ani.sanin.connections.sanincloud.SaninCloud.selectedBadges()
+        val defs = ani.sanin.connections.sanincloud.SaninCloud.badgeDefinitions
+        binding.mainUserBadgeRow.removeAllViews()
+        for (id in pinned.take(4)) {
+            val badge = defs[id] ?: continue
+            val chip = ani.sanin.connections.sanincloud.badgeChip(this, badge, sizeDp = 14)
+            val size = (14 * resources.displayMetrics.density).toInt()
+            binding.mainUserBadgeRow.addView(
+                chip,
+                android.widget.LinearLayout.LayoutParams(size, size)
+            )
+        }
+        binding.mainUserBadgeRow.visibility = if (binding.mainUserBadgeRow.childCount > 0) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     private fun setupHomeNavRail() {

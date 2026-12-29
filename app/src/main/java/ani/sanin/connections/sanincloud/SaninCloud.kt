@@ -33,6 +33,25 @@ object SaninCloud {
 
     fun email(): String? = PrefManager.getVal<String>(PrefName.SaninCloudEmail).takeIf { it.isNotBlank() }
 
+    fun avatarUrl(): String? = PrefManager.getVal<String>(PrefName.SaninCloudAvatarUrl).takeIf { it.isNotBlank() }
+
+    fun xp(): Int = PrefManager.getVal<Int>(PrefName.SaninCloudXp)
+
+    fun level(): Int = PrefManager.getVal<Int>(PrefName.SaninCloudLevel)
+
+    private fun stringArray(pref: PrefName): List<String> {
+        return try {
+            val arr = JSONArray(PrefManager.getVal<String>(pref))
+            (0 until arr.length()).map { arr.getString(it) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun earnedBadges(): List<String> = stringArray(PrefName.SaninCloudEarnedBadges)
+
+    fun selectedBadges(): List<String> = stringArray(PrefName.SaninCloudSelectedBadges)
+
     fun deviceKey(): String {
         val saved = PrefManager.getVal<String>(PrefName.SaninCloudDeviceKey)
         if (saved.isNotBlank()) return saved
@@ -215,6 +234,7 @@ object SaninCloud {
         }
         val res = call("POST", "/auth/v1/token?grant_type=password", body, authenticated = false)
         saveSession(JSONObject(res))
+        refreshProfile()
         syncNow()
     }
 
@@ -226,6 +246,7 @@ object SaninCloud {
         }
         val res = call("POST", "/auth/v1/signup", body, authenticated = false)
         saveSession(JSONObject(res))
+        refreshProfile()
         syncNow()
     }
 
@@ -246,6 +267,7 @@ object SaninCloud {
         PrefManager.setVal(PrefName.SaninCloudEmail, "")
         PrefManager.setVal(PrefName.SaninCloudLastSync, "")
         PrefManager.setCustomVal(PENDING_KEY, "{}")
+        clearLocalProfile()
     }
 
     private fun pushTable(table: String, rows: JSONArray, onConflict: String) {
@@ -311,5 +333,88 @@ object SaninCloud {
             put("playback_state", JSONArray())
             put("user_repositories", JSONArray())
         })
+        runCatching { evaluateBadges() }
+    }
+
+    suspend fun evaluateBadges() = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) return@withContext
+        val res = call("POST", "/rest/v1/rpc/evaluate_badges", JSONObject())
+        val data = JSONObject(res)
+        PrefManager.setVal(PrefName.SaninCloudXp, data.optInt("xp"))
+        PrefManager.setVal(PrefName.SaninCloudLevel, data.optInt("level", 1))
+        val earned = data.optJSONArray("earned") ?: JSONArray()
+        PrefManager.setVal(PrefName.SaninCloudEarnedBadges, earned.toString())
+    }
+
+    suspend fun refreshProfile() = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) return@withContext
+        val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
+        val res = call("GET", "/rest/v1/profiles?select=avatar_url,selected_badges,xp&id=eq.$id")
+        val rows = JSONArray(res)
+        if (rows.length() > 0) {
+            val row = rows.getJSONObject(0)
+            val avatar = row.optString("avatar_url")
+            PrefManager.setVal(PrefName.SaninCloudAvatarUrl, if (avatar == "null") "" else avatar)
+            val badges = row.optJSONArray("selected_badges") ?: JSONArray()
+            PrefManager.setVal(PrefName.SaninCloudSelectedBadges, badges.toString())
+            PrefManager.setVal(PrefName.SaninCloudXp, row.optInt("xp"))
+            PrefManager.setVal(PrefName.SaninCloudLevel, 1 + row.optInt("xp") / 500)
+        }
+    }
+
+    suspend fun uploadAvatar(jpeg: ByteArray) = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) throw IllegalStateException("Not signed in")
+        val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
+        val path = "/storage/v1/object/avatars/$id/avatar.jpg"
+        val request = Request.Builder()
+            .url("$baseUrl$path")
+            .addHeader("apikey", publishableKey)
+            .addHeader("Authorization", "Bearer ${PrefManager.getVal<String>(PrefName.SaninCloudAccessToken)}")
+            .addHeader("Content-Type", "image/jpeg")
+            .addHeader("x-upsert", "true")
+            .POST(jpeg.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        ani.sanin.okHttpClient.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("Upload failed: ${response.code} $text")
+        }
+        val avatarUrl = "$baseUrl/storage/v1/object/public/avatars/$id/avatar.jpg"
+        call(
+            "PATCH",
+            "/rest/v1/profiles?id=eq.$id",
+            JSONObject().put("avatar_url", avatarUrl)
+        )
+        PrefManager.setVal(PrefName.SaninCloudAvatarUrl, avatarUrl)
+    }
+
+    var badgeDefinitions: Map<String, JSONObject> = emptyMap()
+        private set
+
+    suspend fun badgeCatalog(): JSONArray = withContext(Dispatchers.IO) {
+        JSONArray(call("GET", "/rest/v1/badges?select=*&order=id.asc"))
+    }
+
+    suspend fun refreshBadgeCatalog() = withContext(Dispatchers.IO) {
+        val arr = badgeCatalog()
+        badgeDefinitions = (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.let { it.optString("id") to it }
+        }.toMap()
+    }
+
+    suspend fun saveSelectedBadges(ids: List<String>) = withContext(Dispatchers.IO) {
+        if (!isSignedIn()) return@withContext
+        val id = PrefManager.getVal<String>(PrefName.SaninCloudUserId)
+        val arr = JSONArray()
+        ids.take(4).forEach { arr.put(it) }
+        call("PATCH", "/rest/v1/profiles?id=eq.$id", JSONObject().put("selected_badges", arr))
+        PrefManager.setVal(PrefName.SaninCloudSelectedBadges, arr.toString())
+    }
+
+    fun clearLocalProfile() {
+        PrefManager.setVal(PrefName.SaninCloudAvatarUrl, "")
+        PrefManager.setVal(PrefName.SaninCloudXp, 0)
+        PrefManager.setVal(PrefName.SaninCloudLevel, 1)
+        PrefManager.setVal(PrefName.SaninCloudEarnedBadges, "[]")
+        PrefManager.setVal(PrefName.SaninCloudSelectedBadges, "[]")
     }
 }
