@@ -138,6 +138,8 @@ class SaninAccountActivity : AppCompatActivity() {
         }
     }
 
+    fun refreshUi() = renderProfile()
+
     private fun renderProfile() {
         binding.saninAvatar.loadImage(SaninCloud.avatarUrl())
         val xp = SaninCloud.xp()

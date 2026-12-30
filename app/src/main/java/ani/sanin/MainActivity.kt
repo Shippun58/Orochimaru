@@ -930,10 +930,12 @@ class MainActivity : AppCompatActivity() {
         binding.mainUserAvatar.loadImage(avatarUrl)
         if (ani.sanin.connections.sanincloud.SaninCloud.isSignedIn()) {
             lifecycleScope.launch {
-                withContext(Dispatchers.IO) {
-                    ani.sanin.connections.sanincloud.SaninCloud.refreshProfile()
-                    ani.sanin.connections.sanincloud.SaninCloud.refreshBadgeCatalog()
-                    ani.sanin.connections.sanincloud.SaninCloud.refreshCustomizationCatalog()
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        ani.sanin.connections.sanincloud.SaninCloud.refreshProfile()
+                        ani.sanin.connections.sanincloud.SaninCloud.refreshBadgeCatalog()
+                        ani.sanin.connections.sanincloud.SaninCloud.refreshCustomizationCatalog()
+                    }
                 }
                 val decUrl = ani.sanin.connections.sanincloud.SaninCloud.decoration()?.let {
                     ani.sanin.connections.sanincloud.SaninCloud.decorationDefinitions[it]?.optString("image_url")

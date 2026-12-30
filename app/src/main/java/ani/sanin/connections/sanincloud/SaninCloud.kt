@@ -210,7 +210,7 @@ object SaninCloud {
         queue("user_repositories", row, JSONArray(listOf("repo_type", "url")))
     }
 
-    fun call(method: String, path: String, body: Any? = null, authenticated: Boolean = true, prefer: String? = null): String {
+    fun call(method: String, path: String, body: Any? = null, authenticated: Boolean = true, prefer: String? = null, retryAuth: Boolean = true): String {
         val builder = Request.Builder().url("$baseUrl$path")
         builder.addHeader("apikey", publishableKey)
         if (authenticated) {
@@ -224,6 +224,16 @@ object SaninCloud {
         val response = ani.sanin.okHttpClient.newCall(builder.build()).execute()
         response.use {
             val text = it.body?.string().orEmpty()
+            if (it.code == 401 && authenticated && retryAuth &&
+                PrefManager.getVal<String>(PrefName.SaninCloudRefreshToken).isNotBlank()
+            ) {
+                try {
+                    refreshSession()
+                    return call(method, path, body, authenticated, prefer, retryAuth = false)
+                } catch (_: Exception) {
+                    throw IllegalStateException("Session expired — please log in again")
+                }
+            }
             if (!it.isSuccessful) {
                 throw IllegalStateException("Sanin Cloud ${it.code}: $text")
             }
@@ -377,7 +387,9 @@ object SaninCloud {
             val username = row.optString("username")
             PrefManager.setVal(PrefName.SaninCloudUsername, if (username == "null") "" else username)
             val avatar = row.optString("avatar_url")
-            PrefManager.setVal(PrefName.SaninCloudAvatarUrl, if (avatar == "null") "" else avatar)
+            if (avatar != "null" && avatar.isNotBlank()) {
+                PrefManager.setVal(PrefName.SaninCloudAvatarUrl, avatar)
+            }
             val badges = row.optJSONArray("selected_badges") ?: JSONArray()
             PrefManager.setVal(PrefName.SaninCloudSelectedBadges, badges.toString())
             PrefManager.setVal(PrefName.SaninCloudXp, row.optInt("xp"))
@@ -401,7 +413,7 @@ object SaninCloud {
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException("Upload failed: ${response.code} $text")
         }
-        val avatarUrl = "$baseUrl/storage/v1/object/public/avatars/$id/avatar.jpg"
+        val avatarUrl = "$baseUrl/storage/v1/object/public/avatars/$id/avatar.jpg?t=${System.currentTimeMillis()}"
         call(
             "PATCH",
             "/rest/v1/profiles?id=eq.$id",

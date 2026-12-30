@@ -283,6 +283,7 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
                         }
                         toast("Banner active on all devices")
                         notifyItemChanged(position)
+                        (activity as? SaninAccountActivity)?.refreshUi()
                     } catch (e: Exception) {
                         toast(e.message ?: "Sign in to Sanin Account first")
                     }

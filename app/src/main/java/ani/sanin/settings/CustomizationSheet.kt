@@ -199,6 +199,7 @@ class CustomizationSheet : BottomSheetDialogFragment() {
                         }
                         setCurrent(key)
                         notifyDataSetChanged()
+                        (activity as? SaninAccountActivity)?.refreshUi()
                         toast("Updated")
                     } catch (e: Exception) {
                         toast(e.message ?: "Could not update")
