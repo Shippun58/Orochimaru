@@ -31,7 +31,7 @@ class CustomizationSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private var mode = "frames"
-    private val entries = mutableListOf<Pair<String?, JSONObject?>>()
+    private val entries = mutableListOf<Triple<String?, JSONObject?, Boolean>>()
     private lateinit var adapter: EntryAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,11 +70,7 @@ class CustomizationSheet : BottomSheetDialogFragment() {
         binding.customizeTabFrames.setTextColor(if (frames) onPrimary else onSurface)
         binding.customizeTabPlates.setBackgroundColor(if (!frames) primary else surface)
         binding.customizeTabPlates.setTextColor(if (!frames) onPrimary else onSurface)
-        binding.customizeRecycler.layoutManager = if (frames) {
-            GridLayoutManager(requireContext(), 3)
-        } else {
-            GridLayoutManager(requireContext(), 2)
-        }
+        binding.customizeRecycler.layoutManager = GridLayoutManager(requireContext(), if (frames) 3 else 2)
         binding.customizeLoading.visibility = View.VISIBLE
         lifecycleScope.launch {
             try {
@@ -88,12 +84,12 @@ class CustomizationSheet : BottomSheetDialogFragment() {
                 val level = 1 + SaninCloud.xp() / 500
                 val earned = SaninCloud.earnedBadges()
                 entries.clear()
-                entries.add(null to null)
+                entries.add(Triple(null, null, true))
                 defs.forEach { (key, def) ->
                     val badge = def.optString("required_badge")
                     val unlocked = level >= def.optInt("required_level", 1) &&
                         (badge.isBlank() || badge == "null" || earned.contains(badge))
-                    if (unlocked) entries.add(key to def)
+                    entries.add(Triple(key, def, unlocked))
                 }
                 adapter.setCurrent(current)
                 adapter.notifyDataSetChanged()
@@ -132,13 +128,30 @@ class CustomizationSheet : BottomSheetDialogFragment() {
                 setPadding(pad, pad, pad, pad)
             }
             val col = LinearLayout(parent.context).apply { orientation = LinearLayout.VERTICAL }
-            val img = ImageView(parent.context).apply {
+            val preview = FrameLayout(parent.context).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     if (mode == "frames") (76 * density).toInt() else (36 * density).toInt()
                 )
+            }
+            val img = ImageView(parent.context).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                )
                 scaleType = if (mode == "frames") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
             }
+            val lock = TextView(parent.context).apply {
+                textSize = 9f
+                setTextColor(requireContext().getThemeColor(R.attr.colorOnPrimaryContainer))
+                setBackgroundColor(requireContext().getThemeColor(R.attr.colorPrimaryContainer))
+                setPadding((6 * density).toInt(), (2 * density).toInt(), (6 * density).toInt(), (2 * density).toInt())
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.END }
+                visibility = View.GONE
+            }
+            preview.addView(img)
+            preview.addView(lock)
             val label = TextView(parent.context).apply {
                 textSize = 11f
                 setTextColor(onSurface)
@@ -149,25 +162,35 @@ class CustomizationSheet : BottomSheetDialogFragment() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = pad / 2 }
             }
-            col.addView(img)
+            col.addView(preview)
             col.addView(label)
             card.addView(col)
             FocusEffectUtil.applyFocusListener(card)
-            card.tag = Pair(img, label)
+            card.tag = Triple(img, lock, label)
             return VH(card)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
-            val (key, def) = entries[position]
+            val (key, def, unlocked) = entries[position]
             val card = holder.view as MaterialCardView
-            val pair = card.tag as Pair<ImageView, TextView>
+            val triple = card.tag as Triple<ImageView, TextView, TextView>
             val selected = key == current
-            pair.first.setImageDrawable(null)
-            if (def != null) pair.first.loadImage(def.optString("image_url"))
-            pair.second.text = def?.optString("name") ?: "None"
+            triple.first.setImageDrawable(null)
+            if (def != null) triple.first.loadImage(def.optString("image_url"))
+            triple.second.visibility = if (unlocked || def == null) View.GONE else View.VISIBLE
+            if (!unlocked && def != null) triple.second.text = "LV ${def.optInt("required_level", 1)}"
+            triple.third.text = def?.optString("name") ?: "None"
+            card.alpha = if (unlocked) 1f else 0.5f
             card.strokeColor = if (selected) requireContext().getThemeColor(R.attr.colorPrimary)
             else requireContext().getThemeColor(R.attr.colorOutlineVariant)
             card.setOnClickListener {
+                if (!unlocked) {
+                    val badge = def?.optString("required_badge").orEmpty()
+                    val req = "Unlocks at Level ${def?.optInt("required_level", 1)}" +
+                        if (badge.isNotBlank() && badge != "null") " + ${badge.replace('_', ' ')} badge" else ""
+                    toast(req)
+                    return@setOnClickListener
+                }
                 lifecycleScope.launch {
                     try {
                         withContext(Dispatchers.IO) {
