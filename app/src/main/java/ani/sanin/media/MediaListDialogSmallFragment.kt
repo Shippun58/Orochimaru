@@ -1,6 +1,7 @@
 package ani.sanin.media
 
 import android.graphics.Color
+import ani.sanin.connections.sanincloud.enqueueCloud
 import android.os.Build
 import android.os.Bundle
 import android.text.InputFilter.LengthFilter
@@ -233,6 +234,7 @@ class MediaListDialogSmallFragment : DialogFragment() {
                         start = startD,
                         end = endD
                     )
+                    media.enqueueCloud(status, progress, score, deleted = remove == true)
                 }
                 if (remove == true) {
                     PrefManager.setCustomVal("removeList", removeList.plus(media.id))

@@ -1,6 +1,7 @@
 package ani.sanin.media.anime
 import ani.sanin.isTvDevice
 import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudCache
 import ani.sanin.settings.AnimUtils
 import ani.sanin.ui.components.TomoeView
 
@@ -3125,6 +3126,7 @@ class ExoplayerView :
                     "position=${exoPlayer.currentPosition} duration=${exoPlayer.duration}"
             )
         }
+        saveCloudPlayback(posOverride = exoPlayer.currentPosition, durOverride = exoPlayer.duration)
         isPlayerPlaying = exoPlayer.playWhenReady
         playbackPosition = exoPlayer.currentPosition
         disappeared = false
@@ -3135,6 +3137,62 @@ class ExoplayerView :
         exoPlayer.release()
         mediaSession?.release()
         playerReleased = true
+    }
+
+    private var lastCloudResumeKey: String? = null
+
+    private fun cloudTarget(): Pair<Int, Long>? {
+        val malId = media.idMAL
+        return when {
+            media.id > 0 -> 0 to media.id.toLong()
+            malId != null && malId > 0 -> {
+                val tmdbType = TmdbStreamResolver.sessionFor(media.id)?.mediaType
+                (if (tmdbType == "tv") 2 else 1) to malId.toLong()
+            }
+            else -> null
+        }
+    }
+
+    private fun cloudEpisodeInfo(): Pair<Int, Int> {
+        val epStr = media.anime?.selectedEpisode
+        val parts = epStr?.split("E") ?: emptyList()
+        val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() ?: 0 else 0
+        val episode = epStr?.substringAfter("E")?.toIntOrNull() ?: epStr?.toIntOrNull() ?: 0
+        return season to episode
+    }
+
+    private fun saveCloudPlayback(completed: Boolean = false, posOverride: Long = -1L, durOverride: Long = -1L) {
+        if (!isInitialized || isLiveStream() ||
+            PrefManager.getVal<Boolean>(PrefName.Incognito) || !SaninCloud.isSignedIn()
+        ) return
+        val dur = if (durOverride >= 0) durOverride else exoPlayer.duration
+        if (dur <= 0L) return
+        val pos = if (completed) 0L else if (posOverride >= 0) posOverride else exoPlayer.currentPosition
+        val target = cloudTarget() ?: return
+        val (season, episode) = cloudEpisodeInfo()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            SaninCloud.enqueuePlayback(target.first, target.second, season, episode, pos, dur, completed)
+            runCatching { SaninCloud.syncNow() }
+        }
+    }
+
+    private fun applyCloudResume() {
+        if (!isInitialized || isLiveStream() || !SaninCloud.isSignedIn() ||
+            PrefManager.getVal<Boolean>(PrefName.Incognito)
+        ) return
+        val target = cloudTarget() ?: return
+        val (season, episode) = cloudEpisodeInfo()
+        val cached = SaninCloudCache.playback(target.first, target.second) ?: return
+        val pos = cached.optLong("position_ms")
+        val key = "${target.first}:${target.second}:$season:$episode"
+        if (pos <= 10000L || cached.optInt("season") != season || cached.optInt("episode") != episode ||
+            cached.optString("device_key") == SaninCloud.deviceKey() ||
+            lastCloudResumeKey == key || exoPlayer.currentPosition > 2000L
+        ) return
+        lastCloudResumeKey = key
+        exoPlayer.seekTo(pos)
+        val secs = pos / 1000
+        toast("Resumed from Sanin Cloud at ${secs / 60}:${(secs % 60).toString().padStart(2, '0')}")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -4466,6 +4524,7 @@ class ExoplayerView :
     }
 
     override fun onStop() {
+        saveCloudPlayback()
         val shouldPausePlayback =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 !isInPictureInPictureMode
@@ -5660,6 +5719,7 @@ class ExoplayerView :
         }
         if (playbackState == ExoPlayer.STATE_READY) {
             Logger.log("Player: READY on ep '$epLabel' duration=${exoPlayer.duration} pos=${exoPlayer.currentPosition}")
+            applyCloudResume()
             if (!userPaused) exoPlayer.play()
             if (episodeLength == 0f && !isLiveStream()) {
                 episodeLength = exoPlayer.duration.toFloat()
@@ -5680,6 +5740,7 @@ class ExoplayerView :
         }
         if (playbackState == Player.STATE_ENDED) {
             Logger.log("Player: ENDED on ep '$epLabel'")
+            saveCloudPlayback(completed = true)
 
             if (!isLiveStream()) clearAllTransientSubtitleCache()
             if (!isLiveStream() && PrefManager.getVal(PrefName.AutoPlay)) {

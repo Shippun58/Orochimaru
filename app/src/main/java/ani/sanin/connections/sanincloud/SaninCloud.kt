@@ -28,6 +28,9 @@ object SaninCloud {
     }
 
     private const val PENDING_KEY = "sanin_cloud_pending_v1"
+    private const val PENDING_BACKUP_KEY = "sanin_cloud_pending_backup"
+    private val queueLock = Any()
+    private val syncLock = Any()
 
     fun isSignedIn(): Boolean = PrefManager.getVal<String>(PrefName.SaninCloudAccessToken).isNotBlank()
 
@@ -90,38 +93,50 @@ object SaninCloud {
 
     fun nowIso(): String = isoFormat.format(Date())
 
-    private fun pending(): JSONObject {
+    private fun pending(): JSONObject = synchronized(queueLock) {
         val raw = PrefManager.getCustomVal(PENDING_KEY, "{}")
-        return try {
+        try {
             JSONObject(raw)
         } catch (_: Exception) {
+            PrefManager.setCustomVal(PENDING_BACKUP_KEY, raw)
             JSONObject()
         }
     }
 
-    private fun savePending(data: JSONObject) {
+    private fun savePending(data: JSONObject) = synchronized(queueLock) {
         PrefManager.setCustomVal(PENDING_KEY, data.toString())
     }
 
-    private fun queue(table: String, row: JSONObject, keyFields: JSONArray) {
+    private fun signature(row: JSONObject, keyFields: JSONArray): String = buildString {
+        for (i in 0 until keyFields.length()) {
+            append(row.optString(keyFields.getString(i)))
+            append(':')
+        }
+    }
+
+    private fun removePushed(table: String, pushed: JSONArray, keyFields: JSONArray) = synchronized(queueLock) {
+        val data = pending()
+        val list = data.optJSONArray(table) ?: return@synchronized
+        val pushedSignatures = (0 until pushed.length()).mapNotNull { i ->
+            pushed.optJSONObject(i)?.let { signature(it, keyFields) }
+        }.toSet()
+        val remaining = JSONArray()
+        for (i in 0 until list.length()) {
+            val row = list.optJSONObject(i) ?: continue
+            if (signature(row, keyFields) !in pushedSignatures) remaining.put(row)
+        }
+        data.put(table, remaining)
+        savePending(data)
+    }
+
+    private fun queue(table: String, row: JSONObject, keyFields: JSONArray) = synchronized(queueLock) {
         val data = pending()
         val list = data.optJSONArray(table) ?: JSONArray()
-        val signature = buildString {
-            for (i in 0 until keyFields.length()) {
-                append(row.optString(keyFields.getString(i)))
-                append(':')
-            }
-        }
+        val sig = signature(row, keyFields)
         var replaced = false
         for (i in 0 until list.length()) {
             val existing = list.optJSONObject(i) ?: continue
-            val existingSignature = buildString {
-                for (k in 0 until keyFields.length()) {
-                    append(existing.optString(keyFields.getString(k)))
-                    append(':')
-                }
-            }
-            if (existingSignature == signature) {
+            if (signature(existing, keyFields) == sig) {
                 list.put(i, row)
                 replaced = true
                 break
@@ -312,14 +327,21 @@ object SaninCloud {
         clearLocalProfile()
     }
 
-    private fun pushTable(table: String, rows: JSONArray, onConflict: String) {
-        if (rows.length() == 0) return
-        call(
-            "POST",
-            "/rest/v1/$table?on_conflict=$onConflict",
-            rows,
-            prefer = "resolution=merge-duplicates,return=minimal"
-        )
+    private fun pushTable(table: String, rows: JSONArray, onConflict: String): JSONArray {
+        val pushed = JSONArray()
+        for (start in rows.length() downTo 1 step 100) {
+            val chunk = JSONArray()
+            val from = maxOf(0, start - 100)
+            for (i in from until start) chunk.put(rows.get(i))
+            call(
+                "POST",
+                "/rest/v1/$table?on_conflict=$onConflict",
+                chunk,
+                prefer = "resolution=merge-duplicates,return=minimal"
+            )
+            for (i in 0 until chunk.length()) pushed.put(chunk.get(i))
+        }
+        return pushed
     }
 
     private fun pullTable(table: String, since: String, limit: Int = 500): JSONArray {
@@ -333,47 +355,45 @@ object SaninCloud {
 
     suspend fun syncNow() = withContext(Dispatchers.IO) {
         if (!isSignedIn()) return@withContext
-        val since = PrefManager.getVal<String>(PrefName.SaninCloudLastSync)
-        val data = pending()
-        pushTable(
-            "library_entries",
-            data.optJSONArray("library_entries") ?: JSONArray(),
-            "user_id,media_type,external_id"
-        )
-        pushTable(
-            "playback_state",
-            data.optJSONArray("playback_state") ?: JSONArray(),
-            "user_id,media_type,external_id"
-        )
-        pushTable(
-            "user_repositories",
-            data.optJSONArray("user_repositories") ?: JSONArray(),
-            "user_id,repo_type,url"
-        )
+        synchronized(syncLock) {
+            val since = PrefManager.getVal<String>(PrefName.SaninCloudLastSync)
+            val data = pending()
+            val tables = listOf(
+                Triple("library_entries", "user_id,media_type,external_id", JSONArray(listOf("media_type", "external_id"))),
+                Triple("playback_state", "user_id,media_type,external_id", JSONArray(listOf("media_type", "external_id"))),
+                Triple("user_repositories", "user_id,repo_type,url", JSONArray(listOf("repo_type", "url")))
+            )
+            for ((table, conflict, keys) in tables) {
+                val rows = data.optJSONArray(table) ?: JSONArray()
+                if (rows.length() == 0) continue
+                runCatching {
+                    val pushed = pushTable(table, rows, conflict)
+                    removePushed(table, pushed, keys)
+                }
+            }
 
-        val device = JSONObject().apply {
-            put("device_key", deviceKey())
-            put("device_type", deviceType())
-            put("last_seen_at", nowIso())
-        }
-        call(
-            "POST",
-            "/rest/v1/devices?on_conflict=user_id,device_key",
-            JSONArray().put(device),
-            prefer = "resolution=merge-duplicates,return=minimal"
-        )
+            val device = JSONObject().apply {
+                put("device_key", deviceKey())
+                put("device_type", deviceType())
+                put("last_seen_at", nowIso())
+            }
+            runCatching {
+                call(
+                    "POST",
+                    "/rest/v1/devices?on_conflict=user_id,device_key",
+                    JSONArray().put(device),
+                    prefer = "resolution=merge-duplicates,return=minimal"
+                )
+            }
 
-        if (since.isNotBlank()) {
-            pullTable("library_entries", since)
-            pullTable("playback_state", since)
-            pullTable("user_repositories", since)
+            val pullsOk = if (since.isNotBlank()) {
+                val a = runCatching { SaninCloudCache.save("library_entries", pullTable("library_entries", since)) }
+                val b = runCatching { SaninCloudCache.save("playback_state", pullTable("playback_state", since)) }
+                val c = runCatching { pullTable("user_repositories", since) }
+                a.isSuccess && b.isSuccess && c.isSuccess
+            } else true
+            if (pullsOk) PrefManager.setVal(PrefName.SaninCloudLastSync, nowIso())
         }
-        PrefManager.setVal(PrefName.SaninCloudLastSync, nowIso())
-        savePending(JSONObject().apply {
-            put("library_entries", JSONArray())
-            put("playback_state", JSONArray())
-            put("user_repositories", JSONArray())
-        })
         runCatching { evaluateBadges() }
         runCatching { refreshProfile() }
     }
@@ -497,6 +517,7 @@ object SaninCloud {
         PrefManager.setVal(PrefName.SaninCloudDecoration, "")
         PrefManager.setVal(PrefName.SaninCloudNameplate, "")
         PrefManager.setVal(PrefName.SaninCloudBannerUrl, "")
+        SaninCloudCache.clear()
         PrefManager.setVal(PrefName.SaninCloudUsername, "")
         PrefManager.setVal(PrefName.SaninCloudAvatarUrl, "")
         PrefManager.setVal(PrefName.SaninCloudXp, 0)
