@@ -96,10 +96,10 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
     }
 
     private fun updateControls() {
-        val primary = getThemeColor(R.attr.colorPrimary)
-        val onPrimary = getThemeColor(R.attr.colorOnPrimary)
-        val surface = getThemeColor(R.attr.colorSurfaceVariant)
-        val onSurface = getThemeColor(R.attr.colorOnSurface)
+        val primary = requireContext().getThemeColor(R.attr.colorPrimary)
+        val onPrimary = requireContext().getThemeColor(R.attr.colorOnPrimary)
+        val surface = requireContext().getThemeColor(R.attr.colorSurfaceVariant)
+        val onSurface = requireContext().getThemeColor(R.attr.colorOnSurface)
         val pills = listOf(
             binding.bannerPillAll to "All",
             binding.bannerPillGif to "GIF",
@@ -169,19 +169,19 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val density = parent.resources.displayMetrics.density
             val pad = (12 * density).toInt()
-            val surface = getThemeColor(R.attr.colorSurfaceVariant)
-            val onSurface = getThemeColor(R.attr.colorOnSurface)
-            val primary = getThemeColor(R.attr.colorPrimary)
-            val onPrimary = getThemeColor(R.attr.colorOnPrimary)
+            val surface = requireContext().getThemeColor(R.attr.colorSurfaceVariant)
+            val onSurface = requireContext().getThemeColor(R.attr.colorOnSurface)
+            val primary = requireContext().getThemeColor(R.attr.colorPrimary)
+            val onPrimary = requireContext().getThemeColor(R.attr.colorOnPrimary)
             val card = MaterialCardView(parent.context).apply {
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = pad }
                 setCardBackgroundColor(surface)
-                cornerRadius = 16f * density
+                setCornerRadius(16f * density)
                 cardElevation = 0f
                 strokeWidth = (1 * density).toInt()
-                strokeColor = getThemeColor(R.attr.colorOutlineVariant)
+                strokeColor = requireContext().getThemeColor(R.attr.colorOutlineVariant)
                 setPadding(pad, pad, pad, pad)
             }
             val col = LinearLayout(parent.context).apply { orientation = LinearLayout.VERTICAL }
@@ -229,7 +229,6 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
                 isAllCaps = false
                 textSize = 11f
                 minWidth = 0
-                cornerRadius = 16
                 setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
             }
             val downloadButton = MaterialButton(parent.context).apply {
@@ -237,7 +236,6 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
                 isAllCaps = false
                 textSize = 11f
                 minWidth = 0
-                cornerRadius = 16
                 setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -271,10 +269,10 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
             badge.text = formatLabel
             name.text = title
             val active = SaninCloud.bannerUrl() == url
-            card.strokeColor = if (active) getThemeColor(R.attr.colorPrimary) else getThemeColor(R.attr.colorOutlineVariant)
+            card.strokeColor = if (active) requireContext().getThemeColor(R.attr.colorPrimary) else requireContext().getThemeColor(R.attr.colorOutlineVariant)
             saveButton.text = if (active) "Active" else "Use"
-            saveButton.setBackgroundColor(if (active) getThemeColor(R.attr.colorPrimary) else getThemeColor(R.attr.colorSurfaceVariant))
-            saveButton.setTextColor(if (active) getThemeColor(R.attr.colorOnPrimary) else getThemeColor(R.attr.colorOnSurface))
+            saveButton.setBackgroundColor(if (active) requireContext().getThemeColor(R.attr.colorPrimary) else requireContext().getThemeColor(R.attr.colorSurfaceVariant))
+            saveButton.setTextColor(if (active) requireContext().getThemeColor(R.attr.colorOnPrimary) else requireContext().getThemeColor(R.attr.colorOnSurface))
 
             saveButton.setOnClickListener {
                 lifecycleScope.launch {

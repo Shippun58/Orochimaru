@@ -22,7 +22,7 @@ object BannerLibrary {
     }
 
     fun formatOf(item: JSONObject): String =
-        if (item.optString("image").endsWith(".gif", ignoreMissing = true)) "GIF" else "IMAGE"
+        if (item.optString("image").endsWith(".gif", ignoreCase = true)) "GIF" else "IMAGE"
 
     suspend fun fetch(page: Int, format: String, sortLabel: String): JSONObject = withContext(Dispatchers.IO) {
         val tag = if (format == "GIF") "gif" else "latest"

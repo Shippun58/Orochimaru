@@ -77,8 +77,8 @@ class PfpLibraryActivity : AppCompatActivity() {
                     rightMargin = if (index < sources.size - 1) pad else 0
                 }
                 setOnClickListener {
-                    tabs.forEachIndexed { i, child ->
-                        val b = child as MaterialButton
+                    for (i in 0 until tabs.childCount) {
+                        val b = tabs.getChildAt(i) as MaterialButton
                         b.setBackgroundColor(if (i == index) primary else surface)
                         b.setTextColor(if (i == index) getThemeColor(R.attr.colorOnPrimary) else onSurface)
                     }
