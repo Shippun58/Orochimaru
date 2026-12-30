@@ -67,7 +67,7 @@ object BannerLibrary {
         SaninCloud.call(
             "POST",
             "/rest/v1/user_banners?on_conflict=user_id,slug",
-            JSONObject().put("rows", JSONArray().put(row)),
+            JSONArray().put(row),
             prefer = "resolution=merge-duplicates,return=minimal"
         )
         setActiveBanner(image)

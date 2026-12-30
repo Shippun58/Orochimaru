@@ -210,7 +210,7 @@ object SaninCloud {
         queue("user_repositories", row, JSONArray(listOf("repo_type", "url")))
     }
 
-    fun call(method: String, path: String, body: JSONObject? = null, authenticated: Boolean = true, prefer: String? = null): String {
+    fun call(method: String, path: String, body: Any? = null, authenticated: Boolean = true, prefer: String? = null): String {
         val builder = Request.Builder().url("$baseUrl$path")
         builder.addHeader("apikey", publishableKey)
         if (authenticated) {
@@ -287,11 +287,10 @@ object SaninCloud {
 
     private fun pushTable(table: String, rows: JSONArray, onConflict: String) {
         if (rows.length() == 0) return
-        val payload = JSONObject().put("rows", rows)
         call(
             "POST",
             "/rest/v1/$table?on_conflict=$onConflict",
-            payload,
+            rows,
             prefer = "resolution=merge-duplicates,return=minimal"
         )
     }
@@ -333,7 +332,7 @@ object SaninCloud {
         call(
             "POST",
             "/rest/v1/devices?on_conflict=user_id,device_key",
-            JSONObject().put("rows", JSONArray().put(device)),
+            JSONArray().put(device),
             prefer = "resolution=merge-duplicates,return=minimal"
         )
 

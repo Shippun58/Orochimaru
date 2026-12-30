@@ -6,14 +6,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.GridLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updateLayoutParams
@@ -23,7 +18,6 @@ import ani.sanin.connections.sanincloud.badgeChip
 import ani.sanin.connections.sanincloud.rankForLevel
 import ani.sanin.connections.sanincloud.showBadgeDetails
 import ani.sanin.databinding.ActivitySaninAccountBinding
-import ani.sanin.getThemeColor
 import ani.sanin.R
 import ani.sanin.initActivity
 import ani.sanin.loadImage
@@ -88,8 +82,12 @@ class SaninAccountActivity : AppCompatActivity() {
 
         binding.saninChangeAvatar.setOnClickListener { avatarPicker.launch("image/*") }
         binding.saninUsernameText.setOnClickListener { showUsernameEditor() }
-        binding.saninFrameButton.setOnClickListener { showCustomizationPicker(decoration = true) }
-        binding.saninNameplateButton.setOnClickListener { showCustomizationPicker(decoration = false) }
+        binding.saninFrameButton.setOnClickListener {
+            CustomizationSheet().apply { arguments = android.os.Bundle().apply { putString("mode", "frames") } }.show(supportFragmentManager, "customize")
+        }
+        binding.saninNameplateButton.setOnClickListener {
+            CustomizationSheet().apply { arguments = android.os.Bundle().apply { putString("mode", "plates") } }.show(supportFragmentManager, "customize")
+        }
         binding.saninBannerButton.setOnClickListener {
             BannerLibrarySheet().show(supportFragmentManager, "banners")
         }
@@ -207,111 +205,6 @@ class SaninAccountActivity : AppCompatActivity() {
         }
     }
 
-    private fun isUnlocked(def: org.json.JSONObject): Boolean {
-        val level = 1 + SaninCloud.xp() / 500
-        if (level < def.optInt("required_level", 1)) return false
-        val badge = def.optString("required_badge")
-        return badge.isBlank() || badge == "null" || SaninCloud.earnedBadges().contains(badge)
-    }
-
-    private fun showCustomizationPicker(decoration: Boolean) {
-        if (!SaninCloud.isSignedIn()) return
-        val defs = if (decoration) SaninCloud.decorationDefinitions else SaninCloud.nameplateDefinitions
-        val current = if (decoration) SaninCloud.decoration() else SaninCloud.nameplate()
-        val density = resources.displayMetrics.density
-        val pad = (8 * density).toInt()
-        val gap = (8 * density).toInt()
-        val previewW = if (decoration) (64 * density).toInt() else (110 * density).toInt()
-        val previewH = if (decoration) (64 * density).toInt() else (32 * density).toInt()
-        val surface = getThemeColor(R.attr.colorSurfaceVariant)
-        val onSurface = getThemeColor(R.attr.colorOnSurface)
-        val primary = getThemeColor(android.R.attr.colorPrimary)
-
-        val grid = GridLayout(this).apply {
-            columnCount = 3
-            orientation = GridLayout.HORIZONTAL
-        }
-        val scroll = ScrollView(this).apply {
-            setPadding((12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt(), (12 * density).toInt())
-            addView(grid)
-        }
-        var dialog: AlertDialog? = null
-
-        fun addCard(key: String?, def: JSONObject?) {
-            val unlocked = def == null || isUnlocked(def)
-            val selected = key == current
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                isFocusable = true
-                alpha = if (unlocked) 1f else 0.35f
-                setPadding(pad, pad, pad, pad)
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(surface)
-                    cornerRadius = 14f * density
-                    if (selected) setStroke((2 * density).toInt(), primary)
-                }
-            }
-            val img = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(previewW, previewH)
-                scaleType = if (decoration) ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
-                if (def == null) {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = if (decoration) android.graphics.drawable.GradientDrawable.OVAL else android.graphics.drawable.GradientDrawable.RECTANGLE
-                        setColor(primary and 0x33FFFFFF)
-                        cornerRadius = 10f * density
-                    }
-                } else {
-                    loadImage(def.optString("image_url"))
-                }
-            }
-            val label = TextView(this).apply {
-                text = def?.optString("name") ?: "None"
-                textSize = 11f
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                setTextColor(onSurface)
-                layoutParams = LinearLayout.LayoutParams(previewW, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = (6 * density).toInt()
-                }
-            }
-            card.addView(img)
-            card.addView(label)
-            card.setOnClickListener {
-                if (!unlocked) {
-                    val badge = def?.optString("required_badge").orEmpty()
-                    val req = "Unlocks at Level ${def?.optInt("required_level", 1)}" +
-                        if (badge.isNotBlank() && badge != "null") " with the ${badge.replace('_', ' ')} badge" else ""
-                    toast(req)
-                    return@setOnClickListener
-                }
-                dialog?.dismiss()
-                lifecycleScope.launch {
-                    withContext(Dispatchers.IO) {
-                        if (decoration) SaninCloud.saveCustomization(key, SaninCloud.nameplate())
-                        else SaninCloud.saveCustomization(SaninCloud.decoration(), key)
-                    }
-                    renderProfile()
-                    toast(if (decoration) "Frame updated" else "Nameplate updated")
-                }
-            }
-            grid.addView(card, GridLayout.LayoutParams().apply {
-                width = 0
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(gap, gap, gap, gap)
-            })
-        }
-
-        addCard(null, null)
-        defs.forEach { (key, def) -> addCard(key, def) }
-        dialog = AlertDialog.Builder(this)
-            .setTitle(if (decoration) "Avatar Frame" else "Nameplate")
-            .setView(scroll)
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
     private fun showUsernameEditor() {
         if (!SaninCloud.isSignedIn()) return
         val input = android.widget.EditText(this).apply {
@@ -392,15 +285,15 @@ class SaninAccountActivity : AppCompatActivity() {
                 toast(if (signUp) "Account created" else "Signed in")
                 refresh()
             } catch (e: Exception) {
+                val raw = e.message.orEmpty().lowercase()
                 val message = when {
-                    e.message.orEmpty().contains("Invalid login credentials") ->
+                    "invalid login credentials" in raw ->
                         "No account with that email and password — tap Create Account"
-                    e.message.orEmpty().contains("User already registered") ->
+                    "already registered" in raw || "already been registered" in raw || "repeated_signup" in raw ->
                         "Account already exists — tap Log In"
-                    e.message.orEmpty().contains("Password should be") ->
+                    "password should be" in raw ->
                         "Password must be at least 6 characters"
-                    e.message.orEmpty().contains("Failed to connect") ||
-                        e.message.orEmpty().contains("timeout") ->
+                    "failed to connect" in raw || "timeout" in raw ->
                         "Could not reach Sanin Cloud — check your connection"
                     else -> "Could not sign in: ${e.message}"
                 }
