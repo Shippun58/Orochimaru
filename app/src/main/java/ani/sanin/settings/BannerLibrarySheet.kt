@@ -178,7 +178,7 @@ class BannerLibrarySheet : BottomSheetDialogFragment() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { bottomMargin = pad }
                 setCardBackgroundColor(surface)
-                setCornerRadius(16f * density)
+                cornerRadius = 16f * density
                 cardElevation = 0f
                 strokeWidth = (1 * density).toInt()
                 strokeColor = requireContext().getThemeColor(R.attr.colorOutlineVariant)
