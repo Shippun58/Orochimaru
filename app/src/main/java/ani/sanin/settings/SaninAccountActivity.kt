@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream
 class SaninAccountActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySaninAccountBinding
     private var badgeCatalog: Map<String, JSONObject> = emptyMap()
+    private var resetMode = false
 
     private val avatarPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -74,6 +75,8 @@ class SaninAccountActivity : AppCompatActivity() {
             binding.saninBannerButton,
             binding.saninLoginButton,
             binding.saninSignUpButton,
+            binding.saninForgotButton,
+            binding.saninResetButton,
             binding.saninLogoutButton,
             borderColor = Color.WHITE,
             cornerRadiusPx = 24f * resources.displayMetrics.density
@@ -95,27 +98,87 @@ class SaninAccountActivity : AppCompatActivity() {
         }
         binding.saninLoginButton.setOnClickListener { submit(signUp = false) }
         binding.saninSignUpButton.setOnClickListener { submit(signUp = true) }
+        binding.saninForgotButton.setOnClickListener { forgotPassword() }
+        binding.saninResetButton.setOnClickListener { saveNewPassword() }
         binding.saninLogoutButton.setOnClickListener {
             SaninCloud.signOut()
             badgeCatalog = emptyMap()
             refresh()
             toast("Logged out of Sanin Account")
         }
+        handleResetIntent(intent)
         refresh()
+    }
+
+    private fun handleResetIntent(data: android.content.Intent?) {
+        val uri = data?.data ?: return
+        val params = android.net.Uri.parse("?" + (uri.fragment ?: uri.query.orEmpty()))
+        val access = params.getQueryParameter("access_token")
+        val refresh = params.getQueryParameter("refresh_token")
+        if (access.isNullOrBlank()) return
+        SaninCloud.applyRecoveryTokens(access, refresh.orEmpty())
+        resetMode = true
+        binding.saninAccountStatus.text = "Choose a new password for your account"
+    }
+
+    private fun forgotPassword() {
+        val email = binding.saninEmailInput.text?.toString()?.trim().orEmpty()
+        if (email.isBlank() || !email.contains("@")) {
+            binding.saninEmailLayout.error = "Enter your account email first"
+            return
+        }
+        binding.saninEmailLayout.error = null
+        binding.saninForgotButton.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { SaninCloud.recoverPassword(email) }
+                toast("If an account exists, a reset link was sent — check your email")
+                binding.saninAccountStatus.text = "Reset link sent to $email"
+            } catch (e: Exception) {
+                toast(e.message ?: "Could not send reset link")
+            } finally {
+                binding.saninForgotButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun saveNewPassword() {
+        val password = binding.saninPasswordInput.text?.toString().orEmpty()
+        if (password.length < 8) {
+            binding.saninPasswordLayout.error = "At least 8 characters"
+            return
+        }
+        binding.saninPasswordLayout.error = null
+        binding.saninResetButton.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { SaninCloud.updatePassword(password) }
+                resetMode = false
+                refresh()
+                toast("Password updated")
+            } catch (e: Exception) {
+                toast(e.message ?: "Could not update password")
+                binding.saninResetButton.isEnabled = true
+            }
+        }
     }
 
     private fun refresh() {
         val signedIn = SaninCloud.isSignedIn()
-        binding.saninAccountStatus.text = if (signedIn) {
+        binding.saninAccountStatus.text = if (resetMode) {
+            "Choose a new password for your account"
+        } else if (signedIn) {
             "Signed in as ${SaninCloud.email() ?: "Sanin Account"} — cloud sync is active"
         } else {
             "Create an account or log in to sync across your devices"
         }
-        binding.saninEmailLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.saninEmailLayout.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
         binding.saninPasswordLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
-        binding.saninLoginButton.visibility = if (signedIn) View.GONE else View.VISIBLE
-        binding.saninSignUpButton.visibility = if (signedIn) View.GONE else View.VISIBLE
-        binding.saninLogoutButton.visibility = if (signedIn) View.VISIBLE else View.GONE
+        binding.saninLoginButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
+        binding.saninSignUpButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
+        binding.saninForgotButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
+        binding.saninResetButton.visibility = if (resetMode) View.VISIBLE else View.GONE
+        binding.saninLogoutButton.visibility = if (signedIn && !resetMode) View.VISIBLE else View.GONE
         binding.saninChangeAvatar.visibility = if (signedIn) View.VISIBLE else View.GONE
         renderProfile()
         if (signedIn) loadProfile()
@@ -272,8 +335,8 @@ class SaninAccountActivity : AppCompatActivity() {
             binding.saninEmailLayout.error = "Enter a valid email"
             return
         }
-        if (password.length < 6) {
-            binding.saninPasswordLayout.error = "At least 6 characters"
+        if (password.length < 8) {
+            binding.saninPasswordLayout.error = "At least 8 characters"
             return
         }
         binding.saninEmailLayout.error = null

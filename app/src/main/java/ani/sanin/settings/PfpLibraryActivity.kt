@@ -2,6 +2,7 @@ package ani.sanin.settings
 
 import android.os.Bundle
 import android.view.ViewGroup
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -13,6 +14,7 @@ import ani.sanin.R
 import ani.sanin.getThemeColor
 import ani.sanin.initActivity
 import ani.sanin.navBarHeight
+import ani.sanin.openLinkInBrowser
 import ani.sanin.statusBarHeight
 import ani.sanin.themes.ThemeManager
 import com.google.android.material.button.MaterialButton
@@ -62,6 +64,15 @@ class PfpLibraryActivity : AppCompatActivity() {
         }
         onBackPressedDispatcher.addCallback(this, backCallback)
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val host = request?.url?.host.orEmpty()
+                if (host == "discordpfp.gg" || host.endsWith(".discordpfp.gg") || host == "cdn.pfps.gg") {
+                    return false
+                }
+                openLinkInBrowser(request?.url.toString())
+                return true
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 backCallback.isEnabled = webView.canGoBack()
             }

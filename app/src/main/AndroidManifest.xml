@@ -115,7 +115,15 @@
             android:parentActivityName=".MainActivity" />
         <activity
             android:name=".settings.SaninAccountActivity"
-            android:parentActivityName=".settings.SettingsAccountActivity" />
+            android:parentActivityName=".settings.SettingsAccountActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sanin" android:host="password-reset" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".settings.PfpLibraryActivity"
             android:parentActivityName=".settings.SettingsAccountActivity" />

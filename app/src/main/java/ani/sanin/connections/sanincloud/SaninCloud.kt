@@ -279,6 +279,19 @@ object SaninCloud {
         refreshSessionBlocking()
     }
 
+    suspend fun recoverPassword(email: String) = withContext(Dispatchers.IO) {
+        call("POST", "/auth/v1/recover", JSONObject().put("email", email.trim()), authenticated = false)
+    }
+
+    suspend fun updatePassword(password: String) = withContext(Dispatchers.IO) {
+        call("PUT", "/auth/v1/user", JSONObject().put("password", password))
+    }
+
+    fun applyRecoveryTokens(access: String, refresh: String) {
+        PrefManager.setVal(PrefName.SaninCloudAccessToken, access)
+        PrefManager.setVal(PrefName.SaninCloudRefreshToken, refresh)
+    }
+
     private fun refreshSessionBlocking() {
         val refresh = PrefManager.getVal<String>(PrefName.SaninCloudRefreshToken)
         if (refresh.isBlank()) throw IllegalStateException("No refresh token")
