@@ -228,7 +228,7 @@ object SaninCloud {
                 PrefManager.getVal<String>(PrefName.SaninCloudRefreshToken).isNotBlank()
             ) {
                 try {
-                    refreshSession()
+                    refreshSessionBlocking()
                     return call(method, path, body, authenticated, prefer, retryAuth = false)
                 } catch (_: Exception) {
                     throw IllegalStateException("Session expired — please log in again")
@@ -276,6 +276,10 @@ object SaninCloud {
     }
 
     suspend fun refreshSession() = withContext(Dispatchers.IO) {
+        refreshSessionBlocking()
+    }
+
+    private fun refreshSessionBlocking() {
         val refresh = PrefManager.getVal<String>(PrefName.SaninCloudRefreshToken)
         if (refresh.isBlank()) throw IllegalStateException("No refresh token")
         val body = JSONObject().apply {
