@@ -67,6 +67,7 @@ class SaninAccountActivity : AppCompatActivity() {
 
         FocusEffectUtil.applyFocusListener(
             binding.saninAccountBack,
+            binding.saninAvatar,
             binding.saninChangeAvatar,
             binding.saninFrameButton,
             binding.saninNameplateButton,
@@ -81,6 +82,7 @@ class SaninAccountActivity : AppCompatActivity() {
         TvKeyboardUtil.setupTvInput(binding.saninPasswordInput)
 
         binding.saninChangeAvatar.setOnClickListener { avatarPicker.launch("image/*") }
+        binding.saninAvatar.setOnClickListener { avatarPicker.launch("image/*") }
         binding.saninUsernameText.setOnClickListener { showUsernameEditor() }
         binding.saninFrameButton.setOnClickListener {
             CustomizationSheet().apply { arguments = android.os.Bundle().apply { putString("mode", "frames") } }.show(supportFragmentManager, "customize")
