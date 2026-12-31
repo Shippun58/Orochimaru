@@ -22,6 +22,7 @@ import ani.sanin.connections.sanincloud.rankForLevel
 import ani.sanin.connections.sanincloud.showBadgeDetails
 import ani.sanin.databinding.ActivitySaninAccountBinding
 import ani.sanin.R
+import ani.sanin.getThemeColor
 import ani.sanin.initActivity
 import ani.sanin.loadImage
 import ani.sanin.navBarHeight
