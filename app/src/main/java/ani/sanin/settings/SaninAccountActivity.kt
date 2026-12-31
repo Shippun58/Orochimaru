@@ -1,5 +1,8 @@
 package ani.sanin.settings
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -37,6 +40,7 @@ class SaninAccountActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySaninAccountBinding
     private var badgeCatalog: Map<String, JSONObject> = emptyMap()
     private var resetMode = false
+    private var authSignUp = true
 
     private val avatarPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -77,6 +81,7 @@ class SaninAccountActivity : AppCompatActivity() {
             binding.saninSignUpButton,
             binding.saninForgotButton,
             binding.saninResetButton,
+            binding.saninAuthToggle,
             binding.saninLogoutButton,
             borderColor = Color.WHITE,
             cornerRadiusPx = 24f * resources.displayMetrics.density
@@ -96,8 +101,10 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninBannerButton.setOnClickListener {
             BannerLibrarySheet().show(supportFragmentManager, "banners")
         }
-        binding.saninLoginButton.setOnClickListener { submit(signUp = false) }
-        binding.saninSignUpButton.setOnClickListener { submit(signUp = true) }
+        binding.saninTriangleBottom.flipped = true
+        binding.saninLoginButton.setOnClickListener { submit(signUp = authSignUp) }
+        binding.saninSignUpButton.setOnClickListener { submit(signUp = authSignUp) }
+        binding.saninAuthToggle.setOnClickListener { animateAuthSwitch(!authSignUp) }
         binding.saninForgotButton.setOnClickListener { forgotPassword() }
         binding.saninResetButton.setOnClickListener { saveNewPassword() }
         binding.saninLogoutButton.setOnClickListener {
@@ -163,6 +170,46 @@ class SaninAccountActivity : AppCompatActivity() {
         }
     }
 
+    private fun animateAuthSwitch(next: Boolean) {
+        val wrap = binding.saninAuthWrap
+        if (wrap.width == 0 || !binding.saninAuthToggle.isEnabled) return
+        binding.saninAuthToggle.isEnabled = false
+        val d = resources.displayMetrics.density
+        val offset = 42 * d + 12 * d
+        val dx = wrap.width / 2f - offset - 4 * d
+        val dy = wrap.height / 2f - offset - 4 * d
+
+        fun apply(p: Float) {
+            binding.saninTriangleTop.translationX = dx * p
+            binding.saninTriangleTop.translationY = dy * p
+            binding.saninTriangleBottom.translationX = -dx * p
+            binding.saninTriangleBottom.translationY = -dy * p
+            binding.saninTransitionRing.alpha = if (p > 0.45f) (1f - p) * 1.8f else 0f
+            val s = 0.4f + p * 1.1f
+            binding.saninTransitionRing.scaleX = s
+            binding.saninTransitionRing.scaleY = s
+            binding.saninAuthCard.alpha = 1f - 0.35f * p
+        }
+
+        val forward = ValueAnimator.ofFloat(0f, 1f).apply { duration = 380L }
+        forward.addUpdateListener { apply(it.animatedValue as Float) }
+        forward.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                authSignUp = next
+                refresh()
+                val back = ValueAnimator.ofFloat(1f, 0f).apply { duration = 380L }
+                back.addUpdateListener { apply(it.animatedValue as Float) }
+                back.addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(a: Animator) {
+                        binding.saninAuthToggle.isEnabled = true
+                    }
+                })
+                back.start()
+            }
+        })
+        forward.start()
+    }
+
     private fun refresh() {
         val signedIn = SaninCloud.isSignedIn()
         binding.saninAccountStatus.text = if (resetMode) {
@@ -172,11 +219,32 @@ class SaninAccountActivity : AppCompatActivity() {
         } else {
             "Create an account or log in to sync across your devices"
         }
+        val authVisible = !signedIn && !resetMode
+        binding.saninAuthTitle.text = if (authSignUp) "Create Account" else "Welcome Back"
+        binding.saninAuthTitle.visibility = if (authVisible) View.VISIBLE else View.GONE
         binding.saninEmailLayout.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
         binding.saninPasswordLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
-        binding.saninLoginButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
-        binding.saninSignUpButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
-        binding.saninForgotButton.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
+        binding.saninSignUpButton.visibility = if (authVisible && authSignUp) View.VISIBLE else View.GONE
+        binding.saninLoginButton.visibility = if (authVisible && !authSignUp) View.VISIBLE else View.GONE
+        binding.saninForgotButton.visibility = if (authVisible && !authSignUp) View.VISIBLE else View.GONE
+        binding.saninAuthToggle.text = if (authSignUp) {
+            "Already have an account? Sign In"
+        } else {
+            "New to Sanin? Create Account"
+        }
+        binding.saninAuthToggle.visibility = if (authVisible) View.VISIBLE else View.GONE
+        binding.saninTriangleTop.translationX = 0f
+        binding.saninTriangleTop.translationY = 0f
+        binding.saninTriangleBottom.translationX = 0f
+        binding.saninTriangleBottom.translationY = 0f
+        binding.saninTriangleTop.visibility = if (authVisible) View.VISIBLE else View.GONE
+        binding.saninTriangleBottom.visibility = if (authVisible) View.VISIBLE else View.GONE
+        binding.saninTransitionRing.alpha = 0f
+        binding.saninTransitionRing.scaleX = 1f
+        binding.saninTransitionRing.scaleY = 1f
+        binding.saninAuthCard.alpha = 1f
+        binding.saninTransitionRing.visibility = if (authVisible) View.VISIBLE else View.GONE
+        binding.saninTransitionLabel.visibility = View.GONE
         binding.saninResetButton.visibility = if (resetMode) View.VISIBLE else View.GONE
         binding.saninLogoutButton.visibility = if (signedIn && !resetMode) View.VISIBLE else View.GONE
         binding.saninChangeAvatar.visibility = if (signedIn) View.VISIBLE else View.GONE
@@ -328,6 +396,48 @@ class SaninAccountActivity : AppCompatActivity() {
         return out.toByteArray()
     }
 
+    private fun playLoginTransition(label: String) {
+        val wrap = binding.saninAuthWrap
+        val d = resources.displayMetrics.density
+        val offset = 42 * d + 12 * d
+        val dx = if (wrap.width > 0) wrap.width / 2f - offset - 4 * d else 0f
+        val dy = if (wrap.height > 0) wrap.height / 2f - offset - 4 * d else 0f
+        binding.saninTriangleTop.visibility = View.VISIBLE
+        binding.saninTriangleBottom.visibility = View.VISIBLE
+        binding.saninTransitionRing.visibility = View.VISIBLE
+        binding.saninTransitionLabel.text = label
+        binding.saninTransitionLabel.visibility = View.VISIBLE
+        binding.saninAuthTitle.visibility = View.GONE
+        binding.saninAccountStatus.visibility = View.GONE
+        binding.saninEmailLayout.visibility = View.GONE
+        binding.saninPasswordLayout.visibility = View.GONE
+        binding.saninSignUpButton.visibility = View.GONE
+        binding.saninLoginButton.visibility = View.GONE
+        binding.saninForgotButton.visibility = View.GONE
+        binding.saninAuthToggle.visibility = View.GONE
+
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply { duration = 420L }
+        anim.addUpdateListener { a ->
+            val p = a.animatedValue as Float
+            binding.saninTriangleTop.translationX = dx * p
+            binding.saninTriangleTop.translationY = dy * p
+            binding.saninTriangleBottom.translationX = -dx * p
+            binding.saninTriangleBottom.translationY = -dy * p
+            binding.saninTransitionRing.alpha = (1f - p) * 0.9f
+            val s = 0.4f + p * 1.1f
+            binding.saninTransitionRing.scaleX = s
+            binding.saninTransitionRing.scaleY = s
+        }
+        anim.start()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (!isDestroyed) {
+                binding.saninAccountStatus.visibility = View.VISIBLE
+                refresh()
+                toast("Welcome to Sanin Cloud")
+            }
+        }, 1900L)
+    }
+
     private fun submit(signUp: Boolean) {
         val email = binding.saninEmailInput.text?.toString()?.trim().orEmpty()
         val password = binding.saninPasswordInput.text?.toString().orEmpty()
@@ -349,8 +459,7 @@ class SaninAccountActivity : AppCompatActivity() {
                 withContext(Dispatchers.IO) {
                     if (signUp) SaninCloud.signUp(email, password) else SaninCloud.signIn(email, password)
                 }
-                toast(if (signUp) "Account created" else "Signed in")
-                refresh()
+                playLoginTransition(if (signUp) "Creating your account..." else "Logging you in...")
             } catch (e: Exception) {
                 val raw = e.message.orEmpty().lowercase()
                 val message = when {
@@ -359,7 +468,7 @@ class SaninAccountActivity : AppCompatActivity() {
                     "already registered" in raw || "already been registered" in raw || "repeated_signup" in raw ->
                         "Account already exists — tap Log In"
                     "password should be" in raw ->
-                        "Password must be at least 6 characters"
+                        "Password must be at least 8 characters"
                     "failed to connect" in raw || "timeout" in raw ->
                         "Could not reach Sanin Cloud — check your connection"
                     else -> "Could not sign in: ${e.message}"
