@@ -101,6 +101,14 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninBannerButton.setOnClickListener {
             BannerLibrarySheet().show(supportFragmentManager, "banners")
         }
+        val surface = getThemeColor(ani.sanin.R.attr.colorSurfaceVariant)
+        binding.saninAuthCard.setCardBackgroundColor(
+            Color.argb(220, Color.red(surface), Color.green(surface), Color.blue(surface))
+        )
+        binding.saninAuthCard.shapeAppearanceModel = binding.saninAuthCard.shapeAppearanceModel.toBuilder()
+            .setTopLeftCornerSize(0f)
+            .setBottomRightCornerSize(0f)
+            .build()
         binding.saninTriangleBottom.flipped = true
         binding.saninLoginButton.setOnClickListener { submit(signUp = authSignUp) }
         binding.saninSignUpButton.setOnClickListener { submit(signUp = authSignUp) }
@@ -170,41 +178,54 @@ class SaninAccountActivity : AppCompatActivity() {
         }
     }
 
+    private fun triangleShift(): Pair<Float, Float> {
+        val wrap = binding.saninAuthWrap
+        val d = resources.displayMetrics.density
+        return (wrap.width / 2f - 4 * d) to (wrap.height / 2f - 4 * d)
+    }
+
+    private fun applyTriangleConvergence(p: Float, dx: Float, dy: Float) {
+        binding.saninTriangleTop.translationX = dx * p
+        binding.saninTriangleTop.translationY = dy * p
+        binding.saninTriangleBottom.translationX = -dx * p
+        binding.saninTriangleBottom.translationY = -dy * p
+        val fade = 1f - p
+        listOf(
+            binding.saninAuthTitle,
+            binding.saninAccountStatus,
+            binding.saninEmailLayout,
+            binding.saninPasswordLayout,
+            binding.saninSignUpButton,
+            binding.saninLoginButton,
+            binding.saninForgotButton,
+            binding.saninAuthToggle
+        ).forEach { it.alpha = fade }
+        binding.saninAuthCard.alpha = 1f - 0.12f * p
+    }
+
     private fun animateAuthSwitch(next: Boolean) {
         val wrap = binding.saninAuthWrap
         if (wrap.width == 0 || !binding.saninAuthToggle.isEnabled) return
         binding.saninAuthToggle.isEnabled = false
-        val d = resources.displayMetrics.density
-        val offset = 42 * d + 12 * d
-        val dx = wrap.width / 2f - offset - 4 * d
-        val dy = wrap.height / 2f - offset - 4 * d
-
-        fun apply(p: Float) {
-            binding.saninTriangleTop.translationX = dx * p
-            binding.saninTriangleTop.translationY = dy * p
-            binding.saninTriangleBottom.translationX = -dx * p
-            binding.saninTriangleBottom.translationY = -dy * p
-            binding.saninTransitionRing.alpha = if (p > 0.45f) (1f - p) * 1.8f else 0f
-            val s = 0.4f + p * 1.1f
-            binding.saninTransitionRing.scaleX = s
-            binding.saninTransitionRing.scaleY = s
-            binding.saninAuthCard.alpha = 1f - 0.35f * p
-        }
-
-        val forward = ValueAnimator.ofFloat(0f, 1f).apply { duration = 380L }
-        forward.addUpdateListener { apply(it.animatedValue as Float) }
+        val (dx, dy) = triangleShift()
+        val forward = ValueAnimator.ofFloat(0f, 1f).apply { duration = 420L }
+        forward.addUpdateListener { applyTriangleConvergence(it.animatedValue as Float, dx, dy) }
         forward.addListener(object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: Animator) {
-                authSignUp = next
-                refresh()
-                val back = ValueAnimator.ofFloat(1f, 0f).apply { duration = 380L }
-                back.addUpdateListener { apply(it.animatedValue as Float) }
-                back.addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(a: Animator) {
-                        binding.saninAuthToggle.isEnabled = true
-                    }
-                })
-                back.start()
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    if (isDestroyed) return@postDelayed
+                    authSignUp = next
+                    refresh()
+                    applyTriangleConvergence(1f, dx, dy)
+                    val back = ValueAnimator.ofFloat(1f, 0f).apply { duration = 420L }
+                    back.addUpdateListener { applyTriangleConvergence(it.animatedValue as Float, dx, dy) }
+                    back.addListener(object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(a: Animator) {
+                            binding.saninAuthToggle.isEnabled = true
+                        }
+                    })
+                    back.start()
+                }, 240L)
             }
         })
         forward.start()
@@ -235,15 +256,23 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninAuthToggle.visibility = if (authVisible) View.VISIBLE else View.GONE
         binding.saninTriangleTop.translationX = 0f
         binding.saninTriangleTop.translationY = 0f
+        binding.saninTriangleTop.scaleX = 1f
+        binding.saninTriangleTop.scaleY = 1f
         binding.saninTriangleBottom.translationX = 0f
         binding.saninTriangleBottom.translationY = 0f
+        binding.saninTriangleBottom.scaleX = 1f
+        binding.saninTriangleBottom.scaleY = 1f
+        binding.saninAuthTitle.alpha = 1f
+        binding.saninAccountStatus.alpha = 1f
+        binding.saninEmailLayout.alpha = 1f
+        binding.saninPasswordLayout.alpha = 1f
+        binding.saninSignUpButton.alpha = 1f
+        binding.saninLoginButton.alpha = 1f
+        binding.saninForgotButton.alpha = 1f
+        binding.saninAuthToggle.alpha = 1f
         binding.saninTriangleTop.visibility = if (authVisible) View.VISIBLE else View.GONE
         binding.saninTriangleBottom.visibility = if (authVisible) View.VISIBLE else View.GONE
-        binding.saninTransitionRing.alpha = 0f
-        binding.saninTransitionRing.scaleX = 1f
-        binding.saninTransitionRing.scaleY = 1f
         binding.saninAuthCard.alpha = 1f
-        binding.saninTransitionRing.visibility = if (authVisible) View.VISIBLE else View.GONE
         binding.saninTransitionLabel.visibility = View.GONE
         binding.saninResetButton.visibility = if (resetMode) View.VISIBLE else View.GONE
         binding.saninLogoutButton.visibility = if (signedIn && !resetMode) View.VISIBLE else View.GONE
@@ -397,45 +426,25 @@ class SaninAccountActivity : AppCompatActivity() {
     }
 
     private fun playLoginTransition(label: String) {
-        val wrap = binding.saninAuthWrap
-        val d = resources.displayMetrics.density
-        val offset = 42 * d + 12 * d
-        val dx = if (wrap.width > 0) wrap.width / 2f - offset - 4 * d else 0f
-        val dy = if (wrap.height > 0) wrap.height / 2f - offset - 4 * d else 0f
+        val (dx, dy) = triangleShift()
         binding.saninTriangleTop.visibility = View.VISIBLE
         binding.saninTriangleBottom.visibility = View.VISIBLE
-        binding.saninTransitionRing.visibility = View.VISIBLE
         binding.saninTransitionLabel.text = label
         binding.saninTransitionLabel.visibility = View.VISIBLE
-        binding.saninAuthTitle.visibility = View.GONE
-        binding.saninAccountStatus.visibility = View.GONE
-        binding.saninEmailLayout.visibility = View.GONE
-        binding.saninPasswordLayout.visibility = View.GONE
-        binding.saninSignUpButton.visibility = View.GONE
-        binding.saninLoginButton.visibility = View.GONE
-        binding.saninForgotButton.visibility = View.GONE
-        binding.saninAuthToggle.visibility = View.GONE
-
+        binding.saninTransitionLabel.alpha = 0f
         val anim = ValueAnimator.ofFloat(0f, 1f).apply { duration = 420L }
         anim.addUpdateListener { a ->
             val p = a.animatedValue as Float
-            binding.saninTriangleTop.translationX = dx * p
-            binding.saninTriangleTop.translationY = dy * p
-            binding.saninTriangleBottom.translationX = -dx * p
-            binding.saninTriangleBottom.translationY = -dy * p
-            binding.saninTransitionRing.alpha = (1f - p) * 0.9f
-            val s = 0.4f + p * 1.1f
-            binding.saninTransitionRing.scaleX = s
-            binding.saninTransitionRing.scaleY = s
+            applyTriangleConvergence(p, dx, dy)
+            binding.saninTransitionLabel.alpha = p
         }
         anim.start()
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
             if (!isDestroyed) {
-                binding.saninAccountStatus.visibility = View.VISIBLE
                 refresh()
                 toast("Welcome to Sanin Cloud")
             }
-        }, 1900L)
+        }, 2200L)
     }
 
     private fun submit(signUp: Boolean) {

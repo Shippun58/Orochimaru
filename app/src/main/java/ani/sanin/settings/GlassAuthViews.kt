@@ -9,8 +9,6 @@ import android.graphics.Path
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
-import ani.sanin.R
-import ani.sanin.getThemeColor
 
 class GlassTriangleView @JvmOverloads constructor(
     context: Context,
@@ -26,43 +24,34 @@ class GlassTriangleView @JvmOverloads constructor(
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2f
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
     }
     private val path = Path()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val primary = context.getThemeColor(R.attr.colorPrimary)
-        val light = Color.argb(
-            255,
-            minOf(255, Color.red(primary) + 70),
-            minOf(255, Color.green(primary) + 70),
-            minOf(255, Color.blue(primary) + 70)
+        fill.shader = LinearGradient(
+            0f, 0f, w.toFloat(), h.toFloat(),
+            Color.argb(210, 0, 212, 255), Color.argb(180, 0, 102, 190), Shader.TileMode.CLAMP
         )
-        fill.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), primary, light, Shader.TileMode.CLAMP)
-        edge.color = light
+        edge.color = Color.argb(230, 140, 235, 255)
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        val r = minOf(w, h) * 0.14f
         path.reset()
         if (flipped) {
-            path.moveTo(w, h - r)
-            path.lineTo(w, h)
-            path.lineTo(w - r, h)
-            path.lineTo(r * 0.2f, r * 0.2f)
-            path.lineTo(r * 0.2f, 0f)
-            path.lineTo(r, 0f)
+            path.moveTo(w, h)
+            path.lineTo(0f, h)
+            path.lineTo(w, 0f)
             path.close()
         } else {
-            path.moveTo(0f, r)
-            path.lineTo(0f, 0f)
-            path.lineTo(r, 0f)
-            path.lineTo(w - r * 0.2f, h - r * 0.2f)
-            path.lineTo(w - r * 0.2f, h)
-            path.lineTo(w - r, h)
+            path.moveTo(0f, 0f)
+            path.lineTo(w, 0f)
+            path.lineTo(0f, h)
             path.close()
         }
         canvas.drawPath(path, fill)
@@ -80,17 +69,17 @@ class GlassRibbonView @JvmOverloads constructor(
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        val primary = context.getThemeColor(R.attr.colorPrimary)
-        canvas.drawColor(Color.rgb(14, 18, 30))
+        canvas.drawColor(Color.rgb(10, 14, 24))
         for (i in 0..5) {
-            paint.color = Color.argb(45 + (i % 3) * 26, Color.red(primary), Color.green(primary), Color.blue(primary))
-            paint.strokeWidth = (12 + (i % 3) * 10) * resources.displayMetrics.density
+            paint.color = Color.argb(28 + (i % 3) * 14, 0, 180 - i * 12, 235 - i * 10)
+            paint.strokeWidth = (9 + (i % 3) * 7) * resources.displayMetrics.density
+            val y0 = h * (0.12f + i * 0.15f)
             val p = Path().apply {
-                moveTo(-100f, h * (0.15f + i * 0.13f))
+                moveTo(-120f, y0 + 60f)
                 cubicTo(
-                    w * 0.25f, h * (0.05f + i * 0.11f),
-                    w * 0.65f, h * (0.35f + i * 0.12f),
-                    w + 100f, h * (0.12f + i * 0.14f)
+                    w * 0.22f, y0 - 120f,
+                    w * 0.62f, y0 + 160f,
+                    w + 120f, y0 - 40f
                 )
             }
             canvas.drawPath(p, paint)

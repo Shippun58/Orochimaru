@@ -430,19 +430,16 @@
 
             <ani.sanin.settings.GlassTriangleView
                 android:id="@+id/saninTriangleTop"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginStart="12dp"
-                android:layout_marginTop="12dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="top|start"
                 android:visibility="gone" />
 
             <ani.sanin.settings.GlassTriangleView
                 android:id="@+id/saninTriangleBottom"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="bottom|end"
-                android:layout_marginEnd="12dp"
-                android:layout_marginBottom="12dp"
                 android:visibility="gone" />
 
             <TextView
@@ -453,17 +450,8 @@
                 android:fontFamily="@font/poppins_bold"
                 android:gravity="center"
                 android:text="Logging you in..."
-                android:textColor="?attr/colorOnBackground"
+                android:textColor="#8CEBFF"
                 android:textSize="18sp"
-                android:visibility="gone" />
-
-            <View
-                android:id="@+id/saninTransitionRing"
-                android:layout_width="140dp"
-                android:layout_height="140dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_sanin_ring"
-                android:alpha="0"
                 android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
