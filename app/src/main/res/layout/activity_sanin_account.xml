@@ -463,7 +463,7 @@
                 android:layout_height="140dp"
                 android:layout_gravity="center"
                 android:background="@drawable/bg_sanin_ring"
-                android:alpha="0f"
+                android:alpha="0"
                 android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>

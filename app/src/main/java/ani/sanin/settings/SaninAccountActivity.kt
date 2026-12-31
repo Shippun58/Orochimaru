@@ -453,6 +453,7 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninPasswordLayout.error = null
         binding.saninLoginButton.isEnabled = false
         binding.saninSignUpButton.isEnabled = false
+        binding.saninAuthToggle.isEnabled = false
         binding.saninAccountStatus.text = "Connecting..."
         lifecycleScope.launch {
             try {
@@ -477,6 +478,7 @@ class SaninAccountActivity : AppCompatActivity() {
                 toast(message)
                 binding.saninLoginButton.isEnabled = true
                 binding.saninSignUpButton.isEnabled = true
+                binding.saninAuthToggle.isEnabled = true
             }
         }
     }
