@@ -185,7 +185,16 @@ class SaninAccountActivity : AppCompatActivity() {
                 refresh()
                 toast("Password updated")
             } catch (e: Exception) {
-                toast(e.message ?: "Could not update password")
+                val raw = e.message.orEmpty().lowercase()
+                val message = when {
+                    "same_password" in raw || "different from the old" in raw ->
+                        "Choose a different password from your old one"
+                    "password should be" in raw ->
+                        "Password must be at least 8 characters"
+                    else -> e.message ?: "Could not update password"
+                }
+                binding.saninAccountStatus.text = message
+                toast(message)
                 binding.saninResetButton.isEnabled = true
             }
         }
