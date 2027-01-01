@@ -22,11 +22,7 @@ class GlassTriangleView @JvmOverloads constructor(
             invalidate()
         }
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL_AND_STROKE
-        strokeJoin = Paint.Join.ROUND
-        strokeCap = Paint.Cap.ROUND
-    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
@@ -40,7 +36,6 @@ class GlassTriangleView @JvmOverloads constructor(
         val pr = Color.red(primary)
         val pg = Color.green(primary)
         val pb = Color.blue(primary)
-        fill.strokeWidth = minOf(w, h) * 0.12f
         fill.shader = LinearGradient(
             0f, 0f, w.toFloat(), h.toFloat(),
             Color.argb(125, pr, pg, pb),
@@ -55,6 +50,7 @@ class GlassTriangleView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         val gap = minOf(w, h) * 0.06f
+        val radius = minOf(w, h) * 0.22f
         path.reset()
         if (flipped) {
             path.moveTo(w, h)
@@ -67,7 +63,10 @@ class GlassTriangleView @JvmOverloads constructor(
             path.lineTo(0f, h - gap)
             path.close()
         }
-        canvas.drawPath(path, fill)
+        canvas.save()
+        canvas.clipPath(path)
+        canvas.drawRoundRect(0f, 0f, w, h, radius, radius, fill)
+        canvas.restore()
         canvas.drawPath(path, edge)
     }
 }

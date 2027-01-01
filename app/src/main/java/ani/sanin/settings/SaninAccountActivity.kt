@@ -194,7 +194,7 @@ class SaninAccountActivity : AppCompatActivity() {
     private fun triangleShift(): Pair<Float, Float> {
         val wrap = binding.saninAuthWrap
         val d = resources.displayMetrics.density
-        return (wrap.width / 2f - 22 * d) to (wrap.height / 2f - 22 * d)
+        return (wrap.width / 2f - 18 * d) to (wrap.height / 2f - 18 * d)
     }
 
     private fun applyTriangleConvergence(p: Float, dx: Float, dy: Float) {
