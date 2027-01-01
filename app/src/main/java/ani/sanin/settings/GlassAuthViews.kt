@@ -9,6 +9,8 @@ import android.graphics.Path
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import ani.sanin.R
+import ani.sanin.getThemeColor
 
 class GlassTriangleView @JvmOverloads constructor(
     context: Context,
@@ -20,38 +22,49 @@ class GlassTriangleView @JvmOverloads constructor(
             invalidate()
         }
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2f
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL_AND_STROKE
         strokeJoin = Paint.Join.ROUND
         strokeCap = Paint.Cap.ROUND
+    }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f
+        strokeJoin = Paint.Join.ROUND
     }
     private val path = Path()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        val primary = context.getThemeColor(R.attr.colorPrimary)
+        val pr = Color.red(primary)
+        val pg = Color.green(primary)
+        val pb = Color.blue(primary)
+        fill.strokeWidth = minOf(w, h) * 0.12f
         fill.shader = LinearGradient(
             0f, 0f, w.toFloat(), h.toFloat(),
-            Color.argb(210, 0, 212, 255), Color.argb(180, 0, 102, 190), Shader.TileMode.CLAMP
+            Color.argb(125, pr, pg, pb),
+            Color.argb(165, minOf(255, pr + 45), minOf(255, pg + 45), minOf(255, pb + 45)),
+            Shader.TileMode.CLAMP
         )
-        edge.color = Color.argb(230, 140, 235, 255)
+        edge.color = Color.argb(190, minOf(255, pr + 60), minOf(255, pg + 60), minOf(255, pb + 60))
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
+        val gap = minOf(w, h) * 0.06f
         path.reset()
         if (flipped) {
             path.moveTo(w, h)
-            path.lineTo(0f, h)
-            path.lineTo(w, 0f)
+            path.lineTo(gap, h)
+            path.lineTo(w, gap)
             path.close()
         } else {
             path.moveTo(0f, 0f)
-            path.lineTo(w, 0f)
-            path.lineTo(0f, h)
+            path.lineTo(w - gap, 0f)
+            path.lineTo(0f, h - gap)
             path.close()
         }
         canvas.drawPath(path, fill)

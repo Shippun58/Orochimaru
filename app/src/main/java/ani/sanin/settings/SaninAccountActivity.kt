@@ -103,12 +103,22 @@ class SaninAccountActivity : AppCompatActivity() {
             BannerLibrarySheet().show(supportFragmentManager, "banners")
         }
         val surface = getThemeColor(ani.sanin.R.attr.colorSurfaceVariant)
-        binding.saninAuthCard.setCardBackgroundColor(
-            Color.argb(220, Color.red(surface), Color.green(surface), Color.blue(surface))
+        val primary = getThemeColor(ani.sanin.R.attr.colorPrimary)
+        val glass = Color.rgb(
+            (Color.red(surface) * 0.85f + Color.red(primary) * 0.15f).toInt(),
+            (Color.green(surface) * 0.85f + Color.green(primary) * 0.15f).toInt(),
+            (Color.blue(surface) * 0.85f + Color.blue(primary) * 0.15f).toInt()
         )
+        binding.saninAuthCard.setCardBackgroundColor(
+            Color.argb(200, Color.red(glass), Color.green(glass), Color.blue(glass))
+        )
+        binding.saninAuthCard.strokeColor = Color.argb(
+            150, Color.red(primary), Color.green(primary), Color.blue(primary)
+        )
+        val chamfer = 34f * resources.displayMetrics.density
         binding.saninAuthCard.shapeAppearanceModel = binding.saninAuthCard.shapeAppearanceModel.toBuilder()
-            .setTopLeftCornerSize(0f)
-            .setBottomRightCornerSize(0f)
+            .setTopLeftCorner(com.google.android.material.shape.CornerFamily.CUT, chamfer)
+            .setBottomRightCorner(com.google.android.material.shape.CornerFamily.CUT, chamfer)
             .build()
         binding.saninTriangleBottom.flipped = true
         binding.saninLoginButton.setOnClickListener { submit(signUp = authSignUp) }
@@ -134,6 +144,8 @@ class SaninAccountActivity : AppCompatActivity() {
         if (access.isNullOrBlank()) return
         SaninCloud.applyRecoveryTokens(access, refresh.orEmpty())
         resetMode = true
+        binding.saninPasswordLayout.hint = "New password"
+        binding.saninPasswordInput.text?.clear()
         binding.saninAccountStatus.text = "Choose a new password for your account"
     }
 
@@ -182,7 +194,7 @@ class SaninAccountActivity : AppCompatActivity() {
     private fun triangleShift(): Pair<Float, Float> {
         val wrap = binding.saninAuthWrap
         val d = resources.displayMetrics.density
-        return (wrap.width / 2f - 4 * d) to (wrap.height / 2f - 4 * d)
+        return (wrap.width / 2f - 22 * d) to (wrap.height / 2f - 22 * d)
     }
 
     private fun applyTriangleConvergence(p: Float, dx: Float, dy: Float) {
@@ -245,7 +257,8 @@ class SaninAccountActivity : AppCompatActivity() {
         binding.saninAuthTitle.text = if (authSignUp) "Create Account" else "Welcome Back"
         binding.saninAuthTitle.visibility = if (authVisible) View.VISIBLE else View.GONE
         binding.saninEmailLayout.visibility = if (signedIn || resetMode) View.GONE else View.VISIBLE
-        binding.saninPasswordLayout.visibility = if (signedIn) View.GONE else View.VISIBLE
+        if (!resetMode) binding.saninPasswordLayout.hint = "Password"
+        binding.saninPasswordLayout.visibility = if (signedIn && !resetMode) View.GONE else View.VISIBLE
         binding.saninSignUpButton.visibility = if (authVisible && authSignUp) View.VISIBLE else View.GONE
         binding.saninLoginButton.visibility = if (authVisible && !authSignUp) View.VISIBLE else View.GONE
         binding.saninForgotButton.visibility = if (authVisible && !authSignUp) View.VISIBLE else View.GONE
@@ -437,7 +450,7 @@ class SaninAccountActivity : AppCompatActivity() {
         anim.addUpdateListener { a ->
             val p = a.animatedValue as Float
             applyTriangleConvergence(p, dx, dy)
-            binding.saninTransitionLabel.alpha = p
+            binding.saninTransitionLabel.alpha = ((p - 0.55f) * 2.2f).coerceIn(0f, 1f)
         }
         anim.start()
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
