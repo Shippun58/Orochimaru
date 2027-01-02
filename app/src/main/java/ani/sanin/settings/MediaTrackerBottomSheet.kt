@@ -43,14 +43,6 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         return _view!!
     }
 
-    override fun onStart() {
-        super.onStart()
-        (dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) as? FrameLayout)?.let {
-            com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).state =
-                com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
-        }
-    }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupUI()
@@ -291,8 +283,9 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedTracker, 0)
                 PrefManager.setVal(PrefName.RescueMode, false)
                 (activity as? MainActivity)?.setContentMode("anime")
-                updateAnimeExpandedFocusChain()
-                aniListCheck.requestFocus()
+                collapseSection(animeExpanded, animeArrow)
+                updateCollapsedFocusChain()
+                animeButton.requestFocus()
             }
         }
 
@@ -309,8 +302,9 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
                 PrefManager.setVal(PrefName.RescueMode, true)
                 (activity as? MainActivity)?.setContentMode("anime")
-                updateAnimeExpandedFocusChain()
-                malCheck.requestFocus()
+                collapseSection(animeExpanded, animeArrow)
+                updateCollapsedFocusChain()
+                animeButton.requestFocus()
             }
         }
 
@@ -324,8 +318,9 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedMediaType, 1)
                 PrefManager.setVal(PrefName.SelectedTracker, 2)
                 (activity as? MainActivity)?.setContentMode("movie_tv")
-                updateMovieExpandedFocusChain()
-                simklCheck.requestFocus()
+                collapseSection(movieExpanded, movieArrow)
+                updateCollapsedFocusChain()
+                movieButton.requestFocus()
             }
         }
 
@@ -347,9 +342,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             PrefManager.setVal(PrefName.SelectedTracker, 3)
             PrefManager.setVal(PrefName.RescueMode, false)
             (activity as? MainActivity)?.setContentMode(if (mediaType == 0) "anime" else "movie_tv")
-            if (mediaType == 0) updateAnimeExpandedFocusChain()
-            else updateMovieExpandedFocusChain()
-            (if (mediaType == 0) animeSaninCheck else movieSaninCheck).requestFocus()
+            if (mediaType == 0) collapseSection(animeExpanded, animeArrow)
+            else collapseSection(movieExpanded, movieArrow)
+            updateCollapsedFocusChain()
+            (if (mediaType == 0) animeButton else movieButton).requestFocus()
         }
 
         animeSaninCheck.setOnClickListener { if (animeSaninCheck.isChecked) selectSanin(0) }
@@ -598,20 +594,7 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        val expandAnime = when (savedTracker) {
-            0, 1 -> true
-            3 -> savedType == 0
-            else -> false
-        }
-        if (expandAnime) {
-            expandSection(animeExpanded, animeArrow)
-            collapseSection(movieExpanded, movieArrow)
-            updateAnimeExpandedFocusChain()
-        } else {
-            expandSection(movieExpanded, movieArrow)
-            collapseSection(animeExpanded, animeArrow)
-            updateMovieExpandedFocusChain()
-        }
+        updateCollapsedFocusChain()
 
         FocusEffectUtil.applyFocusListener(animeButton)
         FocusEffectUtil.applyFocusListener(movieButton)
