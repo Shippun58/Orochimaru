@@ -36,7 +36,7 @@ class ListViewModel : ViewModel() {
                 .groupBy { it.userStatus ?: "CURRENT" }
                 .mapNotNull { (status, items) ->
                     labels[status]?.let { it to ArrayList(items) }
-                }.toMutableMap()
+                }.toMap().toMutableMap()
             lists.postValue(grouped)
             unfilteredLists.postValue(grouped)
             return

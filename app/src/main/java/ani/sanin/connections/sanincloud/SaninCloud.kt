@@ -361,12 +361,12 @@ object SaninCloud {
     private fun pullAll(table: String, since: String): JSONArray {
         val merged = JSONArray()
         var cursor = since
-        repeat(5) {
+        for (ignored in 0 until 5) {
             val page = pullTable(table, cursor)
-            if (page.length() == 0) return@merged merged
+            if (page.length() == 0) break
             for (i in 0 until page.length()) merged.put(page.optJSONObject(i))
-            if (page.length() < 500) return@merged merged
-            cursor = page.optJSONObject(page.length() - 1)?.optString("updated_at") ?: return@merged merged
+            if (page.length() < 500) break
+            cursor = page.optJSONObject(page.length() - 1)?.optString("updated_at") ?: break
         }
         return merged
     }

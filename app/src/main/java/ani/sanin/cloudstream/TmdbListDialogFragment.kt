@@ -169,7 +169,7 @@ class TmdbListDialogFragment : DialogFragment() {
                     binding.mediaListProgress.setText(currentProgress.toString())
                 }
 
-                val rating = currentRating ?: cloudRow?.optDouble("score", 0.0)
+                val rating: Double? = currentRating?.toDouble() ?: cloudRow?.optDouble("score", 0.0)
                 if (rating != null && rating > 0) {
                     binding.mediaListScore.setText(rating.toString())
                 }
