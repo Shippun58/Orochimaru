@@ -3401,7 +3401,6 @@ class ExoplayerView :
                         "url=${freshVideo.file.url.take(120)} " +
                         "server='${freshExt.server.name}' ep=$epLabel"
                 )
-                toast("Reconnected ✓")
                 liveRecoveryFailed = false
                 liveHasRendered = false
                 exoPlayer.setMediaSource(mediaSource, C.TIME_UNSET)
@@ -5389,19 +5388,16 @@ class ExoplayerView :
             if (isInitialized) exoPlayer.play()
         }
 
-    private fun isTmdbSession(): Boolean =
-        media.id < 0 && TmdbStreamResolver.sessionFor(media.id) != null
-
     private fun isTmdbMovieMode(): Boolean =
         media.id < 0 &&
             TmdbStreamResolver.sessionFor(media.id)?.mediaType
                 ?.equals("movie", ignoreCase = true) == true
 
     private fun isDeclaredLiveStream(): Boolean =
-        isTmdbSession() && TmdbStreamResolver.sessionFor(media.id)?.isLive == true
+        isTmdbMovieMode() && TmdbStreamResolver.sessionFor(media.id)?.isLive == true
 
     private fun isLiveStream(): Boolean =
-        isTmdbSession() &&
+        isTmdbMovieMode() &&
             (
                 isDeclaredLiveStream() ||
                     liveDetectedFromPlayer
@@ -5428,7 +5424,7 @@ class ExoplayerView :
     }
 
     private fun registerLiveSupport() {
-        if (!isTmdbSession() || !::exoPlayer.isInitialized || exoPlayer.isReleased || liveSupportRegistered) {
+        if (!isTmdbMovieMode() || !::exoPlayer.isInitialized || exoPlayer.isReleased || liveSupportRegistered) {
             return
         }
         LiveHelper.registerPlayer(exoPlayer)
@@ -5518,6 +5514,21 @@ class ExoplayerView :
         }
     }
 
+    private fun seekToLiveEdge(player: ExoPlayer) {
+        if (player.currentLiveOffset != C.TIME_UNSET && player.currentLiveOffset > 0L) {
+            player.seekTo(
+                (player.currentPosition + player.currentLiveOffset - PREFERRED_LIVE_OFFSET)
+                    .coerceAtLeast(0L)
+            )
+        } else if (player.isCurrentMediaItemDynamic &&
+            player.duration != C.TIME_UNSET && player.duration > 0L
+        ) {
+            player.seekTo((player.duration - PREFERRED_LIVE_OFFSET).coerceAtLeast(0L))
+        } else {
+            player.seekToDefaultPosition()
+        }
+    }
+
     private fun retryLiveRecovery(error: PlaybackException) {
         logLiveEvent(
             "live-edge recovery code=${error.errorCode} name=${error.errorCodeName} " +
@@ -5532,7 +5543,7 @@ class ExoplayerView :
         if (aheadOfLive > 100L) {
             exoPlayer.seekTo(position - aheadOfLive)
         } else {
-            exoPlayer.seekToDefaultPosition()
+            seekToLiveEdge(exoPlayer)
         }
         exoPlayer.prepare()
         exoPlayer.play()
@@ -5605,7 +5616,6 @@ class ExoplayerView :
                         liveReconnectCount++
                         Logger.log(Log.WARN, "Player: live reconnect $liveReconnectCount/$MAX_LIVE_RECONNECTS " +
                             "on ep '$epLabel' (${error.errorCodeName}): ${error.message}")
-                        toast("Reconnecting… ($liveReconnectCount/$MAX_LIVE_RECONNECTS)")
 
                         isPlayerPlaying = true
                         silentLiveReconnect()
@@ -5680,7 +5690,7 @@ class ExoplayerView :
     private var interactionTimer: Timer? = null
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-        if (::exoPlayer.isInitialized && !exoPlayer.isReleased && isTmdbSession() && timeline.windowCount > 0) {
+        if (::exoPlayer.isInitialized && !exoPlayer.isReleased && isTmdbMovieMode() && timeline.windowCount > 0) {
             val window = Timeline.Window()
             val windowIndex = exoPlayer.currentMediaItemIndex
                 .takeIf { it in 0 until timeline.windowCount } ?: 0
@@ -5694,7 +5704,7 @@ class ExoplayerView :
                 if (detected) {
                     liveDetectedFromPlayer = true
                     if (!userPaused) {
-                        exoPlayer.seekToDefaultPosition()
+                        seekToLiveEdge(exoPlayer)
                     }
                 }
                 registerLiveSupport()
