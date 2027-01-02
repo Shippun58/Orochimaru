@@ -58,6 +58,7 @@ import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.blurImage
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.connections.anizip.AniZip
 import ani.sanin.connections.kitsu.Kitsu
 import ani.sanin.connections.LogoApi
@@ -157,13 +158,18 @@ class HomeFragment : Fragment() {
                 val isCarouselMode = bannerMode == 0
                 val showProfileHeader = bannerMode == 1
 
-                if (rescueMode && MAL.token != null) {
+                if (saninCloudSelected()) {
+                    binding.homeUserName.text = SaninCloud.username()
+                } else if (rescueMode && MAL.token != null) {
                     binding.homeUserName.text = MAL.username ?: Anilist.username
                 } else {
                     binding.homeUserName.text = Anilist.username
                 }
 
-                if (!rescueMode) {
+                if (saninCloudSelected()) {
+                    binding.homeUserEpisodesWatched.text = "—"
+                    binding.homeUserChaptersRead.text = "—"
+                } else if (!rescueMode) {
                     binding.homeUserEpisodesWatched.text = Anilist.episodesWatched.toString()
                     binding.homeUserChaptersRead.text = Anilist.chapterRead.toString()
                 } else {
@@ -450,6 +456,16 @@ class HomeFragment : Fragment() {
         }
 
         if (!loggedOutMode) {
+            if (saninCloudSelected()) {
+                listOf(binding.homeWatchingEmpty, binding.homeFavAnimeEmpty, binding.homePlannedAnimeEmpty)
+                    .forEach { container ->
+                        (0 until container.childCount).map { container.getChildAt(it) }
+                            .filterIsInstance<TextView>()
+                            .firstOrNull { it.text.toString() == getString(R.string.empty) }
+                            ?.text = "You haven't watched anything yet on Sanin Cloud"
+                    }
+            }
+
             initContinueWatchingRecyclerView(
                 model.getAnimeContinue(),
                 binding.homeContinueWatchingContainer,
@@ -782,6 +798,7 @@ class HomeFragment : Fragment() {
 
     private fun isTrackerLoggedOut(): Boolean {
         val rescueMode = PrefManager.getVal(PrefName.RescueMode, false)
+        if (saninCloudSelected()) return false
         return if (rescueMode) {
             PrefManager.getNullableVal<MAL.ResponseToken>(PrefName.MALToken, null) == null
         } else {

@@ -38,6 +38,7 @@ import ani.sanin.connections.LogoApi
 import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudCache
 import ani.sanin.connections.sanincloud.enqueueCloud
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.anilist.AnilistMutations
 import ani.sanin.connections.anilist.api.FuzzyDate
@@ -306,7 +307,7 @@ class MediaInfoFragment : Fragment() {
                             if (fm.findFragmentByTag("dialog") == null)
                                 MediaListDialogFragment().show(fm, "dialog")
                         } else snackString("Please login to MAL")
-                    } else if (Anilist.userid != null || SaninCloud.isSignedIn()) {
+                    } else if (saninCloudSelected() || Anilist.userid != null || SaninCloud.isSignedIn()) {
                         if (fm.findFragmentByTag("dialog") == null)
                             MediaListDialogFragment().show(fm, "dialog")
                     } else snackString(getString(R.string.please_login_anilist))
@@ -366,12 +367,12 @@ class MediaInfoFragment : Fragment() {
 
                 var isFavSyncRunning = false
                 fun syncMediaFavStateIfNeeded() {
-                    if (rescueMode || (Anilist.userid == null && !SaninCloud.isSignedIn()) || media.isFav || isFavSyncRunning) return
+                    if (rescueMode || (!saninCloudSelected() && Anilist.userid == null && !SaninCloud.isSignedIn()) || media.isFav || isFavSyncRunning) return
                     isFavSyncRunning = true
                     viewLifecycleOwner.lifecycleScope.launch {
                         try {
                             val isUserFav = withContext(Dispatchers.IO) {
-                                if (Anilist.userid != null) {
+                                if (Anilist.userid != null && !saninCloudSelected()) {
                                     val favType = if (media.anime != null) {
                                         AnilistMutations.FavType.ANIME
                                     } else {
@@ -391,7 +392,7 @@ class MediaInfoFragment : Fragment() {
                         }
                     }
                 }
-                if ((Anilist.userid != null || SaninCloud.isSignedIn()) && !rescueMode) {
+                if ((saninCloudSelected() || Anilist.userid != null || SaninCloud.isSignedIn()) && !rescueMode) {
                     if (media.isFav) binding.mediaInfoFav.setImageDrawable(
                         ContextCompat.getDrawable(requireContext(), R.drawable.ic_round_favorite_24)
                     )
@@ -399,7 +400,7 @@ class MediaInfoFragment : Fragment() {
                     binding.mediaInfoFav.setOnClickListener {
                         media.isFav = !media.isFav
                         lifecycleScope.launch(Dispatchers.IO) {
-                            if (Anilist.userid != null) {
+                            if (Anilist.userid != null && !saninCloudSelected()) {
                                 Anilist.mutation.toggleFav(media.anime != null, media.id)
                             }
                             media.enqueueCloud(isFavorite = media.isFav)

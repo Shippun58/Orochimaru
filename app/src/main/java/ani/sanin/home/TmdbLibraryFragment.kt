@@ -23,8 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import ani.sanin.R
 import ani.sanin.Refresh
 import ani.sanin.connections.simkl.Simkl
-import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudLibrary
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.connections.tmdb.Tmdb
 import ani.sanin.databinding.FragmentTmdbLibraryBinding
 import ani.sanin.loadImage
@@ -109,7 +109,7 @@ class TmdbLibraryFragment : Fragment() {
             }
         })
 
-        if (Simkl.token == null && !SaninCloud.isSignedIn()) {
+        if (Simkl.token == null && !saninCloudSelected()) {
             showNotLoggedIn()
             return
         }
@@ -192,7 +192,8 @@ class TmdbLibraryFragment : Fragment() {
     private fun loadLibrary() {
         viewLifecycleOwner.lifecycleScope.launch {
             val (movies, shows) = withContext(Dispatchers.IO) {
-                if (Simkl.token != null) Simkl.getMovieLibrary() to Simkl.getShowLibrary()
+                if (saninCloudSelected()) SaninCloudLibrary.tmdbItems().partition { it.mediaType == "movie" }
+                else if (Simkl.token != null) Simkl.getMovieLibrary() to Simkl.getShowLibrary()
                 else SaninCloudLibrary.tmdbItems().partition { it.mediaType == "movie" }
             }
             binding.tmdbLibProgressBar.visibility = View.GONE
@@ -360,7 +361,7 @@ class TmdbLibraryFragment : Fragment() {
         binding.tmdbLibViewPager.isVisible = false
         val ctx = requireContext()
         val msg = TextView(ctx).apply {
-            text = "Your Simkl library is empty"
+            text = "You haven't watched anything yet"
             textSize = 16f
             gravity = Gravity.CENTER
             setPadding(48, 120, 48, 48)

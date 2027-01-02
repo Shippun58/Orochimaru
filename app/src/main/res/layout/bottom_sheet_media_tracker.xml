@@ -204,7 +204,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_marginStart="8dp"
-                android:src="@drawable/ic_round_person_24"
+                android:src="@drawable/ic_sanin_cloud"
                 android:contentDescription="@string/empty" />
 
             <TextView
@@ -212,7 +212,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:fontFamily="@font/poppins"
-                android:text="Sanin Account"
+                android:text="Sanin Cloud"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp" />
         </LinearLayout>
@@ -418,7 +418,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_marginStart="8dp"
-                android:src="@drawable/ic_round_person_24"
+                android:src="@drawable/ic_sanin_cloud"
                 android:contentDescription="@string/empty" />
 
             <TextView
@@ -426,7 +426,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:fontFamily="@font/poppins"
-                android:text="Sanin Account"
+                android:text="Sanin Cloud"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp" />
         </LinearLayout>

@@ -50,7 +50,7 @@ object AnimeCatalogueHome {
 
     fun isCatalogueSource(id: String?): Boolean {
         if (id.isNullOrBlank()) return false
-        if (id.equals("anilist", true) || id.equals("mal", true)) return false
+        if (id.equals("anilist", true) || id.equals("mal", true) || id.equals("sanin", true)) return false
         if (id.startsWith("native:", true)) {
             val saveName = id.substringAfter(':')
             return AnimeSources.nativeParsers.any { it.saveName == saveName }

@@ -2,6 +2,9 @@ package ani.sanin.home
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.TextView
 import ani.sanin.statusBarHeight
 import android.view.LayoutInflater
 import android.view.View
@@ -20,6 +23,8 @@ import ani.sanin.R
 import ani.sanin.Refresh
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.simkl.Simkl
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.databinding.FragmentLibraryBinding
 import ani.sanin.getThemeColor
 import ani.sanin.isDarkTheme
@@ -43,6 +48,7 @@ class LibraryFragment : Fragment() {
     private var viewPagerAttached = false
     private var lastTopFocusId = R.id.profileButton
     private var pendingInitialFocus = true
+    private var emptyStateView: TextView? = null
 
     private var tabsState by mutableStateOf<List<LibraryStatusTab>>(emptyList())
     private var selectedPillState by mutableIntStateOf(0)
@@ -108,6 +114,14 @@ class LibraryFragment : Fragment() {
         model.getLists().observe(viewLifecycleOwner) { it ->
             if (it != null) {
                 binding.listProgressBar.visibility = View.GONE
+                if (it.isEmpty()) {
+                    showEmptyState()
+                    return@observe
+                }
+                emptyStateView?.let { (binding.root as? ViewGroup)?.removeView(it) }
+                emptyStateView = null
+                binding.listViewPager.isVisible = true
+                binding.listTabPill.isVisible = true
                 if (!viewPagerAttached) {
                     binding.listViewPager.adapter =
                         ListViewPagerAdapter(it.size, false, requireActivity()) {
@@ -184,7 +198,7 @@ class LibraryFragment : Fragment() {
         }
 
         FocusEffectUtil.applyFocusListener(binding.listAvatar)
-        val avatarUrl = Anilist.avatar ?: Simkl.avatar
+        val avatarUrl = if (saninCloudSelected()) SaninCloud.avatarUrl() else Anilist.avatar ?: Simkl.avatar
         if (!avatarUrl.isNullOrBlank()) {
             binding.listAvatar.loadImage(avatarUrl)
         }
@@ -238,6 +252,27 @@ class LibraryFragment : Fragment() {
             setColor(fill)
         }
         binding.profileButton.setTextColor(if (dark) Color.BLACK else Color.WHITE)
+    }
+
+    private fun showEmptyState() {
+        binding.listViewPager.isVisible = false
+        binding.listTabPill.isVisible = false
+        if (emptyStateView == null) {
+            val ctx = requireContext()
+            emptyStateView = TextView(ctx).apply {
+                text = "You haven't watched anything yet on Sanin Cloud"
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setPadding(48, 120, 48, 48)
+                setTextColor(ctx.getThemeColor(com.google.android.material.R.attr.colorOutline))
+            }.also { view ->
+                val lp = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { gravity = Gravity.CENTER }
+                (binding.root as? ViewGroup)?.addView(view, lp)
+            }
+        }
+        emptyStateView?.isVisible = true
     }
 
     private fun openProfile() {

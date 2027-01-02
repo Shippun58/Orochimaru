@@ -699,6 +699,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             val src = PrefManager.getVal<String>(PrefName.ContentSource)
             if (src == CsRuntime.ALL_SOURCES_ID) "All"
+            else if (src.equals("sanin", true)) "Sanin Cloud"
             else if (src == "simkl" || src == "tmdb") "Simkl"
             else StremioAddonManager.addonForSourceId(src)?.manifest?.name
                 ?: CsRuntime.cachedApiName(src)

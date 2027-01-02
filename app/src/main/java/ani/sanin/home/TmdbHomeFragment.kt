@@ -36,8 +36,8 @@ import ani.sanin.cloudstream.TmdbDetailsActivity
 import ani.sanin.cloudstream.TmdbWatchActivity
 import ani.sanin.Refresh
 import ani.sanin.connections.simkl.Simkl
-import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudLibrary
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.connections.tmdb.Tmdb
 import ani.sanin.connections.tmdb.TmdbDetail
 import ani.sanin.connections.tmdb.TmdbGenre
@@ -402,7 +402,7 @@ class TmdbHomeFragment : Fragment() {
                     addEmptyState("No sections available for ${plugin.name}")
                 }
             } else {
-                val loggedOut = isSimklLoggedOut() && !SaninCloud.isSignedIn()
+                val loggedOut = isSimklLoggedOut() && !saninCloudSelected()
                 if (loggedOut) {
                     addLoggedOutCta()
                     loadPublicSections()
@@ -413,6 +413,9 @@ class TmdbHomeFragment : Fragment() {
                     if (_binding == null) return@launch
                     applySectionConfig()
                     currentProviderId = null
+                    if (saninCloudSelected() && binding.tmdbHomeSections.childCount == 0) {
+                        addEmptyState("You haven't watched anything yet on Sanin Cloud")
+                    }
                 }
             }
             if (_binding != null) binding.tmdbHomeSpinner.isVisible = false
@@ -433,7 +436,7 @@ class TmdbHomeFragment : Fragment() {
         if (_binding == null) return
         var rendered = 0
 
-        if (!isSimklLoggedOut() || SaninCloud.isSignedIn()) {
+        if (!isSimklLoggedOut() || saninCloudSelected()) {
             rendered += loadProviderGroup("simkl", "Simkl") {
                 loadSimklContinueWatching()
                 loadSimklHomeSections()
@@ -1181,7 +1184,8 @@ class TmdbHomeFragment : Fragment() {
 
     private suspend fun loadSimklContinueWatching() {
         val items = withContext(Dispatchers.IO) {
-            if (Simkl.token != null) Simkl.getContinueWatching()
+            if (saninCloudSelected()) SaninCloudLibrary.tmdbContinueItems()
+            else if (Simkl.token != null) Simkl.getContinueWatching()
             else SaninCloudLibrary.tmdbContinueItems()
         }
         if (items.isEmpty()) return
@@ -1220,7 +1224,8 @@ class TmdbHomeFragment : Fragment() {
 
     private suspend fun loadSimklHomeSections() = coroutineScope {
         val all = withContext(Dispatchers.IO) {
-            if (Simkl.token != null) {
+            if (saninCloudSelected()) SaninCloudLibrary.tmdbItems()
+            else if (Simkl.token != null) {
                 Simkl.getLibrary()?.let { it.movies.orEmpty() + it.shows.orEmpty() }.orEmpty()
             } else SaninCloudLibrary.tmdbItems()
         }

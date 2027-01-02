@@ -5,8 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.mal.MAL
-import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudLibrary
+import ani.sanin.connections.sanincloud.saninCloudSelected
 import ani.sanin.media.Media
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -24,7 +24,7 @@ class ListViewModel : ViewModel() {
             loadListsFromMAL(anime)
             return
         }
-        if (Anilist.userid == null && SaninCloud.isSignedIn() && anime) {
+        if (saninCloudSelected() && anime) {
             val labels = mapOf(
                 "CURRENT" to "Watching",
                 "COMPLETED" to "Completed",

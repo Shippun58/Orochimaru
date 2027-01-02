@@ -4,6 +4,9 @@ import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudCache
 import ani.sanin.connections.sanincloud.saninCloudTarget
 import ani.sanin.connections.sanincloud.saninCloudTitle
+import ani.sanin.connections.sanincloud.saninCloudSelected
+import ani.sanin.connections.sanincloud.shouldUseSaninCloud
+import ani.sanin.connections.sanincloud.shouldUseSimkl
 import ani.sanin.settings.AnimUtils
 import ani.sanin.ui.components.TomoeView
 
@@ -2115,12 +2118,12 @@ class ExoplayerView :
         val shouldShowDialog = if (isLiveStream()) {
             false
         } else if (isTmdbContent) {
-            !incognito && showProgressDialog && (Simkl.token != null || SaninCloud.isSignedIn())
+            !incognito && showProgressDialog && (shouldUseSimkl() || shouldUseSaninCloud())
         } else {
 
             val trackerLoggedIn =
                 if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) MAL.token != null
-                else Anilist.userid != null || SaninCloud.isSignedIn()
+                else (!saninCloudSelected() && Anilist.userid != null) || shouldUseSaninCloud()
             !incognito && showProgressDialog && trackerLoggedIn &&
                 if (media.isAdult) PrefManager.getVal(PrefName.UpdateForHPlayer) else true
         }
@@ -3154,7 +3157,7 @@ class ExoplayerView :
     }
 
     private fun saveCloudCompletion() {
-        if (isLiveStream() || PrefManager.getVal<Boolean>(PrefName.Incognito) || !SaninCloud.isSignedIn()) return
+        if (isLiveStream() || PrefManager.getVal<Boolean>(PrefName.Incognito) || !shouldUseSaninCloud()) return
         val target = cloudTarget() ?: return
         val session = TmdbStreamResolver.sessionFor(media.id)
         val title = session?.detail?.displayTitle ?: media.saninCloudTitle()
@@ -3182,7 +3185,7 @@ class ExoplayerView :
 
     private fun saveCloudPlayback(completed: Boolean = false, posOverride: Long = -1L, durOverride: Long = -1L) {
         if (!isInitialized || isLiveStream() ||
-            PrefManager.getVal<Boolean>(PrefName.Incognito) || !SaninCloud.isSignedIn()
+            PrefManager.getVal<Boolean>(PrefName.Incognito) || !shouldUseSaninCloud()
         ) return
         val dur = if (durOverride >= 0) durOverride else exoPlayer.duration
         if (dur <= 0L) return
@@ -3196,7 +3199,7 @@ class ExoplayerView :
     }
 
     private fun applyCloudResume() {
-        if (!isInitialized || isLiveStream() || !SaninCloud.isSignedIn() ||
+        if (!isInitialized || isLiveStream() || !shouldUseSaninCloud() ||
             PrefManager.getVal<Boolean>(PrefName.Incognito)
         ) return
         val target = cloudTarget() ?: return
@@ -4636,7 +4639,7 @@ class ExoplayerView :
 
         val incognito = PrefManager.getVal<Boolean>(PrefName.Incognito)
         val simklProgressEnabled = progressSavingEnabled(media.id)
-        if (!isLiveStream() && Simkl.token != null && media.id < 0 && !incognito && simklProgressEnabled) {
+        if (!isLiveStream() && shouldUseSimkl() && media.id < 0 && !incognito && simklProgressEnabled) {
 
             val playerCurrentPosition = if (::exoPlayer.isInitialized) exoPlayer.currentPosition else 0L
             val playerDuration = if (::exoPlayer.isInitialized) exoPlayer.duration else 0L
@@ -4690,7 +4693,7 @@ class ExoplayerView :
 
         val cloudPos = if (::exoPlayer.isInitialized) exoPlayer.currentPosition else 0L
         val cloudDur = if (::exoPlayer.isInitialized) exoPlayer.duration else 0L
-        if (!isLiveStream() && !incognito && !isPlaying && SaninCloud.isSignedIn() && cloudDur > 0L) {
+        if (!isLiveStream() && !incognito && !isPlaying && shouldUseSaninCloud() && cloudDur > 0L) {
             val epStr = media.anime?.selectedEpisode
             val parts = epStr?.split("E") ?: emptyList()
             val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() ?: 0 else 0
@@ -5805,7 +5808,7 @@ class ExoplayerView :
         if (media.id < 0) {
             val saveProgress = progressSavingEnabled(media.id)
             if (episodeLength <= 0f || incognito ||
-                (Simkl.token == null && !SaninCloud.isSignedIn()) || !saveProgress
+                (!shouldUseSimkl() && !shouldUseSaninCloud()) || !saveProgress
             ) return
             val currentPos = exoPlayer.currentPosition
             val episodeEnd = currentPos / episodeLength > PrefManager.getVal<Float>(PrefName.WatchPercentage)
@@ -5825,13 +5828,13 @@ class ExoplayerView :
                         val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() else null
                         val episode = epStr?.substringAfter("E")?.toIntOrNull()
                         val type = if (session.mediaType == "tv") "tv" else "movie"
-                        if (SaninCloud.isSignedIn()) saveCloudCompletion()
-                        if (Simkl.token != null) {
+                        if (shouldUseSaninCloud()) saveCloudCompletion()
+                        if (shouldUseSimkl()) {
                             Logger.log("Simkl: addToHistory type=$type title=$title s=$season e=$episode")
                             Simkl.addToHistory(type, title, year, tmdbId, imdbId, season, episode)
                         }
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            toast("$title marked as watched${if (Simkl.token != null) " on Simkl" else ""}")
+                            toast("$title marked as watched${if (shouldUseSimkl()) " on Simkl" else ""}")
                             Refresh.all()
                         }
                     }
@@ -5854,7 +5857,7 @@ class ExoplayerView :
 
         val trackerReady =
             if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) MAL.token != null
-            else Anilist.userid != null || SaninCloud.isSignedIn()
+            else (!saninCloudSelected() && Anilist.userid != null) || shouldUseSaninCloud()
         if (!incognito && (episodeEnd || episode0) && trackerReady
         ) {
             if (progressSavingEnabled(media.id) &&

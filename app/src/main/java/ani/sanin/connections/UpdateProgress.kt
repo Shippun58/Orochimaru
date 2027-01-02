@@ -14,6 +14,7 @@ import ani.sanin.App
 import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.saninCloudTarget
 import ani.sanin.connections.sanincloud.saninCloudTitle
+import ani.sanin.connections.sanincloud.shouldUseSaninCloud
 import ani.sanin.notifications.subscription.NotificationPopupActivity
 import ani.sanin.toast
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +28,7 @@ fun updateProgress(media: Media, number: String) {
     val progressInt = ani.sanin.media.MediaNameAdapter.findEpisodeNumber(number)?.toInt()
         ?: number.toFloatOrNull()?.toInt()
         ?: return
-    if (!incognito && SaninCloud.isSignedIn()) {
+    if (!incognito && shouldUseSaninCloud()) {
         media.saninCloudTarget()?.let { (cloudType, externalId) ->
             SaninCloud.enqueueLibrary(
                 cloudType, externalId,
@@ -104,7 +105,7 @@ fun updateProgress(media: Media, number: String) {
                 media.userProgress = a
                 Refresh.all()
             }
-        } else if (SaninCloud.isSignedIn()) {
+        } else if (shouldUseSaninCloud()) {
             media.userProgress = progressInt
             Refresh.all()
         } else {

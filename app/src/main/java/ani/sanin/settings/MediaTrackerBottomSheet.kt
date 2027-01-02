@@ -163,6 +163,29 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             movieTrackerIcon.visibility = View.VISIBLE
         }
 
+        if (savedTracker == 3 && SaninCloud.isSignedIn()) {
+            val bannerUrl = SaninCloud.bannerUrl()
+            val avatarUrl = SaninCloud.avatarUrl()
+            if (!bannerUrl.isNullOrBlank()) {
+                animeBanner.loadImage(bannerUrl)
+                animeBanner.visibility = View.VISIBLE
+                animeScrim.visibility = View.VISIBLE
+                movieBanner.loadImage(bannerUrl)
+                movieBanner.visibility = View.VISIBLE
+                movieScrim.visibility = View.VISIBLE
+            }
+            if (!avatarUrl.isNullOrBlank()) {
+                animeProfilePic.loadImage(avatarUrl)
+                animeProfilePic.visibility = View.VISIBLE
+                movieProfilePic.loadImage(avatarUrl)
+                movieProfilePic.visibility = View.VISIBLE
+            }
+            animeTrackerIcon.setImageResource(R.drawable.ic_sanin_cloud)
+            animeTrackerIcon.visibility = View.VISIBLE
+            movieTrackerIcon.setImageResource(R.drawable.ic_sanin_cloud)
+            movieTrackerIcon.visibility = View.VISIBLE
+        }
+
         animeButton.setOnClickListener {
             val isVisible = animeExpanded.visibility == View.VISIBLE
             if (isVisible) {
@@ -282,6 +305,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedMediaType, 0)
                 PrefManager.setVal(PrefName.SelectedTracker, 0)
                 PrefManager.setVal(PrefName.RescueMode, false)
+                if (PrefManager.getVal<String>(PrefName.AnimeCatalogueSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.AnimeCatalogueSource, "anilist")
+                if (PrefManager.getVal<String>(PrefName.ContentSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.ContentSource, "simkl")
                 (activity as? MainActivity)?.setContentMode("anime")
                 collapseSection(animeExpanded, animeArrow)
                 updateCollapsedFocusChain()
@@ -301,6 +328,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedTracker, 1)
 
                 PrefManager.setVal(PrefName.RescueMode, true)
+                if (PrefManager.getVal<String>(PrefName.AnimeCatalogueSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.AnimeCatalogueSource, "mal")
+                if (PrefManager.getVal<String>(PrefName.ContentSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.ContentSource, "simkl")
                 (activity as? MainActivity)?.setContentMode("anime")
                 collapseSection(animeExpanded, animeArrow)
                 updateCollapsedFocusChain()
@@ -317,6 +348,10 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 }
                 PrefManager.setVal(PrefName.SelectedMediaType, 1)
                 PrefManager.setVal(PrefName.SelectedTracker, 2)
+                if (PrefManager.getVal<String>(PrefName.ContentSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.ContentSource, "simkl")
+                if (PrefManager.getVal<String>(PrefName.AnimeCatalogueSource).equals("sanin", true))
+                    PrefManager.setVal(PrefName.AnimeCatalogueSource, "anilist")
                 (activity as? MainActivity)?.setContentMode("movie_tv")
                 collapseSection(movieExpanded, movieArrow)
                 updateCollapsedFocusChain()
@@ -328,7 +363,7 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             if (!SaninCloud.isSignedIn()) {
                 animeSaninCheck.isChecked = false
                 movieSaninCheck.isChecked = false
-                ani.sanin.toast("Create a Sanin Account first")
+                ani.sanin.toast("Sign in to Sanin Cloud first")
                 startActivity(android.content.Intent(requireContext(), SaninAccountActivity::class.java))
                 dismiss()
                 return
@@ -341,6 +376,8 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             PrefManager.setVal(PrefName.SelectedMediaType, mediaType)
             PrefManager.setVal(PrefName.SelectedTracker, 3)
             PrefManager.setVal(PrefName.RescueMode, false)
+            if (mediaType == 0) PrefManager.setVal(PrefName.AnimeCatalogueSource, "sanin")
+            else PrefManager.setVal(PrefName.ContentSource, "sanin")
             (activity as? MainActivity)?.setContentMode(if (mediaType == 0) "anime" else "movie_tv")
             if (mediaType == 0) collapseSection(animeExpanded, animeArrow)
             else collapseSection(movieExpanded, movieArrow)
@@ -358,8 +395,8 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         }
 
         fun sourceEntries(): Pair<MutableList<String>, MutableList<String>> {
-            val names = mutableListOf("Simkl")
-            val ids = mutableListOf("simkl")
+            val names = mutableListOf("Simkl", "Sanin Cloud")
+            val ids = mutableListOf("simkl", "sanin")
             val ctx = requireContext().applicationContext
             CsRepos.installed(ctx).forEach { src ->
                 val cached = CsRuntime.cachedApis(src.id)
@@ -454,6 +491,7 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
         val savedSourceInit = PrefManager.getVal<String>(PrefName.ContentSource)
         pluginNameView.text = if (savedSourceInit == CsRuntime.ALL_SOURCES_ID) "All"
+            else if (savedSourceInit.equals("sanin", true)) "Sanin Cloud"
             else StremioAddonManager.addonForSourceId(savedSourceInit)?.manifest?.name
                 ?: CsRuntime.cachedApiName(savedSourceInit)
                 ?: CsRepos.installed(requireContext())
@@ -475,14 +513,26 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         fun showAnimeCataloguePicker() {
             AnimeSources.refreshIfBridgeChanged()
             val savedTracker = PrefManager.getVal<Int>(PrefName.SelectedTracker)
-            val trackerName = if (savedTracker == 1) "MAL" else "AniList"
-            val trackerId = if (savedTracker == 1) "mal" else "anilist"
+            val trackerName = when (savedTracker) {
+                1 -> "MAL"
+                3 -> "Sanin Cloud"
+                else -> "AniList"
+            }
+            val trackerId = when (savedTracker) {
+                1 -> "mal"
+                3 -> "sanin"
+                else -> "anilist"
+            }
 
             val catalogueNames = mutableListOf<String>()
             val catalogueIds = mutableListOf<String>()
 
             catalogueNames.add(trackerName)
             catalogueIds.add(trackerId)
+            if (trackerId != "sanin") {
+                catalogueNames.add("Sanin Cloud")
+                catalogueIds.add("sanin")
+            }
 
             AnimeSources.nativeParsers.forEach { parser ->
                 val name = parser.name
@@ -563,13 +613,19 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
         val savedTrackerInit = PrefManager.getVal<Int>(PrefName.SelectedTracker)
         val savedCatInit = PrefManager.getVal<String>(PrefName.AnimeCatalogueSource)
-        val trackerNameInit = if (savedTrackerInit == 1) "MAL" else "AniList"
+        val trackerNameInit = when (savedTrackerInit) {
+            1 -> "MAL"
+            3 -> "Sanin Cloud"
+            else -> "AniList"
+        }
         if (savedCatInit.isBlank()) {
             animeCatalogueNameView.text = trackerNameInit
         } else {
-            if (savedCatInit.equals("anilist", true) || savedCatInit.equals("mal", true)) {
-
-                animeCatalogueNameView.text = trackerNameInit
+            if (savedCatInit.equals("anilist", true) || savedCatInit.equals("mal", true) ||
+                savedCatInit.equals("sanin", true)
+            ) {
+                animeCatalogueNameView.text = if (savedCatInit.equals("sanin", true))
+                    "Sanin Cloud" else trackerNameInit
             } else if (savedCatInit.startsWith("native:")) {
                 val sn = savedCatInit.substringAfter("native:")
                 val pn = AnimeSources.allNativeParsers.firstOrNull { it.saveName == sn }?.name ?: sn
@@ -729,6 +785,12 @@ private class SourcePickerAdapterStructured(
                     }
                 row.setTextColor(context.getThemeColor(com.google.android.material.R.attr.colorOnSurface))
                 row.text = names[position]
+                val icon = if (ids[position].equals("sanin", true)) {
+                    val s = (context.resources.displayMetrics.density * 18).toInt()
+                    androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_sanin_cloud)
+                        ?.mutate()?.apply { setBounds(0, 0, s, s) }
+                } else null
+                row.setCompoundDrawables(newRadioIndicator(), null, icon, null)
                 row.maxWidth = rowMaxWidth
                 row.ellipsize = android.text.TextUtils.TruncateAt.END
                 row.setSingleLine(true)
@@ -755,7 +817,7 @@ private class SourcePickerAdapter(
         private const val TYPE_HEADER = 2
     }
 
-    private val listRows = if (allId != null) 2 else 1
+    private val listRows = if (allId != null) 3 else 2
     private val dividerPos = 1 + listRows
     private val secondHeaderPos = dividerPos + 1
     private val firstPluginPos = secondHeaderPos + 1
@@ -792,7 +854,7 @@ private class SourcePickerAdapter(
     fun positionForAll(): Int = 1
 
     fun positionForRealIndex(index: Int): Int =
-        if (index <= 0) (if (allId != null) 2 else 1) else firstPluginPos + (index - 1)
+        if (index <= 1) (if (allId != null) 2 + index else 1 + index) else firstPluginPos + (index - 2)
 
     private fun isHeader(position: Int) = position == 0 || position == secondHeaderPos
 
@@ -800,7 +862,7 @@ private class SourcePickerAdapter(
 
     private fun isRow(position: Int) = position in 1 until dividerPos || position >= firstPluginPos
 
-    private fun realIndex(position: Int): Int = position - firstPluginPos + 1
+    private fun realIndex(position: Int): Int = position - firstPluginPos + 2
 
     private fun listIndex(position: Int): Int = if (allId != null) position - 2 else position - 1
 
@@ -818,7 +880,7 @@ private class SourcePickerAdapter(
         else -> ""
     }
 
-    override fun getCount(): Int = firstPluginPos + (names.size - 1).coerceAtLeast(0)
+    override fun getCount(): Int = firstPluginPos + (names.size - 2).coerceAtLeast(0)
 
     override fun getItem(position: Int): Any = getItemNameFor(position)
 
@@ -876,6 +938,12 @@ private class SourcePickerAdapter(
                     }
                 row.setTextColor(context.getThemeColor(com.google.android.material.R.attr.colorOnSurface))
                 row.text = getItemNameFor(position)
+                val icon = if (getItemIdFor(position).equals("sanin", true)) {
+                    val s = (context.resources.displayMetrics.density * 18).toInt()
+                    androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_sanin_cloud)
+                        ?.mutate()?.apply { setBounds(0, 0, s, s) }
+                } else null
+                row.setCompoundDrawables(newRadioIndicator(), null, icon, null)
                 row.maxWidth = rowMaxWidth
                 row.ellipsize = android.text.TextUtils.TruncateAt.END
                 row.setSingleLine(true)

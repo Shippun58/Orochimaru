@@ -4,7 +4,19 @@ import ani.sanin.cloudstream.TmdbStreamResolver
 import ani.sanin.connections.simkl.Simkl
 import ani.sanin.media.Media
 import ani.sanin.media.anime.Anime
+import ani.sanin.settings.saving.PrefManager
+import ani.sanin.settings.saving.PrefName
 import kotlin.math.roundToInt
+
+fun saninCloudSelected(): Boolean =
+    PrefManager.getVal<Int>(PrefName.SelectedTracker) == 3 ||
+        PrefManager.getVal<String>(PrefName.AnimeCatalogueSource).equals("sanin", true) ||
+        PrefManager.getVal<String>(PrefName.ContentSource).equals("sanin", true)
+
+fun shouldUseSimkl(): Boolean = Simkl.token != null && !saninCloudSelected()
+
+fun shouldUseSaninCloud(): Boolean =
+    SaninCloud.isSignedIn() && (saninCloudSelected() || Simkl.token == null)
 
 fun Media.saninCloudTarget(): Pair<Int, Long>? {
     val session = TmdbStreamResolver.sessionFor(id)
