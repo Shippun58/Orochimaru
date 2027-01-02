@@ -291,9 +291,8 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedTracker, 0)
                 PrefManager.setVal(PrefName.RescueMode, false)
                 (activity as? MainActivity)?.setContentMode("anime")
-                collapseSection(animeExpanded, animeArrow)
-                updateCollapsedFocusChain()
-                animeButton.requestFocus()
+                updateAnimeExpandedFocusChain()
+                aniListCheck.requestFocus()
             }
         }
 
@@ -310,9 +309,8 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
 
                 PrefManager.setVal(PrefName.RescueMode, true)
                 (activity as? MainActivity)?.setContentMode("anime")
-                collapseSection(animeExpanded, animeArrow)
-                updateCollapsedFocusChain()
-                animeButton.requestFocus()
+                updateAnimeExpandedFocusChain()
+                malCheck.requestFocus()
             }
         }
 
@@ -326,9 +324,8 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
                 PrefManager.setVal(PrefName.SelectedMediaType, 1)
                 PrefManager.setVal(PrefName.SelectedTracker, 2)
                 (activity as? MainActivity)?.setContentMode("movie_tv")
-                collapseSection(movieExpanded, movieArrow)
-                updateCollapsedFocusChain()
-                movieButton.requestFocus()
+                updateMovieExpandedFocusChain()
+                simklCheck.requestFocus()
             }
         }
 
@@ -601,7 +598,20 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        updateCollapsedFocusChain()
+        val expandAnime = when (savedTracker) {
+            0, 1 -> true
+            3 -> savedType == 0
+            else -> false
+        }
+        if (expandAnime) {
+            expandSection(animeExpanded, animeArrow)
+            collapseSection(movieExpanded, movieArrow)
+            updateAnimeExpandedFocusChain()
+        } else {
+            expandSection(movieExpanded, movieArrow)
+            collapseSection(animeExpanded, animeArrow)
+            updateMovieExpandedFocusChain()
+        }
 
         FocusEffectUtil.applyFocusListener(animeButton)
         FocusEffectUtil.applyFocusListener(movieButton)
