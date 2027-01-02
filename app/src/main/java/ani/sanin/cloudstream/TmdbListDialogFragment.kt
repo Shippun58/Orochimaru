@@ -18,6 +18,10 @@ import androidx.lifecycle.lifecycleScope
 import ani.sanin.InputFilterMinMax
 import ani.sanin.R
 import ani.sanin.connections.simkl.Simkl
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudCache
+import ani.sanin.connections.sanincloud.saninCloudStatusFromIndex
+import ani.sanin.connections.sanincloud.saninCloudStatusIndex
 import ani.sanin.databinding.BottomSheetMediaListBinding
 import ani.sanin.getThemeColor
 import ani.sanin.loadImage
@@ -85,6 +89,9 @@ class TmdbListDialogFragment : DialogFragment() {
 
         val scope = viewLifecycleOwner.lifecycleScope
         val statusStrings = resources.getStringArray(R.array.status_anime)
+        val cloudType = if (type == "tv") 2 else 1
+        val cloudId = tmdbId.takeIf { it > 0 }?.toLong()
+        val cloudRow = if (SaninCloud.isSignedIn()) cloudId?.let { SaninCloudCache.library(cloudType, it) } else null
 
         binding.mediaListBannerContainer.visibility = View.VISIBLE
         binding.mediaListBanner.loadImage(cover)
@@ -122,21 +129,24 @@ class TmdbListDialogFragment : DialogFragment() {
         }
 
         scope.launch(Dispatchers.IO) {
-            val currentStatus = runCatching {
+            val currentStatus = if (Simkl.token != null) runCatching {
                 Simkl.getMediaStatus(type, tmdbId, imdbId, anilistId)
-            }.getOrNull()
+            }.getOrNull() else null
             val currentProgress = if (type == "tv") {
-                runCatching {
+                val simklProgress = if (Simkl.token != null) runCatching {
                     Simkl.getProgress(type, tmdbId, imdbId, anilistId)
-                }.getOrNull()
+                }.getOrNull() else null
+                simklProgress ?: cloudRow?.optInt("progress")?.takeIf { it > 0 }
             } else null
-            val currentRating = runCatching {
+            val currentRating = if (Simkl.token != null) runCatching {
                 Simkl.getMediaRating(type, tmdbId, imdbId, anilistId)
-            }.getOrNull()
+            }.getOrNull() else null
 
             withContext(Dispatchers.Main) {
 
-                val currentIdx = simklStatusToIndex(currentStatus)
+                val currentIdx = if (Simkl.token == null && cloudRow != null)
+                    saninCloudStatusIndex(cloudRow.optInt("status"))
+                else simklStatusToIndex(currentStatus)
                 binding.mediaListStatusGroup.removeAllViews()
                 statusStrings.forEachIndexed { index, label ->
                     val chip = Chip(requireContext()).apply {
@@ -159,8 +169,9 @@ class TmdbListDialogFragment : DialogFragment() {
                     binding.mediaListProgress.setText(currentProgress.toString())
                 }
 
-                if (currentRating != null && currentRating > 0) {
-                    binding.mediaListScore.setText(currentRating.toString())
+                val rating = currentRating ?: cloudRow?.optDouble("score", 0.0)
+                if (rating != null && rating > 0) {
+                    binding.mediaListScore.setText(rating.toString())
                 }
             }
         }
@@ -187,30 +198,44 @@ class TmdbListDialogFragment : DialogFragment() {
                 ?: 0
 
             scope.launch(Dispatchers.IO) {
+                if (SaninCloud.isSignedIn() && cloudId != null) {
+                    SaninCloud.enqueueLibrary(
+                        mediaType = cloudType,
+                        externalId = cloudId,
+                        status = saninCloudStatusFromIndex(idx),
+                        progress = progress,
+                        score = score.toFloat().takeIf { it > 0 },
+                        title = title
+                    )
+                    runCatching { SaninCloud.syncNow() }
+                }
 
-                if (type == "tv" && progress > 0) {
-                    runCatching {
-                        Simkl.setProgress(
-                            type = type, title = title, year = year,
-                            tmdbId = tmdbId, imdbId = imdbId,
-                            anilistId = anilistId, episodeNum = progress
-                        )
+                if (Simkl.token != null) {
+                    if (type == "tv" && progress > 0) {
+                        runCatching {
+                            Simkl.setProgress(
+                                type = type, title = title, year = year,
+                                tmdbId = tmdbId, imdbId = imdbId,
+                                anilistId = anilistId, episodeNum = progress
+                            )
+                        }
                     }
                 }
 
-                val applied = runCatching {
+                val applied = if (Simkl.token != null) runCatching {
                     Simkl.setListStatus(
                         type = type, title = title, year = year,
                         tmdbId = tmdbId, imdbId = imdbId, status = simklStatus,
                         anilistId = anilistId, rating = score
                     )
-                }.getOrNull()
+                }.getOrNull() else null
                 withContext(Dispatchers.Main) {
                     onSaved?.invoke()
-                    val message = if (applied != null && applied != simklStatus) {
-                        "Simkl set to ${labelForSimklStatus(applied)} (can't set $label while airing)"
-                    } else {
-                        "Saved to Simkl: $label"
+                    val message = when {
+                        Simkl.token == null -> "Saved to Sanin Cloud: $label"
+                        applied != null && applied != simklStatus ->
+                            "Simkl set to ${labelForSimklStatus(applied)} (can't set $label while airing)"
+                        else -> "Saved to Simkl: $label"
                     }
                     snackString(message)
                     dismissAllowingStateLoss()
@@ -223,10 +248,16 @@ class TmdbListDialogFragment : DialogFragment() {
             saving = true
             binding.mediaListDelete.isEnabled = false
             scope.launch(Dispatchers.IO) {
-                runCatching { Simkl.removeFromList(type, tmdbId, imdbId, anilistId) }
+                if (SaninCloud.isSignedIn() && cloudId != null) {
+                    SaninCloud.enqueueLibrary(mediaType = cloudType, externalId = cloudId, deleted = true)
+                    runCatching { SaninCloud.syncNow() }
+                }
+                if (Simkl.token != null) {
+                    runCatching { Simkl.removeFromList(type, tmdbId, imdbId, anilistId) }
+                }
                 withContext(Dispatchers.Main) {
                     onSaved?.invoke()
-                    snackString("Removed from Simkl")
+                    snackString(if (Simkl.token == null) "Removed from Sanin Cloud" else "Removed from Simkl")
                     dismissAllowingStateLoss()
                 }
             }

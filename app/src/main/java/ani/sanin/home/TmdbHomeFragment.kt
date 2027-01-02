@@ -36,6 +36,8 @@ import ani.sanin.cloudstream.TmdbDetailsActivity
 import ani.sanin.cloudstream.TmdbWatchActivity
 import ani.sanin.Refresh
 import ani.sanin.connections.simkl.Simkl
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudLibrary
 import ani.sanin.connections.tmdb.Tmdb
 import ani.sanin.connections.tmdb.TmdbDetail
 import ani.sanin.connections.tmdb.TmdbGenre
@@ -400,7 +402,7 @@ class TmdbHomeFragment : Fragment() {
                     addEmptyState("No sections available for ${plugin.name}")
                 }
             } else {
-                val loggedOut = isSimklLoggedOut()
+                val loggedOut = isSimklLoggedOut() && !SaninCloud.isSignedIn()
                 if (loggedOut) {
                     addLoggedOutCta()
                     loadPublicSections()
@@ -431,7 +433,7 @@ class TmdbHomeFragment : Fragment() {
         if (_binding == null) return
         var rendered = 0
 
-        if (!isSimklLoggedOut()) {
+        if (!isSimklLoggedOut() || SaninCloud.isSignedIn()) {
             rendered += loadProviderGroup("simkl", "Simkl") {
                 loadSimklContinueWatching()
                 loadSimklHomeSections()
@@ -1178,8 +1180,10 @@ class TmdbHomeFragment : Fragment() {
     }
 
     private suspend fun loadSimklContinueWatching() {
-        if (Simkl.token == null) return
-        val items = withContext(Dispatchers.IO) { Simkl.getContinueWatching() }
+        val items = withContext(Dispatchers.IO) {
+            if (Simkl.token != null) Simkl.getContinueWatching()
+            else SaninCloudLibrary.tmdbContinueItems()
+        }
         if (items.isEmpty()) return
         if (_binding == null) return
         val ctx = requireContext()
@@ -1215,10 +1219,11 @@ class TmdbHomeFragment : Fragment() {
     }
 
     private suspend fun loadSimklHomeSections() = coroutineScope {
-        val all = if (Simkl.token != null) {
-            withContext(Dispatchers.IO) { Simkl.getLibrary() }
-                ?.let { it.movies.orEmpty() + it.shows.orEmpty() }.orEmpty()
-        } else emptyList()
+        val all = withContext(Dispatchers.IO) {
+            if (Simkl.token != null) {
+                Simkl.getLibrary()?.let { it.movies.orEmpty() + it.shows.orEmpty() }.orEmpty()
+            } else SaninCloudLibrary.tmdbItems()
+        }
 
         val favourites = all.filter { (it.userRating ?: 0) >= 9 }
         if (favourites.isNotEmpty()) addSimklSection("Favourites", favourites, "favorites")

@@ -145,6 +145,9 @@ object SaninCloud {
         if (!replaced) list.put(row)
         data.put(table, list)
         savePending(data)
+        if (table == "library_entries" || table == "playback_state") {
+            runCatching { SaninCloudCache.save(table, JSONArray().put(row)) }
+        }
     }
 
     fun enqueueLibrary(
@@ -156,6 +159,7 @@ object SaninCloud {
         isFavorite: Boolean? = null,
         rewatches: Int? = null,
         notes: String? = null,
+        title: String? = null,
         deleted: Boolean = false
     ) {
         if (!isSignedIn()) return
@@ -175,6 +179,7 @@ object SaninCloud {
                 isFavorite?.let { put("is_favorite", it) }
                 rewatches?.let { put("rewatches", it) }
                 notes?.let { put("notes", it.take(300)) }
+                title?.let { put("title", it.take(200)) }
             }
         }
         queue("library_entries", row, JSONArray(listOf("media_type", "external_id")))
@@ -353,6 +358,19 @@ object SaninCloud {
         return JSONArray(res)
     }
 
+    private fun pullAll(table: String, since: String): JSONArray {
+        val merged = JSONArray()
+        var cursor = since
+        repeat(5) {
+            val page = pullTable(table, cursor)
+            if (page.length() == 0) return@merged merged
+            for (i in 0 until page.length()) merged.put(page.optJSONObject(i))
+            if (page.length() < 500) return@merged merged
+            cursor = page.optJSONObject(page.length() - 1)?.optString("updated_at") ?: return@merged merged
+        }
+        return merged
+    }
+
     suspend fun syncNow() = withContext(Dispatchers.IO) {
         if (!isSignedIn()) return@withContext
         synchronized(syncLock) {
@@ -386,13 +404,11 @@ object SaninCloud {
                 )
             }
 
-            val pullsOk = if (since.isNotBlank()) {
-                val a = runCatching { SaninCloudCache.save("library_entries", pullTable("library_entries", since)) }
-                val b = runCatching { SaninCloudCache.save("playback_state", pullTable("playback_state", since)) }
-                val c = runCatching { pullTable("user_repositories", since) }
-                a.isSuccess && b.isSuccess && c.isSuccess
-            } else true
-            if (pullsOk) PrefManager.setVal(PrefName.SaninCloudLastSync, nowIso())
+            val pullSince = since.ifBlank { "2000-01-01T00:00:00Z" }
+            val a = runCatching { SaninCloudCache.save("library_entries", pullAll("library_entries", pullSince)) }
+            val b = runCatching { SaninCloudCache.save("playback_state", pullAll("playback_state", pullSince)) }
+            runCatching { pullTable("user_repositories", pullSince) }
+            if (a.isSuccess && b.isSuccess) PrefManager.setVal(PrefName.SaninCloudLastSync, nowIso())
         }
         runCatching { evaluateBadges() }
         runCatching { refreshProfile() }

@@ -57,6 +57,7 @@ import ani.sanin.Refresh
 import ani.sanin.themes.OledBackgroundManager
 import ani.sanin.blurImage
 import ani.sanin.connections.anilist.Anilist
+import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.anizip.AniZip
 import ani.sanin.connections.kitsu.Kitsu
 import ani.sanin.connections.LogoApi
@@ -202,7 +203,8 @@ class HomeFragment : Fragment() {
                 binding.homeUserDataProgressBar.visibility = View.GONE
 
                 val listUserId = Anilist.userid ?: 0
-                val listUsername = if (rescueMode) MAL.username ?: Anilist.username else Anilist.username
+                val listUsername = if (rescueMode) MAL.username ?: Anilist.username
+                else Anilist.username ?: SaninCloud.username()
                 binding.homeAnimeList.setOnClickListener {
                     ContextCompat.startActivity(
                         requireActivity(), Intent(requireActivity(), ListActivity::class.java)

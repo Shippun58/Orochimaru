@@ -35,6 +35,9 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import ani.sanin.R
 import ani.sanin.Refresh
 import ani.sanin.connections.LogoApi
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudCache
+import ani.sanin.connections.sanincloud.enqueueCloud
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.anilist.AnilistMutations
 import ani.sanin.connections.anilist.api.FuzzyDate
@@ -303,7 +306,7 @@ class MediaInfoFragment : Fragment() {
                             if (fm.findFragmentByTag("dialog") == null)
                                 MediaListDialogFragment().show(fm, "dialog")
                         } else snackString("Please login to MAL")
-                    } else if (Anilist.userid != null) {
+                    } else if (Anilist.userid != null || SaninCloud.isSignedIn()) {
                         if (fm.findFragmentByTag("dialog") == null)
                             MediaListDialogFragment().show(fm, "dialog")
                     } else snackString(getString(R.string.please_login_anilist))
@@ -363,17 +366,22 @@ class MediaInfoFragment : Fragment() {
 
                 var isFavSyncRunning = false
                 fun syncMediaFavStateIfNeeded() {
-                    if (rescueMode || Anilist.userid == null || media.isFav || isFavSyncRunning) return
+                    if (rescueMode || (Anilist.userid == null && !SaninCloud.isSignedIn()) || media.isFav || isFavSyncRunning) return
                     isFavSyncRunning = true
                     viewLifecycleOwner.lifecycleScope.launch {
                         try {
-                            val favType = if (media.anime != null) {
-                                AnilistMutations.FavType.ANIME
-                            } else {
-                                AnilistMutations.FavType.MANGA
-                            }
                             val isUserFav = withContext(Dispatchers.IO) {
-                                Anilist.query.isUserFav(favType, media.id)
+                                if (Anilist.userid != null) {
+                                    val favType = if (media.anime != null) {
+                                        AnilistMutations.FavType.ANIME
+                                    } else {
+                                        AnilistMutations.FavType.MANGA
+                                    }
+                                    Anilist.query.isUserFav(favType, media.id)
+                                } else {
+                                    SaninCloudCache.library(0, media.id.toLong())
+                                        ?.optBoolean("is_favorite") == true
+                                }
                             }
                             if (isUserFav) {
                                 media.isFav = true
@@ -383,7 +391,7 @@ class MediaInfoFragment : Fragment() {
                         }
                     }
                 }
-                if (Anilist.userid != null && !rescueMode) {
+                if ((Anilist.userid != null || SaninCloud.isSignedIn()) && !rescueMode) {
                     if (media.isFav) binding.mediaInfoFav.setImageDrawable(
                         ContextCompat.getDrawable(requireContext(), R.drawable.ic_round_favorite_24)
                     )
@@ -391,7 +399,11 @@ class MediaInfoFragment : Fragment() {
                     binding.mediaInfoFav.setOnClickListener {
                         media.isFav = !media.isFav
                         lifecycleScope.launch(Dispatchers.IO) {
-                            Anilist.mutation.toggleFav(media.anime != null, media.id)
+                            if (Anilist.userid != null) {
+                                Anilist.mutation.toggleFav(media.anime != null, media.id)
+                            }
+                            media.enqueueCloud(isFavorite = media.isFav)
+                            runCatching { SaninCloud.syncNow() }
                             Refresh.all()
                         }
                         if (media.isFav) {

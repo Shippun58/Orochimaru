@@ -2,6 +2,8 @@ package ani.sanin.media.anime
 import ani.sanin.isTvDevice
 import ani.sanin.connections.sanincloud.SaninCloud
 import ani.sanin.connections.sanincloud.SaninCloudCache
+import ani.sanin.connections.sanincloud.saninCloudTarget
+import ani.sanin.connections.sanincloud.saninCloudTitle
 import ani.sanin.settings.AnimUtils
 import ani.sanin.ui.components.TomoeView
 
@@ -2113,12 +2115,12 @@ class ExoplayerView :
         val shouldShowDialog = if (isLiveStream()) {
             false
         } else if (isTmdbContent) {
-            !incognito && showProgressDialog && Simkl.token != null
+            !incognito && showProgressDialog && (Simkl.token != null || SaninCloud.isSignedIn())
         } else {
 
             val trackerLoggedIn =
                 if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) MAL.token != null
-                else Anilist.userid != null
+                else Anilist.userid != null || SaninCloud.isSignedIn()
             !incognito && showProgressDialog && trackerLoggedIn &&
                 if (media.isAdult) PrefManager.getVal(PrefName.UpdateForHPlayer) else true
         }
@@ -3142,15 +3144,31 @@ class ExoplayerView :
 
     private var lastCloudResumeKey: String? = null
 
-    private fun cloudTarget(): Pair<Int, Long>? {
-        val malId = media.idMAL
-        return when {
-            media.id > 0 -> 0 to media.id.toLong()
-            malId != null && malId > 0 -> {
-                val tmdbType = TmdbStreamResolver.sessionFor(media.id)?.mediaType
-                (if (tmdbType == "tv") 2 else 1) to malId.toLong()
-            }
-            else -> null
+    private fun cloudTarget(): Pair<Int, Long>? = media.saninCloudTarget()
+
+    private fun cloudCumulativeEpisode(): Int {
+        val key = media.anime?.selectedEpisode ?: return 0
+        val keys = media.anime?.episodes?.keys?.toList().orEmpty()
+        val idx = keys.indexOf(key)
+        return if (idx >= 0) idx + 1 else key.substringAfter("E").toIntOrNull() ?: 0
+    }
+
+    private fun saveCloudCompletion() {
+        if (isLiveStream() || PrefManager.getVal<Boolean>(PrefName.Incognito) || !SaninCloud.isSignedIn()) return
+        val target = cloudTarget() ?: return
+        val session = TmdbStreamResolver.sessionFor(media.id)
+        val title = session?.detail?.displayTitle ?: media.saninCloudTitle()
+        val isMovie = session?.mediaType == "movie"
+        val progress = if (isMovie) 1 else cloudCumulativeEpisode().coerceAtLeast(1)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            SaninCloud.enqueueLibrary(
+                mediaType = target.first,
+                externalId = target.second,
+                status = if (isMovie) 3 else 2,
+                progress = progress,
+                title = title
+            )
+            runCatching { SaninCloud.syncNow() }
         }
     }
 
@@ -4661,6 +4679,7 @@ class ExoplayerView :
                     if (dur > 0 && pos.toFloat() / dur.toFloat() > PrefManager.getVal<Float>(PrefName.WatchPercentage)) {
                         Logger.log("Simkl: addToHistory on scrobbleStop (pos=$pos/dur=$dur)")
                         Simkl.addToHistory(type, title, year, tmdbId, imdbId, season, episode)
+                        saveCloudCompletion()
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             Refresh.all()
                         }
@@ -4676,16 +4695,7 @@ class ExoplayerView :
             val parts = epStr?.split("E") ?: emptyList()
             val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() ?: 0 else 0
             val episode = epStr?.substringAfter("E")?.toIntOrNull() ?: epStr?.toIntOrNull() ?: 0
-            val malId = media.idMAL
-            val cloudTarget: Pair<Int, Long>? = when {
-                media.id > 0 -> 0 to media.id.toLong()
-                malId != null && malId > 0 -> {
-                    val tmdbType = TmdbStreamResolver.sessionFor(media.id)?.mediaType
-                    (if (tmdbType == "tv") 2 else 1) to malId.toLong()
-                }
-                else -> null
-            }
-            cloudTarget?.let { (cloudType, externalId) ->
+            cloudTarget()?.let { (cloudType, externalId) ->
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                     SaninCloud.enqueuePlayback(
                         cloudType, externalId, season, episode,
@@ -5758,6 +5768,7 @@ class ExoplayerView :
         if (playbackState == Player.STATE_ENDED) {
             Logger.log("Player: ENDED on ep '$epLabel'")
             saveCloudPlayback(completed = true)
+            saveCloudCompletion()
 
             if (!isLiveStream()) clearAllTransientSubtitleCache()
             if (!isLiveStream() && PrefManager.getVal(PrefName.AutoPlay)) {
@@ -5793,7 +5804,9 @@ class ExoplayerView :
 
         if (media.id < 0) {
             val saveProgress = progressSavingEnabled(media.id)
-            if (episodeLength <= 0f || incognito || Simkl.token == null || !saveProgress) return
+            if (episodeLength <= 0f || incognito ||
+                (Simkl.token == null && !SaninCloud.isSignedIn()) || !saveProgress
+            ) return
             val currentPos = exoPlayer.currentPosition
             val episodeEnd = currentPos / episodeLength > PrefManager.getVal<Float>(PrefName.WatchPercentage)
             if (episodeEnd) {
@@ -5812,10 +5825,13 @@ class ExoplayerView :
                         val season = if (parts.size == 2) parts[0].removePrefix("S").toIntOrNull() else null
                         val episode = epStr?.substringAfter("E")?.toIntOrNull()
                         val type = if (session.mediaType == "tv") "tv" else "movie"
-                        Logger.log("Simkl: addToHistory type=$type title=$title s=$season e=$episode")
-                        Simkl.addToHistory(type, title, year, tmdbId, imdbId, season, episode)
+                        if (SaninCloud.isSignedIn()) saveCloudCompletion()
+                        if (Simkl.token != null) {
+                            Logger.log("Simkl: addToHistory type=$type title=$title s=$season e=$episode")
+                            Simkl.addToHistory(type, title, year, tmdbId, imdbId, season, episode)
+                        }
                         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                            toast("${title} marked as watched on Simkl")
+                            toast("$title marked as watched${if (Simkl.token != null) " on Simkl" else ""}")
                             Refresh.all()
                         }
                     }
@@ -5838,7 +5854,7 @@ class ExoplayerView :
 
         val trackerReady =
             if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) MAL.token != null
-            else Anilist.userid != null
+            else Anilist.userid != null || SaninCloud.isSignedIn()
         if (!incognito && (episodeEnd || episode0) && trackerReady
         ) {
             if (progressSavingEnabled(media.id) &&

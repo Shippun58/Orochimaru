@@ -10,6 +10,8 @@ import ani.sanin.BuildConfig
 import ani.sanin.R
 import ani.sanin.connections.mal.MAL
 import ani.sanin.connections.mal.MalAnimeNode
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudLibrary
 import ani.sanin.media.Media
 import ani.sanin.media.Character
 import ani.sanin.media.Studio
@@ -130,6 +132,16 @@ class AnilistHomeViewModel : ViewModel() {
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         if (rescueMode) {
             initHomePageFromMAL()
+            return
+        }
+        if (Anilist.userid == null && SaninCloud.isSignedIn()) {
+            val items = SaninCloudLibrary.animeMedia()
+            animeContinue.postValue(ArrayList(items.filter { it.userStatus == "CURRENT" }))
+            animeFav.postValue(ArrayList(items.filter { it.isFav }))
+            animePlanned.postValue(ArrayList(items.filter { it.userStatus == "PLANNING" }))
+            recommendation.postValue(arrayListOf())
+            missingSequels.postValue(arrayListOf())
+            hidden.postValue(arrayListOf())
             return
         }
         val res = Anilist.query.initHomePage()

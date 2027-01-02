@@ -31,9 +31,21 @@ object SaninCloudCache {
 
     fun library(mediaType: Int, externalId: Long): JSONObject? =
         find(read(LIBRARY_KEY), listOf("media_type", "external_id"), mediaType, externalId)
+            ?.takeIf { it.optString("deleted_at").isBlank() }
 
     fun playback(mediaType: Int, externalId: Long): JSONObject? =
         find(read(PLAYBACK_KEY), listOf("media_type", "external_id"), mediaType, externalId)
+
+    fun libraryRows(): List<JSONObject> =
+        read(LIBRARY_KEY).let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .filter { it.optString("deleted_at").isBlank() }
+        }
+
+    fun playbackRows(): List<JSONObject> =
+        read(PLAYBACK_KEY).let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+        }
 
     fun clear() {
         PrefManager.setCustomVal(LIBRARY_KEY, "[]")

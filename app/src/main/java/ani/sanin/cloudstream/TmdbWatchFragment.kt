@@ -22,6 +22,8 @@ import ani.sanin.bannerFallbackColor
 import ani.sanin.isDarkTheme
 import ani.sanin.dp
 import ani.sanin.connections.simkl.Simkl
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudCache
 import ani.sanin.connections.tmdb.Tmdb
 import ani.sanin.connections.tmdb.TmdbDetail
 import ani.sanin.connections.tmdb.TmdbEpisode
@@ -1282,9 +1284,21 @@ class TmdbWatchFragment : Fragment() {
         }, { cumulativeEp ->
 
             lifecycleScope.launch(Dispatchers.IO) {
-                Simkl.setProgress(type = mediaType, title = detail?.displayTitle ?: "", year = detail?.releaseDate?.take(4)?.toIntOrNull(),
-                    tmdbId = if (!pluginMode) mediaId else null, imdbId = detail?.externalIds?.imdbId,
-                    anilistId = null, episodeNum = cumulativeEp)
+                if (SaninCloud.isSignedIn() && !pluginMode && mediaId > 0) {
+                    SaninCloud.enqueueLibrary(
+                        mediaType = if (mediaType == "tv") 2 else 1,
+                        externalId = mediaId.toLong(),
+                        status = 2,
+                        progress = cumulativeEp,
+                        title = detail?.displayTitle
+                    )
+                    runCatching { SaninCloud.syncNow() }
+                }
+                if (Simkl.token != null) {
+                    Simkl.setProgress(type = mediaType, title = detail?.displayTitle ?: "", year = detail?.releaseDate?.take(4)?.toIntOrNull(),
+                        tmdbId = if (!pluginMode) mediaId else null, imdbId = detail?.externalIds?.imdbId,
+                        anilistId = null, episodeNum = cumulativeEp)
+                }
                 withContext(kotlinx.coroutines.Dispatchers.Main) {
                     loadSimklWatched()
                     snackString("Progress set to $cumulativeEp")
@@ -1313,18 +1327,11 @@ class TmdbWatchFragment : Fragment() {
         val realTmdbId = if (!pluginMode) mediaId else null
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val watched = if (realTmdbId != null && realTmdbId > 0 && mediaType == "tv") {
-                runCatching {
-                    val item = Simkl.getShowLibrary()
-                        .firstOrNull { it.ids?.tmdb == realTmdbId }
-                    if (item == null) return@runCatching emptySet()
-
-                    val totalWatched = item.totalWatched
-                    val completedEps = item.episodes
-                        ?.filter { it.completed == true }
-                        ?.mapNotNull { it.number }
-                        ?.toSet() ?: emptySet()
-                    if (totalWatched > 0) {
-
+                val cloudProgress = if (Simkl.token == null)
+                    SaninCloudCache.library(2, realTmdbId.toLong())?.optInt("progress")?.takeIf { it > 0 }
+                else null
+                if (cloudProgress != null) {
+                    runCatching {
                         var cumulative = 0
                         val result = mutableSetOf<Int>()
                         for (s in 1..50) {
@@ -1332,20 +1339,42 @@ class TmdbWatchFragment : Fragment() {
                             if (eps.isEmpty()) break
                             for (ep in eps) {
                                 cumulative++
-                                if (cumulative <= totalWatched) {
-                                    result.add(ep.episodeNumber)
-                                }
+                                if (cumulative <= cloudProgress) result.add(ep.episodeNumber)
                             }
-
-                            if (cumulative >= totalWatched) break
+                            if (cumulative >= cloudProgress) break
                         }
-                        if (completedEps.isNotEmpty()) result.addAll(completedEps)
                         result
-                    } else {
+                    }.getOrDefault(emptySet())
+                } else if (Simkl.token != null) {
+                    runCatching {
+                        val item = Simkl.getShowLibrary()
+                            .firstOrNull { it.ids?.tmdb == realTmdbId }
+                            ?: return@runCatching emptySet()
 
-                        completedEps
-                    }
-                }.getOrDefault(emptySet())
+                        val totalWatched = item.totalWatched
+                        val completedEps = item.episodes
+                            ?.filter { it.completed == true }
+                            ?.mapNotNull { it.number }
+                            ?.toSet() ?: emptySet()
+                        if (totalWatched > 0) {
+                            var cumulative = 0
+                            val result = mutableSetOf<Int>()
+                            for (s in 1..50) {
+                                val eps = try { Tmdb.episodes(mediaType, realTmdbId, s) } catch (_: Exception) { emptyList() }
+                                if (eps.isEmpty()) break
+                                for (ep in eps) {
+                                    cumulative++
+                                    if (cumulative <= totalWatched) result.add(ep.episodeNumber)
+                                }
+                                if (cumulative >= totalWatched) break
+                            }
+                            if (completedEps.isNotEmpty()) result.addAll(completedEps)
+                            result
+                        } else {
+                            completedEps
+                        }
+                    }.getOrDefault(emptySet())
+                } else emptySet()
             } else emptySet()
             withContext(Dispatchers.Main) {
                 if (::episodeAdapter.isInitialized) {
@@ -1996,8 +2025,22 @@ class TmdbWatchFragment : Fragment() {
 
         val (s, e) = continueTarget() ?: (if (mediaType == "tv") selectedSeason to 1 else 1 to 1)
         val epKey = if (mediaType == "tv") "S${s}E$e" else "1"
-        val pos = PrefManager.getNullableCustomVal("${syntheticId}_$epKey", 0L, Long::class.java) ?: 0L
-        val max = PrefManager.getNullableCustomVal("${syntheticId}_${epKey}_max", 0L, Long::class.java) ?: 0L
+        var pos = PrefManager.getNullableCustomVal("${syntheticId}_$epKey", 0L, Long::class.java) ?: 0L
+        var max = PrefManager.getNullableCustomVal("${syntheticId}_${epKey}_max", 0L, Long::class.java) ?: 0L
+        if ((pos <= 0 || max <= 0) && SaninCloud.isSignedIn() && !pluginMode && mediaId > 0) {
+            val cloud = SaninCloudCache.playback(if (mediaType == "tv") 2 else 1, mediaId.toLong())
+            val cs = cloud?.optInt("season") ?: 0
+            val ce = cloud?.optInt("episode") ?: 0
+            val matches = if (mediaType == "tv") cs == s && ce == e else true
+            val cpos = cloud?.optLong("position_ms") ?: 0L
+            val cdur = cloud?.optLong("duration_ms") ?: 0L
+            if (matches && cpos > 10000L && cdur > 0L &&
+                cloud?.optString("device_key") != SaninCloud.deviceKey()
+            ) {
+                pos = cpos
+                max = cdur
+            }
+        }
         if (pos <= 0 || max <= 0) {
             h.tmdbWatchContinueCard.isVisible = false
             syncHeaderDownTargets(h)

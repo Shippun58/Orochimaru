@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import ani.sanin.connections.anilist.Anilist
 import ani.sanin.connections.mal.MAL
+import ani.sanin.connections.sanincloud.SaninCloud
+import ani.sanin.connections.sanincloud.SaninCloudLibrary
 import ani.sanin.media.Media
 import ani.sanin.settings.saving.PrefManager
 import ani.sanin.settings.saving.PrefName
@@ -20,6 +22,23 @@ class ListViewModel : ViewModel() {
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         if (rescueMode) {
             loadListsFromMAL(anime)
+            return
+        }
+        if (Anilist.userid == null && SaninCloud.isSignedIn() && anime) {
+            val labels = mapOf(
+                "CURRENT" to "Watching",
+                "COMPLETED" to "Completed",
+                "PLANNING" to "Planned",
+                "PAUSED" to "Paused",
+                "DROPPED" to "Dropped"
+            )
+            val grouped = SaninCloudLibrary.animeMedia()
+                .groupBy { it.userStatus ?: "CURRENT" }
+                .mapNotNull { (status, items) ->
+                    labels[status]?.let { it to ArrayList(items) }
+                }.toMutableMap()
+            lists.postValue(grouped)
+            unfilteredLists.postValue(grouped)
             return
         }
         tryWithSuspend {
