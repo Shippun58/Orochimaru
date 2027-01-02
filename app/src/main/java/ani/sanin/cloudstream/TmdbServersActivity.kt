@@ -428,21 +428,24 @@ class TmdbServersActivity : androidx.appcompat.app.AppCompatActivity() {
         groups.clear()
         chipByIndex.clear()
         arrivalCounter.set(0)
+        var pluginGroupKey: String? = null
         pluginSourceId?.let { pluginSourceId ->
             val baseId = CsRuntime.pluginIdOf(pluginSourceId)
             val source = CsRepos.installed(this).firstOrNull { it.id == baseId }
             if (source != null) {
                 val label = CsRuntime.cachedApiName(pluginSourceId) ?: source.name
+                pluginGroupKey = source.id
                 groups.add(Group(source.id, label, source.iconUrl, source, pluginLoad = pluginLoad))
-                Logger.log("TMDB_SERVERS: groups total=1 (plugin mode)")
-                return
+            } else {
+                Logger.log("TMDB_SERVERS: plugin source '$pluginSourceId' not installed")
             }
-            Logger.log("TMDB_SERVERS: plugin source '$pluginSourceId' not installed")
         }
         val csSources = CsRepos.installed(this)
         if (SourceFilter.isTmdbAllowed(SourceFilter.CLOUDSTREAM)) {
             csSources.forEach { source ->
-                groups.add(Group(source.id, source.name, source.iconUrl, source))
+                if (source.id != pluginGroupKey) {
+                    groups.add(Group(source.id, source.name, source.iconUrl, source))
+                }
             }
         }
         if (SourceFilter.isTmdbAllowed(SourceFilter.NUVIO)) {
