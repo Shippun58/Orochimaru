@@ -88,14 +88,12 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
@@ -463,6 +461,7 @@ class ExoplayerView :
 
     private var liveDetectedFromPlayer = false
     private var liveSupportRegistered = false
+    private var liveHasRendered = false
 
     private val audioTrackGroups = mutableListOf<Tracks.Group>()
 
@@ -2580,9 +2579,7 @@ class ExoplayerView :
 
         assMediaSourceFactory = DefaultMediaSourceFactory(contentDataSourceFactory, extractorsFactory)
         assMediaSourceFactory.setSubtitleParserFactory(assSubtitleParserFactory)
-        if (isTmdbMovieMode()) {
-            assMediaSourceFactory.setLiveTargetOffsetMs(PREFERRED_LIVE_OFFSET)
-        }
+        assMediaSourceFactory.setLiveTargetOffsetMs(PREFERRED_LIVE_OFFSET)
 
         video?.drm?.let { drm ->
             val uuid = drm.uuid
@@ -2605,8 +2602,7 @@ class ExoplayerView :
                         .build(
                             HttpMediaDrmCallback(
                                 licenseUrl,
-                                DefaultHttpDataSource.Factory()
-                                    .setAllowCrossProtocolRedirects(true)
+                                httpDataSourceFactory
                             )
                         )
                 } else {
@@ -2680,35 +2676,32 @@ class ExoplayerView :
                 "server=${ext.server.name} embed=${ext.server.embed.url.take(100)}"
         )
 
-        val audioMediaItem = mutableListOf<MediaItem>()
         audioLanguages.clear()
-        ext.audioTracks.forEach {
-            var code = LanguageMapper.getLanguageCode(it.lang)
-            if (code == "all") code = "un"
-            audioLanguages.add(Pair(it.lang, code))
-            audioMediaItem.add(
-                MediaItem
-                    .Builder()
-                    .setUri(it.url)
-                    .setMimeType(MimeTypes.AUDIO_UNKNOWN)
-                    .setTag(code)
-                    .build(),
-            )
-        }
-
         val audioSources =
-            audioMediaItem
-                .map { mediaItem ->
-                    if (mediaItem.localConfiguration
-                            ?.uri
-                            .toString()
-                            .contains(".m3u8")
-                    ) {
-                        HlsMediaSource.Factory(contentDataSourceFactory).createMediaSource(mediaItem)
+            ext.audioTracks.map { track ->
+                var code = LanguageMapper.getLanguageCode(track.lang)
+                if (code == "all") code = "un"
+                audioLanguages.add(Pair(track.lang, code))
+                val audioHeaders = HashMap(requestHeaders).apply { putAll(track.headers) }
+                val audioFactory =
+                    if (isOfflineAdaptiveDownload) {
+                        cacheFactory
                     } else {
-                        DefaultMediaSourceFactory(contentDataSourceFactory).createMediaSource(mediaItem)
+                        DefaultDataSource.Factory(
+                            this,
+                            OkHttpDataSource.Factory(httpClient)
+                                .setDefaultRequestProperties(audioHeaders)
+                        )
                     }
-                }.toTypedArray()
+                val audioItem =
+                    MediaItem
+                        .Builder()
+                        .setUri(track.url)
+                        .setMimeType(MimeTypes.AUDIO_UNKNOWN)
+                        .setTag(code)
+                        .build()
+                DefaultMediaSourceFactory(audioFactory).createMediaSource(audioItem)
+            }.toTypedArray()
 
         val isContentUri = video?.file?.url?.let {
             it.startsWith("content://") || it.startsWith("file://")
@@ -2833,24 +2826,32 @@ class ExoplayerView :
         opaqueFormatRetryStage = 0
         liveReconnectCount = 0
         liveRecoveryFailed = false
+        liveHasRendered = false
 
-        val bufferDurationMs = PrefManager.getVal<Int>(PrefName.BufferDurationSeconds)
-            .coerceIn(10, 180) * 1000
-        val bufferTargetBytes = PrefManager.getVal<Int>(PrefName.BufferTargetMb)
-            .coerceIn(32, 512) * 1024 * 1024
-        val backBufferMs = min(BACK_BUFFER_DURATION_MS, bufferDurationMs)
+        val liveBuffer = isDeclaredLiveStream()
+        val bufferDurationMs = if (liveBuffer) {
+            DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
+        } else {
+            PrefManager.getVal<Int>(PrefName.BufferDurationSeconds).coerceIn(10, 180) * 1000
+        }
+        val bufferTargetBytes = if (liveBuffer) {
+            DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
+        } else {
+            PrefManager.getVal<Int>(PrefName.BufferTargetMb).coerceIn(32, 512) * 1024 * 1024
+        }
+        val backBufferMs = if (liveBuffer) 30_000 else min(BACK_BUFFER_DURATION_MS, bufferDurationMs)
         val loadControl =
             DefaultLoadControl
                 .Builder()
-                .setBackBuffer(backBufferMs, false)
+                .setBackBuffer(backBufferMs, liveBuffer)
                 .setBufferDurationsMs(
-                    bufferDurationMs,
-                    bufferDurationMs,
-                    BUFFER_FOR_PLAYBACK_MS,
-                    BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                    if (liveBuffer) DefaultLoadControl.DEFAULT_MIN_BUFFER_MS else bufferDurationMs,
+                    if (liveBuffer) DefaultLoadControl.DEFAULT_MAX_BUFFER_MS else bufferDurationMs,
+                    if (liveBuffer) DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS else BUFFER_FOR_PLAYBACK_MS,
+                    if (liveBuffer) DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS else BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
                 )
                 .setTargetBufferBytes(bufferTargetBytes)
-                .setPrioritizeTimeOverSizeThresholds(false)
+                .setPrioritizeTimeOverSizeThresholds(liveBuffer)
                 .build()
 
         hideSystemBars()
@@ -3367,12 +3368,19 @@ class ExoplayerView :
             val videoMediaSource =
                 assMediaSourceFactory.createMediaSource(mediaItem)
 
+            val freshHeaders = HashMap(defaultHeaders).apply { putAll(freshVideo.file.headers.orEmpty()) }
             val audioSources = freshExt.audioTracks.map { track ->
+                val audioHeaders = HashMap(freshHeaders).apply { putAll(track.headers) }
+                val audioFactory = DefaultDataSource.Factory(
+                    this@ExoplayerView,
+                    OkHttpDataSource.Factory(okHttpClient)
+                        .setDefaultRequestProperties(audioHeaders)
+                )
                 val audioItem = MediaItem.Builder()
                     .setUri(track.url)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .setMimeType(MimeTypes.AUDIO_UNKNOWN)
                     .build()
-                HlsMediaSource.Factory(cacheFactory).createMediaSource(audioItem)
+                DefaultMediaSourceFactory(audioFactory).createMediaSource(audioItem)
             }.toTypedArray()
 
             mediaSource = MergingMediaSource(videoMediaSource, *audioSources)
@@ -3395,7 +3403,8 @@ class ExoplayerView :
                 )
                 toast("Reconnected ✓")
                 liveRecoveryFailed = false
-                exoPlayer.setMediaSource(mediaSource)
+                liveHasRendered = false
+                exoPlayer.setMediaSource(mediaSource, C.TIME_UNSET)
                 exoPlayer.prepare()
                 exoPlayer.play()
             }
@@ -4716,6 +4725,7 @@ class ExoplayerView :
 
     override fun onRenderedFirstFrame() {
         super.onRenderedFirstFrame()
+        if (isLiveStream()) liveHasRendered = true
 
         maybeLoadTimeStamps("firstFrame")
 
@@ -5379,16 +5389,19 @@ class ExoplayerView :
             if (isInitialized) exoPlayer.play()
         }
 
+    private fun isTmdbSession(): Boolean =
+        media.id < 0 && TmdbStreamResolver.sessionFor(media.id) != null
+
     private fun isTmdbMovieMode(): Boolean =
         media.id < 0 &&
             TmdbStreamResolver.sessionFor(media.id)?.mediaType
                 ?.equals("movie", ignoreCase = true) == true
 
     private fun isDeclaredLiveStream(): Boolean =
-        isTmdbMovieMode() && TmdbStreamResolver.sessionFor(media.id)?.isLive == true
+        isTmdbSession() && TmdbStreamResolver.sessionFor(media.id)?.isLive == true
 
     private fun isLiveStream(): Boolean =
-        isTmdbMovieMode() &&
+        isTmdbSession() &&
             (
                 isDeclaredLiveStream() ||
                     liveDetectedFromPlayer
@@ -5415,7 +5428,7 @@ class ExoplayerView :
     }
 
     private fun registerLiveSupport() {
-        if (!isTmdbMovieMode() || !::exoPlayer.isInitialized || exoPlayer.isReleased || liveSupportRegistered) {
+        if (!isTmdbSession() || !::exoPlayer.isInitialized || exoPlayer.isReleased || liveSupportRegistered) {
             return
         }
         LiveHelper.registerPlayer(exoPlayer)
@@ -5507,36 +5520,22 @@ class ExoplayerView :
 
     private fun retryLiveRecovery(error: PlaybackException) {
         logLiveEvent(
-            "recovery requested code=${error.errorCode} name=${error.errorCodeName} " +
+            "live-edge recovery code=${error.errorCode} name=${error.errorCodeName} " +
                 "cause=${error.cause?.javaClass?.simpleName ?: "none"}"
         )
-        if (liveRecoveryFailed) {
-            Logger.log(
-                Log.WARN,
-                "Exo LIVE: ignoring ${error.errorCodeName} — recovery already exhausted"
-            )
-            return
-        }
-        if (liveReconnectCount >= MAX_LIVE_RECONNECTS) {
-            abortLiveRecovery(error.errorCodeName)
-            return
-        }
-
-        liveReconnectCount++
-        Logger.log(
-            Log.WARN,
-            "Exo LIVE: live-edge recovery $liveReconnectCount/$MAX_LIVE_RECONNECTS " +
-                "(${error.errorCodeName})"
-        )
-        toast("Reconnecting… ($liveReconnectCount/$MAX_LIVE_RECONNECTS)")
-
-        if (::exoPlayer.isInitialized && exoPlayer.isReleased.not()) {
-            exoPlayer.seekToDefaultPosition()
-            exoPlayer.prepare()
-            exoPlayer.play()
-        } else {
+        if (!::exoPlayer.isInitialized || exoPlayer.isReleased) {
             abortLiveRecovery("player unavailable")
+            return
         }
+        val position = exoPlayer.currentPosition
+        val aheadOfLive = LiveHelper.getLiveManager(exoPlayer)?.getTimeAheadOfLive(position) ?: 0L
+        if (aheadOfLive > 100L) {
+            exoPlayer.seekTo(position - aheadOfLive)
+        } else {
+            exoPlayer.seekToDefaultPosition()
+        }
+        exoPlayer.prepare()
+        exoPlayer.play()
     }
 
     private fun retryOpaqueSource(format: VideoType, errorName: String): Boolean {
@@ -5580,12 +5579,20 @@ class ExoplayerView :
             Logger.log(Log.WARN, "Player: DRM license failed (${error.errorCodeName}) on '$epLabel' — no retry without DRM (Zangetsu approach)")
         }
 
-        if (isLiveStream() &&
-            (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
-                error.cause is HlsPlaylistTracker.PlaylistStuckException)
-        ) {
-            retryLiveRecovery(error)
-            return
+        if (isLiveStream()) {
+            when {
+                error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
+                    error.cause is HlsPlaylistTracker.PlaylistStuckException -> {
+                    retryLiveRecovery(error)
+                    return
+                }
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED &&
+                    liveHasRendered -> {
+                    logLiveEvent("network error after first frame — preparing existing source")
+                    if (::exoPlayer.isInitialized && !exoPlayer.isReleased) exoPlayer.prepare()
+                    return
+                }
+            }
         }
 
         when (error.errorCode) {
@@ -5673,7 +5680,7 @@ class ExoplayerView :
     private var interactionTimer: Timer? = null
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-        if (::exoPlayer.isInitialized && !exoPlayer.isReleased && isTmdbMovieMode() && timeline.windowCount > 0) {
+        if (::exoPlayer.isInitialized && !exoPlayer.isReleased && isTmdbSession() && timeline.windowCount > 0) {
             val window = Timeline.Window()
             val windowIndex = exoPlayer.currentMediaItemIndex
                 .takeIf { it in 0 until timeline.windowCount } ?: 0

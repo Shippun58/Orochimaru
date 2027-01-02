@@ -823,7 +823,7 @@ object TmdbStreamResolver {
                     drm = link.drm,
                     extraNote = link.details,
                 )
-                val audioTracks = link.audioTracks.map { Track(url = it.url, lang = audioLanguage(it)) }
+                val audioTracks = link.audioTracks.map { Track(url = it.url, lang = audioLanguage(it), headers = it.headers.orEmpty()) }
                 val subtitles = nuvioSubtitles(link.subtitles)
                 val serverData = buildMap {
                     put("quality", name)
@@ -863,7 +863,7 @@ object TmdbStreamResolver {
                     )
                 }
                 val audioTracks = groupLinks.flatMap { link ->
-                    link.audioTracks.map { Track(url = it.url, lang = audioLanguage(it)) }
+                    link.audioTracks.map { Track(url = it.url, lang = audioLanguage(it), headers = it.headers.orEmpty()) }
                 }
                 val qualityMeta = groupLinks.mapNotNull { qualityFromLabel(it.label) }
                     .distinct().sortedDescending().joinToString(" · ") { "${it}p" }

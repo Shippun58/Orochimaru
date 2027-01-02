@@ -41,10 +41,7 @@ object LiveHelper {
                 val timeAheadOfLive = liveManager.getTimeAheadOfLive(newPosition.positionMs)
 
                 if (timeAheadOfLive > 100) {
-                    debugWarning {
-                        "Live position ${newPosition.positionMs} is ${timeAheadOfLive}ms ahead of the live edge; " +
-                            "leaving correction to ExoPlayer"
-                    }
+                    player.seekTo(newPosition.positionMs - timeAheadOfLive)
                 }
             }
         }

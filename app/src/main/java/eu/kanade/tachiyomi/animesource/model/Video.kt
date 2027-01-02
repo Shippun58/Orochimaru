@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonObject
 import okhttp3.Headers
 
 @Serializable
-data class Track(val url: String, val lang: String)
+data class Track(val url: String, val lang: String, val headers: Map<String, String> = emptyMap())
 
 @Serializable
 enum class ChapterType {
