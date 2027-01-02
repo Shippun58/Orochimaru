@@ -43,6 +43,14 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
         return _view!!
     }
 
+    override fun onStart() {
+        super.onStart()
+        (dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) as? FrameLayout)?.let {
+            com.google.android.material.bottomsheet.BottomSheetBehavior.from(it).state =
+                com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupUI()
@@ -342,14 +350,19 @@ class MediaTrackerBottomSheet : BottomSheetDialogFragment() {
             PrefManager.setVal(PrefName.SelectedTracker, 3)
             PrefManager.setVal(PrefName.RescueMode, false)
             (activity as? MainActivity)?.setContentMode(if (mediaType == 0) "anime" else "movie_tv")
-            if (mediaType == 0) collapseSection(animeExpanded, animeArrow)
-            else collapseSection(movieExpanded, movieArrow)
-            updateCollapsedFocusChain()
-            (if (mediaType == 0) animeButton else movieButton).requestFocus()
+            if (mediaType == 0) updateAnimeExpandedFocusChain()
+            else updateMovieExpandedFocusChain()
+            (if (mediaType == 0) animeSaninCheck else movieSaninCheck).requestFocus()
         }
 
         animeSaninCheck.setOnClickListener { if (animeSaninCheck.isChecked) selectSanin(0) }
         movieSaninCheck.setOnClickListener { if (movieSaninCheck.isChecked) selectSanin(1) }
+        movieSaninCheck.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                pluginRowInner.requestFocus()
+                true
+            } else false
+        }
 
         fun sourceEntries(): Pair<MutableList<String>, MutableList<String>> {
             val names = mutableListOf("Simkl")
